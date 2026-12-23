@@ -46,6 +46,7 @@ import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexacommon.repository.RoleRepository;
+import io.contexa.contexacommon.security.authority.PermissionAuthority;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Lazy;
@@ -55,10 +56,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Slf4j
 @Transactional(transactionManager = "contexaTransactionManager")
@@ -67,6 +70,10 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
     private static final Pattern HAS_AUTHORITY = Pattern.compile("hasAuthority\\(" + SpelLiteral.PATTERN + "\\)");
     private static final Pattern AI_HAS_ACTION = Pattern.compile("#ai\\.hasAction\\(" + SpelLiteral.PATTERN + "\\)");
     private static final Pattern LITERAL = Pattern.compile(SpelLiteral.PATTERN);
+    /** A place a condition template takes a value at, %s or %1$s; the first group is the number of the value it names. */
+    private static final Pattern TEMPLATE_SLOT = Pattern.compile("%(?:%|(?:(\\d+)\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?[a-zA-Z])");
+    /** Brackets left with nothing between them, and not those of a function called without an argument. */
+    private static final Pattern EMPTY_BRACKETS = Pattern.compile("(?<![\\w'])\\(\\s*\\)");
 
     private final PolicyRepository policyRepository;
     private final RoleService roleService;
@@ -160,6 +167,8 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
                 PolicyVersion.ChangeType.UPDATED, null);
 
         translateAndApplyDtoToPolicy(existingPolicy, dto);
+        // A form opened before this change is told by the time of the policy, also when only its targets or rules change
+        existingPolicy.setUpdatedAt(LocalDateTime.now());
         validateConditionExpressions(existingPolicy);
         // An edit that would widen what a seed policy lets through is refused, as on the policy form.
         SeedPolicyGuard.refuseChange(existingPolicy).ifPresent(key -> {
@@ -219,10 +228,43 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
         return StringUtils.hasText(dto.getManualTargetType()) ? dto.getManualTargetType() : "URL";
     }
 
+    /**
+     * The roles chosen, refused when one of them is no longer there: left out silently, the policy asked for less than
+     * was chosen, and for nothing at all when it was the only one.
+     */
+    private List<Role> chosenRoles(BusinessPolicyDto dto) {
+        if (CollectionUtils.isEmpty(dto.getRoleIds())) {
+            return List.of();
+        }
+        List<Role> roles = roleRepository.findAllById(dto.getRoleIds());
+        requireAll("msg.policy.validation.role.gone", dto.getRoleIds(), roles.stream().map(Role::getId).toList());
+        return roles;
+    }
+
+    /** The permissions chosen, refused as the roles are when one of them is no longer there. */
+    private Set<Permission> chosenPermissions(BusinessPolicyDto dto) {
+        if (CollectionUtils.isEmpty(dto.getPermissionIds())) {
+            return Set.of();
+        }
+        Set<Permission> permissions = new HashSet<>(permissionRepository.findAllById(dto.getPermissionIds()));
+        requireAll("msg.policy.validation.permission.gone", dto.getPermissionIds(),
+                permissions.stream().map(Permission::getId).toList());
+        return permissions;
+    }
+
+    private void requireAll(String code, Set<Long> chosen, Collection<Long> found) {
+        String gone = chosen.stream()
+                .filter(id -> !found.contains(id))
+                .sorted(Comparator.nullsFirst(Comparator.naturalOrder()))
+                .map(String::valueOf)
+                .collect(Collectors.joining(", "));
+        if (!gone.isEmpty()) {
+            throw new IllegalArgumentException(i18n(code, gone));
+        }
+    }
+
     /** The resources of the permissions chosen and the target typed in: what the policy guards, whatever it asks for. */
-    private void addTargets(Policy policy, BusinessPolicyDto dto) {
-        Set<Long> permIds = dto.getPermissionIds() != null ? dto.getPermissionIds() : Collections.emptySet();
-        Set<Permission> permissions = new HashSet<>(permissionRepository.findAllById(permIds));
+    private void addTargets(Policy policy, BusinessPolicyDto dto, Set<Permission> permissions) {
         Set<PolicyTarget> targets = permissions.stream()
                 .map(Permission::getManagedResource)
                 .filter(Objects::nonNull)
@@ -247,10 +289,16 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
                     .build();
             policy.addTarget(manualTarget);
         }
+        // No request ever reaches a policy without a target: it would be listed as saved and guard nothing.
+        if (policy.getTargets().isEmpty()) {
+            throw new IllegalArgumentException(i18n("msg.policy.validation.target.none"));
+        }
     }
 
     private void translateAndApplyDtoToPolicy(Policy policy, BusinessPolicyDto dto) {
         checkFormValues(dto);
+        List<Role> roles = chosenRoles(dto);
+        Set<Permission> permissions = chosenPermissions(dto);
         policy.setName(dto.getPolicyName());
         policy.setDescription(dto.getDescription());
         policy.setEffect(dto.getEffect());
@@ -282,7 +330,7 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
 
         policy.getTargets().clear();
         policy.getRules().clear();
-        addTargets(policy, dto);
+        addTargets(policy, dto, permissions);
 
         // SpEL expression mode: the expression is the whole condition, no role or permission is asked for besides it
         if (dto.getSpelId() != null) {
@@ -301,7 +349,7 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
             return;
         }
 
-        String spelCondition = buildSpelCondition(dto);
+        String spelCondition = buildSpelCondition(dto, roles, permissions);
         if (StringUtils.hasText(spelCondition)) {
             PolicyRule rule = PolicyRule.builder()
                     .description("Dynamic rule created/modified by intelligent builder")
@@ -332,11 +380,9 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
         }
     }
 
-    private String buildSpelCondition(BusinessPolicyDto dto) {
+    private String buildSpelCondition(BusinessPolicyDto dto, List<Role> roles, Set<Permission> permissions) {
         List<String> allConditions = new ArrayList<>();
 
-        Set<Long> roleIds = dto.getRoleIds() != null ? dto.getRoleIds() : Collections.emptySet();
-        List<Role> roles = roleIds.isEmpty() ? Collections.emptyList() : roleRepository.findAllById(roleIds);
         String roleCondition = roles.stream()
                 .map(Role::getRoleName)
                 .map(SpelLiteral::hasRoleAuthority)
@@ -348,25 +394,15 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
         // CRUD permissions (READ, WRITE, UPDATE, DELETE)
         Set<String> crudPerms = dto.getCrudPermissions() != null ? dto.getCrudPermissions() : Collections.emptySet();
         if (!crudPerms.isEmpty()) {
-            String crudCondition = crudPerms.stream()
-                    .map(SpelLiteral::hasAuthority)
-                    .collect(Collectors.joining(" or "));
-            allConditions.add("(" + crudCondition + ")");
+            allConditions.add("(" + anyAuthorityOf(crudPerms.stream()) + ")");
         }
 
         // Manual permissions only (exclude auto-created URL_*/METHOD_* and CRUD)
-        Set<Long> permissionIds = dto.getPermissionIds() != null ? dto.getPermissionIds() : Collections.emptySet();
-        if (!permissionIds.isEmpty()) {
-            List<Permission> manualPerms = new ArrayList<>(permissionRepository.findAllById(permissionIds)).stream()
-                    .filter(p -> !p.isAutoCreated() && !"CRUD".equals(p.getTargetType()))
-                    .toList();
-            if (!manualPerms.isEmpty()) {
-                String manualCondition = manualPerms.stream()
-                        .map(Permission::getName)
-                        .map(SpelLiteral::hasAuthority)
-                        .collect(Collectors.joining(" or "));
-                allConditions.add("(" + manualCondition + ")");
-            }
+        List<Permission> manualPerms = permissions.stream()
+                .filter(p -> !p.isAutoCreated() && !"CRUD".equals(p.getTargetType()))
+                .toList();
+        if (!manualPerms.isEmpty()) {
+            allConditions.add("(" + anyAuthorityOf(manualPerms.stream().map(Permission::getName)) + ")");
         }
 
         if (dto.isAiActionEnabled() && !CollectionUtils.isEmpty(dto.getAllowedActions())) {
@@ -395,12 +431,48 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
             dto.getConditions().forEach((templateId, params) -> {
                 ConditionTemplate template = conditionTemplateRepository.findById(templateId)
                         .orElseThrow(() -> new IllegalArgumentException(i18n("msg.policy.condition.not.found", templateId)));
-                Object[] quotedParams = params.stream().map(SpelLiteral::quote).toArray();
-                allConditions.add(String.format(template.getSpelTemplate(), quotedParams));
+                allConditions.add("(" + filledIn(template, params) + ")");
             });
         }
 
         return String.join(" and ", allConditions);
+    }
+
+    /** One of the permissions, each by the authority it gives its holders. */
+    private static String anyAuthorityOf(Stream<String> permissionNames) {
+        return SpelLiteral.anyOf(permissionNames
+                .map(PermissionAuthority::authorityOf)
+                .distinct()
+                .map(SpelLiteral::hasAuthority)
+                .toList());
+    }
+
+    /**
+     * The expression of the template with the values given, refused when they are not as many as it takes: a value it
+     * has no place for was dropped without a word, and the policy then allowed what the value was to keep out.
+     */
+    private String filledIn(ConditionTemplate template, List<String> params) {
+        List<String> values = params == null ? List.of() : params.stream().filter(StringUtils::hasText).toList();
+        int slots = slotsOf(template.getSpelTemplate());
+        if (values.size() != slots) {
+            throw new IllegalArgumentException(i18n("msg.policy.condition.values.mismatch", template.getName(),
+                    String.valueOf(slots), String.valueOf(values.size()), String.join(", ", values)));
+        }
+        return String.format(template.getSpelTemplate(), values.stream().map(SpelLiteral::quote).toArray());
+    }
+
+    private static int slotsOf(String spelTemplate) {
+        int unnumbered = 0;
+        int highest = 0;
+        Matcher slot = TEMPLATE_SLOT.matcher(spelTemplate);
+        while (slot.find()) {
+            if (slot.group(1) != null) {
+                highest = Math.max(highest, Integer.parseInt(slot.group(1)));
+            } else if (!"%%".equals(slot.group())) {
+                unnumbered++;
+            }
+        }
+        return Math.max(unnumbered, highest);
     }
 
     @Override
@@ -588,17 +660,40 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
         cleaned = cleaned.replaceAll("#ai\\.hasAction\\(" + SpelLiteral.PATTERN + "\\)", "");
         cleaned = cleaned.replaceAll("#ai\\.hasActionIn\\([^)]*\\)", "");
         cleaned = cleaned.replaceAll("#ai\\.hasActionOrDefault\\([^)]*\\)", "");
+        cleaned = EMPTY_BRACKETS.matcher(cleaned).replaceAll("");
 
         cleaned = cleaned.replaceAll("\\s*and\\s+and\\s*", " and ");
         cleaned = cleaned.replaceAll("^\\s*and\\s*", "");
         cleaned = cleaned.replaceAll("\\s*and\\s*$", "");
         cleaned = cleaned.trim();
 
-        cleaned = cleaned.replaceAll("^\\((.*)\\)$", "$1");
+        if (isOneBracket(cleaned)) {
+            cleaned = cleaned.substring(1, cleaned.length() - 1);
+        }
 
         if (StringUtils.hasText(cleaned) && !cleaned.equals("()")) {
             dto.setCustomConditionSpel(cleaned);
         }
+    }
+
+    /** Whether the first bracket is closed by the last character, as in (a or b) and not in (a) and (b). */
+    private static boolean isOneBracket(String expression) {
+        int depth = 0;
+        boolean quoted = false;
+        for (int index = 0; index < expression.length(); index++) {
+            char c = expression.charAt(index);
+            if (c == '\'') {
+                quoted = !quoted;
+            } else if (!quoted && c == '(') {
+                depth++;
+            } else if (!quoted && c == ')') {
+                depth--;
+            }
+            if (depth == 0) {
+                return index > 0 && index == expression.length() - 1;
+            }
+        }
+        return false;
     }
 
     /**

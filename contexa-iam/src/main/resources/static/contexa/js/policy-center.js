@@ -516,8 +516,14 @@ const PolicyCenter = {
 
             const aiCtx = sessionStorage.getItem('aiWizardContext');
             const quickCtx = sessionStorage.getItem('quickModeContext');
+            const manualForm = document.getElementById('manual-create-form');
 
-            if (aiCtx) {
+            if (manualForm && manualForm.dataset.refused) {
+                // A manual policy that was refused comes back as it was typed, whichever resource it was opened for
+                if (guide) guide.style.display = 'none';
+                document.querySelectorAll('.pc-subtab-content').forEach(c => c.classList.remove('active'));
+                document.getElementById('create-manual').classList.add('active');
+            } else if (aiCtx) {
                 sessionStorage.removeItem('aiWizardContext');
                 try {
                     const ctx = JSON.parse(aiCtx);
@@ -1210,15 +1216,17 @@ const PolicyCenter = {
             }
             if (seq !== this._gapsSeq) return;
             const lines = [];
+            // Whom the policy does not reach is kept from getting in by an ALLOW policy, and not kept out by a DENY one
+            const denies = (document.getElementById('qp-policy-effect') || {}).value === 'DENY';
             answers.forEach((gaps, index) => (gaps || []).forEach(gap => {
                 const cruds = crudLists[index].split(',').join(' / ');
                 if (gap.groups > 0 || gap.accounts > 0) {
-                    lines.push(PolicyCenter._i18n('roleGap', '{0}: {1} group(s) and {2} account(s) hold it without {3}.')
+                    lines.push(PolicyCenter._i18n(denies ? 'roleGapDeny' : 'roleGap', '{0}: {1} group(s) and {2} account(s) hold it without {3}.')
                         .replace('{0}', gap.roleName).replace('{1}', gap.groups).replace('{2}', gap.accounts)
                         .replace('{3}', cruds));
                 }
                 (gap.inherited || []).forEach(upper => {
-                    lines.push(PolicyCenter._i18n('roleGapInherited', '{0}: {1} group(s) and {2} account(s) have it from {4} without {3}.')
+                    lines.push(PolicyCenter._i18n(denies ? 'roleGapInheritedDeny' : 'roleGapInherited', '{0}: {1} group(s) and {2} account(s) have it from {4} without {3}.')
                         .replace('{0}', gap.roleName).replace('{1}', upper.groups).replace('{2}', upper.accounts)
                         .replace('{3}', cruds).split('{4}').join(upper.roleName));
                 });
@@ -1267,7 +1275,7 @@ const PolicyCenter = {
                     PolicyCenter.setLoading(btn, false);
                     return;
                 }
-                if (validation.conflicts.length > 0 || validation.duplicates.length > 0) {
+                if (PolicyCenter.ValidationModal.hasFindings(validation)) {
                     var proceed = await PolicyCenter.ValidationModal.show(validation, true);
                     if (!proceed) {
                         PolicyCenter.setLoading(btn, false);
@@ -1500,7 +1508,7 @@ const PolicyCenter = {
                 name: formData.get('name'),
                 description: formData.get('description'),
                 effect: formData.get('effect'),
-                priority: parseInt(formData.get('priority')) || 100,
+                priority: PolicyCenter.priorityOf(formData.get('priority')),
                 targets: [],
                 rules: []
             };
@@ -1528,7 +1536,7 @@ const PolicyCenter = {
                     await PolicyCenter.ValidationModal.show(validation, false);
                     return false;
                 }
-                if (validation.conflicts.length > 0 || validation.duplicates.length > 0) {
+                if (PolicyCenter.ValidationModal.hasFindings(validation)) {
                     var proceed = await PolicyCenter.ValidationModal.show(validation, true);
                     if (!proceed) return false;
                 }
@@ -2856,6 +2864,13 @@ PolicyCenter.escapeHtml = function(str) {
 };
 
 
+/** The priority typed, 0 and a negative one too; the usual one only when the field is empty. */
+PolicyCenter.priorityOf = function(value) {
+    const priority = parseInt(value, 10);
+    return isNaN(priority) ? 100 : priority;
+};
+
+
 PolicyCenter.Validation = {
 
     checkHealth() {
@@ -2887,8 +2902,9 @@ PolicyCenter.Validation = {
         const text = document.getElementById('health-status-text');
         const conflictCount = document.getElementById('health-conflict-count');
         const duplicateCount = document.getElementById('health-duplicate-count');
+        const notes = report.notes || [];
 
-        if (report.healthStatus === 'HEALTHY' && report.conflicts.length + report.duplicates.length > 0) {
+        if (report.healthStatus === 'HEALTHY' && report.conflicts.length + report.duplicates.length + notes.length > 0) {
             banner.style.borderColor = 'rgba(56,189,248,0.4)';
             icon.innerHTML = '<i class="fas fa-info-circle" style="color:#38bdf8;font-size:1.2rem;"></i>';
             text.textContent = PolicyCenter._i18n('validationReview', 'No serious conflict; some policies overlap');
@@ -2915,8 +2931,14 @@ PolicyCenter.Validation = {
         duplicateCount.innerHTML = '<i class="fas fa-copy"></i> ' +
             PolicyCenter._i18n('validationDuplicate', 'Duplicate') + ': ' + report.duplicates.length;
 
+        const noteCount = document.getElementById('health-note-count');
+        if (noteCount) {
+            noteCount.innerHTML = notes.length === 0 ? '' : '<i class="fas fa-exclamation-circle"></i> ' +
+                PolicyCenter._i18n('validationNote', 'To check') + ': ' + notes.length;
+        }
+
         const details = document.getElementById('health-details');
-        if (report.conflicts.length > 0 || report.duplicates.length > 0) {
+        if (report.conflicts.length > 0 || report.duplicates.length > 0 || notes.length > 0) {
             details.classList.remove('hidden');
             let html = '';
             report.conflicts.forEach(c => {
@@ -2933,6 +2955,13 @@ PolicyCenter.Validation = {
                 html += '<div class="flex items-center gap-2 py-1 text-xs" style="color:#cbd5e1;">' +
                     '<span class="status-badge" style="background:rgba(168,85,247,0.2);color:#c084fc;border-color:rgba(168,85,247,0.3);font-size:0.65rem;">DUP</span>' +
                     '<span>' + PolicyCenter.escapeHtml(d.reason) + '</span>' +
+                    '</div>';
+            });
+            notes.forEach(n => {
+                html += '<div class="flex items-center gap-2 py-1 text-xs" style="color:#cbd5e1;">' +
+                    '<span class="status-badge" style="background:rgba(251,191,36,0.2);color:#fbbf24;border-color:rgba(251,191,36,0.3);font-size:0.65rem;">' +
+                    PolicyCenter.escapeHtml(PolicyCenter._i18n('validationNote', 'To check')) + '</span>' +
+                    '<span>' + PolicyCenter.escapeHtml((n.policyName ? n.policyName + ': ' : '') + n.message) + '</span>' +
                     '</div>';
             });
             details.innerHTML = html;
@@ -2954,18 +2983,28 @@ PolicyCenter.Validation = {
             }
         });
 
+        // On the policy that can go, not on the one to keep
         const dupMap = {};
         report.duplicates.forEach(d => {
-            d.policyIds.forEach(pid => {
-                if (!dupMap[pid]) dupMap[pid] = [];
-                dupMap[pid].push(d);
-            });
+            if (d.redundantPolicyId) {
+                if (!dupMap[d.redundantPolicyId]) dupMap[d.redundantPolicyId] = [];
+                dupMap[d.redundantPolicyId].push(d);
+            }
+        });
+
+        const noteMap = {};
+        (report.notes || []).forEach(n => {
+            if (n.policyId) {
+                if (!noteMap[n.policyId]) noteMap[n.policyId] = [];
+                noteMap[n.policyId].push(n);
+            }
         });
 
         document.querySelectorAll('.policy-health-cell').forEach(cell => {
             const policyId = cell.id.replace('policy-health-', '');
             const conflicts = conflictMap[policyId] || [];
             const dups = dupMap[policyId] || [];
+            const notes = noteMap[policyId] || [];
 
             let html = '';
             if (conflicts.length > 0) {
@@ -2980,7 +3019,12 @@ PolicyCenter.Validation = {
             if (dups.length > 0) {
                 html += '<span class="status-badge conflict-badge" style="background:rgba(168,85,247,0.2);color:#c084fc;border-color:rgba(168,85,247,0.3);font-size:0.65rem;cursor:pointer;" ' +
                     'title="' + dups.length + ' duplicate(s)" data-policy-id="' + policyId + '">' +
-                    '<i class="fas fa-copy"></i> ' + dups.length + '</span>';
+                    '<i class="fas fa-copy"></i> ' + dups.length + '</span> ';
+            }
+            if (notes.length > 0) {
+                html += '<span class="status-badge conflict-badge" style="background:rgba(251,191,36,0.2);color:#fbbf24;border-color:rgba(251,191,36,0.3);font-size:0.65rem;cursor:pointer;" ' +
+                    'title="' + PolicyCenter.escapeHtml(PolicyCenter._i18n('validationNote', 'To check')) + ': ' + notes.length + '" data-policy-id="' + policyId + '">' +
+                    '<i class="fas fa-exclamation-circle"></i> ' + notes.length + '</span>';
             }
             if (!html) {
                 html = '<span class="text-xs" style="color:#4ade80;"><i class="fas fa-check"></i></span>';
@@ -3431,6 +3475,11 @@ PolicyCenter.AIValidationModal = {
 PolicyCenter.ValidationModal = {
     _resolve: null,
 
+    /** Whether the check found something to show before the policy is saved. */
+    hasFindings: function(validation) {
+        return validation.conflicts.length > 0 || validation.duplicates.length > 0 || (validation.notes || []).length > 0;
+    },
+
     show: function(validation, allowProceed) {
         return new Promise(function(resolve) {
             PolicyCenter.ValidationModal._resolve = resolve;
@@ -3465,6 +3514,15 @@ PolicyCenter.ValidationModal = {
                     html += '<div class="p-3 rounded-lg" style="background:rgba(30,41,59,0.6);border:1px solid rgba(168,85,247,0.3);">'
                         + '<span class="text-xs" style="color:#c084fc;">' + PolicyCenter.escapeHtml(d.type) + '</span> '
                         + '<span class="text-sm" style="color:#e2e8f0;">' + PolicyCenter.escapeHtml(d.reason) + '</span></div>';
+                });
+            }
+
+            if (validation.notes && validation.notes.length > 0) {
+                html += '<h4 class="text-sm font-bold mt-3" style="color:#fbbf24;"><i class="fas fa-exclamation-circle mr-1"></i> '
+                    + PolicyCenter._i18n('validationNotes', 'Check before saving') + ' (' + validation.notes.length + ')</h4>';
+                validation.notes.forEach(function(n) {
+                    html += '<div class="p-3 rounded-lg" style="background:rgba(30,41,59,0.6);border:1px solid rgba(251,191,36,0.3);">'
+                        + '<span class="text-sm" style="color:#e2e8f0;">' + PolicyCenter.escapeHtml(n.message) + '</span></div>';
                 });
             }
 
@@ -3509,12 +3567,15 @@ PolicyCenter.ConflictDetailModal = {
             return c.newPolicyId == policyId || c.existingPolicyId == policyId;
         });
         var duplicates = this._lastReport.duplicates.filter(function(d) {
-            return d.policyIds && d.policyIds.indexOf(parseInt(policyId)) >= 0;
+            return d.redundantPolicyId == policyId;
         });
-        this.render(conflicts, duplicates);
+        var notes = (this._lastReport.notes || []).filter(function(n) {
+            return n.policyId == policyId;
+        });
+        this.render(conflicts, duplicates, notes);
     },
 
-    render: function(conflicts, duplicates) {
+    render: function(conflicts, duplicates, notes) {
         var modal = document.getElementById('conflict-detail-modal');
         modal.classList.remove('hidden');
         modal.style.display = 'flex';
@@ -3531,6 +3592,11 @@ PolicyCenter.ConflictDetailModal = {
             html += '<div class="p-3 rounded-lg" style="background:rgba(30,41,59,0.6);border:1px solid rgba(168,85,247,0.3);">'
                 + '<span class="status-badge text-xs" style="background:rgba(168,85,247,0.2);color:#c084fc;border-color:rgba(168,85,247,0.3);">' + PolicyCenter.escapeHtml(d.type || 'DUP') + '</span> '
                 + '<span class="text-sm" style="color:#e2e8f0;">' + PolicyCenter.escapeHtml(d.reason) + '</span></div>';
+        });
+        (notes || []).forEach(function(n) {
+            html += '<div class="p-3 rounded-lg" style="background:rgba(30,41,59,0.6);border:1px solid rgba(251,191,36,0.3);">'
+                + '<span class="status-badge text-xs" style="background:rgba(251,191,36,0.2);color:#fbbf24;border-color:rgba(251,191,36,0.3);">' + PolicyCenter.escapeHtml(PolicyCenter._i18n('validationNote', 'To check')) + '</span> '
+                + '<span class="text-sm" style="color:#e2e8f0;">' + PolicyCenter.escapeHtml(n.message) + '</span></div>';
         });
         if (!html) html = '<p class="text-sm" style="color:#64748b;">' + PolicyCenter.escapeHtml(PolicyCenter._i18n('noDetails', 'No details available.')) + '</p>';
         content.innerHTML = html;
@@ -3550,7 +3616,7 @@ PolicyCenter.DeleteModal = {
         this.showImpact(policyId);
     },
 
-    /** Says which permissions go with the policy, and so from the roles that hold them, before it is deleted. */
+    /** Says which permissions go with the policy, and so from the roles that hold them, and what it alone guards. */
     showImpact: async function(policyId) {
         var box = document.getElementById('delete-impact');
         if (!box) return;
@@ -3566,6 +3632,10 @@ PolicyCenter.DeleteModal = {
             if ((impact.keptPermissions || []).length) {
                 lines.push(PolicyCenter._i18n('deleteImpactKept', 'These permissions stay, because accounts or groups were given them: {0}')
                     .replace('{0}', impact.keptPermissions.join(', ')));
+            }
+            if ((impact.openedTargets || []).length) {
+                lines.push(PolicyCenter._i18n('deleteImpactOpened', 'No other policy guards these: {0}. Once this policy is deleted, every signed-in user can open them.')
+                    .replace('{0}', impact.openedTargets.join(', ')));
             }
         } catch (e) {
             lines.push(PolicyCenter._i18n('deleteImpactFailed', 'What goes with the policy could not be read:') + ' ' + e.message);

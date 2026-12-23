@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import io.contexa.contexaiam.domain.entity.SecuritySpel;
 import io.contexa.contexacommon.entity.ManagedResource;
@@ -27,6 +28,7 @@ import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexacommon.entity.RolePermission;
 import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexacommon.repository.RoleRepository;
+import io.contexa.contexacommon.security.authority.PermissionAuthority;
 import io.contexa.contexacommon.security.authority.RoleAuthority;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.infra.redis.PolicyReloadBroadcaster;
@@ -46,6 +48,7 @@ import io.contexa.contexaiam.security.xacml.pep.CustomDynamicAuthorizationManage
 import java.util.*;
 import java.util.List;
 import java.util.Locale;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -121,6 +124,7 @@ class BusinessPolicyServiceImplTest {
         void shouldGenerateSpelWithRoles() {
             BusinessPolicyDto dto = createBasicDto();
             Role adminRole = mock(Role.class);
+            when(adminRole.getId()).thenReturn(1L);
             when(adminRole.getRoleName()).thenReturn("ROLE_ADMIN");
             Permission perm = createPermission();
 
@@ -216,6 +220,7 @@ class BusinessPolicyServiceImplTest {
         void shouldCreatePolicyWithRolesOnly() {
             BusinessPolicyDto dto = createBasicDto();
             dto.setPermissionIds(Collections.emptySet());
+            typeAddress(dto);
 
             Role role = Role.builder().id(1L).roleName("ROLE_ADMIN").build();
             when(roleRepository.findAllById(dto.getRoleIds())).thenReturn(List.of(role));
@@ -235,7 +240,8 @@ class BusinessPolicyServiceImplTest {
             BusinessPolicyDto dto = createBasicDto();
             dto.setRoleIds(Collections.emptySet());
 
-            Permission perm = Permission.builder().id(1L).name("METHOD_GET_USERS").build();
+            Permission perm = createPermission();
+            when(perm.getName()).thenReturn("METHOD_GET_USERS");
             when(permissionRepository.findAllById(dto.getPermissionIds())).thenReturn(List.of(perm));
             when(policyRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -366,6 +372,7 @@ class BusinessPolicyServiceImplTest {
         @DisplayName("a role, CRUD, permission and AI action named to end their literal are each asked for as they are, the role by its authority")
         void namesThatWouldEndTheirLiteralAreAskedForAsTheyAre() {
             String given = RoleAuthority.authorityOf(AuthorityProbe.ALWAYS_TRUE_NAME);
+            String granted = AuthorityProbe.ALWAYS_TRUE_NAME.toUpperCase(Locale.ROOT);
             BusinessPolicyDto dto = createBasicDto();
             dto.setCrudPermissions(Set.of(AuthorityProbe.ALWAYS_TRUE_NAME));
             dto.setAiActionEnabled(true);
@@ -384,9 +391,28 @@ class BusinessPolicyServiceImplTest {
             AuthorityProbe.Outcome nobody = AuthorityProbe.evaluate(expression, "R&D", "Ops");
             assertThat(nobody.granted()).isFalse();
             assertThat(nobody.asked()).containsExactly(given);
-            AuthorityProbe.Outcome holder = AuthorityProbe.evaluate(expression, given, AuthorityProbe.ALWAYS_TRUE_NAME);
-            assertThat(holder.asked()).containsExactly(given, AuthorityProbe.ALWAYS_TRUE_NAME,
-                    AuthorityProbe.ALWAYS_TRUE_NAME, "ai:" + AuthorityProbe.ALWAYS_TRUE_NAME);
+            AuthorityProbe.Outcome holder = AuthorityProbe.evaluate(expression, given, granted);
+            assertThat(holder.asked()).containsExactly(given, granted, granted, "ai:" + AuthorityProbe.ALWAYS_TRUE_NAME);
+        }
+
+        @Test
+        @DisplayName("a permission named in lower case is asked for as its holders are given it")
+        void aPermissionInLowerCaseIsAskedForAsItIsGranted() {
+            BusinessPolicyDto dto = createBasicDto();
+            dto.setCrudPermissions(Set.of("read"));
+            Role role = createRole("ROLE_USER");
+            Permission perm = Permission.builder().id(100L).name("orders.export").targetType("URL").build();
+            perm.setManagedResource(ManagedResource.builder().resourceType(ManagedResource.ResourceType.URL)
+                    .resourceIdentifier("/orders").build());
+            when(roleRepository.findAllById(dto.getRoleIds())).thenReturn(List.of(role));
+            when(permissionRepository.findAllById(dto.getPermissionIds())).thenReturn(List.of(perm));
+            String granted = new PermissionAuthority(perm).getAuthority();
+
+            String expression = onlyCondition(service.previewPolicyFromBusinessRule(dto));
+
+            AuthorityProbe.Outcome holder = AuthorityProbe.evaluate(expression, "ROLE_USER", "READ", granted);
+            assertThat(holder.granted()).isTrue();
+            assertThat(holder.asked()).containsExactly("ROLE_USER", "READ", "ORDERS.EXPORT");
         }
 
         @Test
@@ -516,6 +542,166 @@ class BusinessPolicyServiceImplTest {
             Policy result = service.createPolicyFromBusinessRule(dto);
 
             assertThat(result.getRules()).hasSize(1);
+        }
+    }
+
+    @Nested
+    @DisplayName("What was chosen and is there no more")
+    class WhatIsThereNoMore {
+
+        @Test
+        @DisplayName("a permission that was deleted since is refused with its number, on every way the rule is used")
+        void aDeletedPermissionIsRefused() {
+            BusinessPolicyDto dto = createBasicDto();
+            dto.setPermissionIds(Set.of(100L, 7L, 1200L));
+            Role role = createRole("ROLE_USER");
+            Permission left = createPermission();
+            when(roleRepository.findAllById(dto.getRoleIds())).thenReturn(List.of(role));
+            when(permissionRepository.findAllById(dto.getPermissionIds())).thenReturn(List.of(left));
+            when(policyRepository.findByIdWithDetails(10L)).thenReturn(Optional.of(Policy.builder().id(10L)
+                    .name("existing").effect(Policy.Effect.ALLOW).build()));
+
+            for (ThrowingCallable use : List.<ThrowingCallable>of(
+                    () -> service.createPolicyFromBusinessRule(dto),
+                    () -> service.previewPolicyFromBusinessRule(dto),
+                    () -> service.updatePolicyFromBusinessRule(10L, dto))) {
+                assertThatThrownBy(use).isInstanceOf(IllegalArgumentException.class)
+                        .hasMessage("msg.policy.validation.permission.gone");
+            }
+            verify(messageSource, times(3)).getMessage(eq("msg.policy.validation.permission.gone"),
+                    eq(new Object[]{"7, 1200"}), any(Locale.class));
+            verify(policyRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("a role that was deleted since is refused with its number instead of being left out of the condition")
+        void aDeletedRoleIsRefused() {
+            BusinessPolicyDto dto = createBasicDto();
+            dto.setRoleIds(Set.of(1L, 9L));
+            Role role = createRole("ROLE_USER");
+            Permission perm = createPermission();
+            when(roleRepository.findAllById(dto.getRoleIds())).thenReturn(List.of(role));
+            when(permissionRepository.findAllById(dto.getPermissionIds())).thenReturn(List.of(perm));
+
+            assertThatThrownBy(() -> service.createPolicyFromBusinessRule(dto))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("msg.policy.validation.role.gone");
+            verify(messageSource).getMessage(eq("msg.policy.validation.role.gone"), eq(new Object[]{"9"}),
+                    any(Locale.class));
+            verify(policyRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("a policy that would guard nothing is refused: a permission without a resource, or a role alone")
+        void aPolicyThatGuardsNothingIsRefused() {
+            BusinessPolicyDto permissionWithoutResource = createBasicDto();
+            Role role = createRole("ROLE_USER");
+            when(roleRepository.findAllById(Set.of(1L))).thenReturn(List.of(role));
+            when(permissionRepository.findAllById(Set.of(100L)))
+                    .thenReturn(List.of(Permission.builder().id(100L).name("REPORTS").build()));
+            BusinessPolicyDto roleAlone = createBasicDto();
+            roleAlone.setPermissionIds(null);
+
+            for (BusinessPolicyDto dto : List.of(permissionWithoutResource, roleAlone)) {
+                assertThatThrownBy(() -> service.createPolicyFromBusinessRule(dto))
+                        .isInstanceOf(IllegalArgumentException.class)
+                        .hasMessage("msg.policy.validation.target.none");
+            }
+            verify(policyRepository, never()).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("Condition templates")
+    class ConditionTemplates {
+
+        private String conditionOf(String spelTemplate, List<String> values) {
+            return conditionOf(Map.of(5L, spelTemplate), Map.of(5L, values));
+        }
+
+        private String conditionOf(Map<Long, String> templates, Map<Long, List<String>> values) {
+            BusinessPolicyDto dto = createBasicDto();
+            dto.setConditions(values);
+            Role role = createRole("ROLE_USER");
+            Permission perm = createPermission();
+            templates.forEach((id, spel) -> when(conditionTemplateRepository.findById(id)).thenReturn(Optional.of(
+                    ConditionTemplate.builder().id(id).name("Template " + id).spelTemplate(spel).build())));
+            when(roleRepository.findAllById(dto.getRoleIds())).thenReturn(List.of(role));
+            when(permissionRepository.findAllById(dto.getPermissionIds())).thenReturn(List.of(perm));
+            return onlyCondition(service.previewPolicyFromBusinessRule(dto));
+        }
+
+        @Test
+        @DisplayName("a template with an or is one condition: it does not let in who lacks the role")
+        void aTemplateWithAnOrIsOneCondition() {
+            String expression = conditionOf("hasAuthority('A') or hasAuthority('B')", List.of());
+
+            assertThat(AuthorityProbe.evaluate(expression, "B").granted()).isFalse();
+            assertThat(AuthorityProbe.evaluate(expression, "ROLE_USER", "URL_READ", "B").granted()).isTrue();
+        }
+
+        @Test
+        @DisplayName("a value for a template that takes none is refused, not dropped for the value the template has")
+        void aValueForATemplateThatTakesNoneIsRefused() {
+            assertThatThrownBy(() -> conditionOf("hasIpAddress('192.168.1.0/24')", List.of("10.0.0.0/8")))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("msg.policy.condition.values.mismatch");
+            verify(messageSource).getMessage(eq("msg.policy.condition.values.mismatch"),
+                    eq(new Object[]{"Template 5", "0", "1", "10.0.0.0/8"}), any(Locale.class));
+        }
+
+        @Test
+        @DisplayName("fewer or more values than the template takes are refused; as many as it takes are filled in")
+        void theValuesAreAsManyAsTheTemplateTakes() {
+            String two = "hasAuthority(%s) and hasAuthority(%s)";
+            for (List<String> values : List.of(List.<String>of(), List.of("A"), List.of("A", " "), List.of("A", "B", "C"))) {
+                assertThatThrownBy(() -> conditionOf(two, values)).isInstanceOf(IllegalArgumentException.class)
+                        .hasMessage("msg.policy.condition.values.mismatch");
+            }
+
+            assertThat(conditionOf(two, List.of("A", "B"))).endsWith("(hasAuthority('A') and hasAuthority('B'))");
+            assertThat(conditionOf("hasAuthority(%1$s) or hasRole(%1$s)", List.of("A")))
+                    .endsWith("(hasAuthority('A') or hasRole('A'))");
+            assertThat(conditionOf("'100%%' != %s", List.of("A"))).endsWith("('100%' != 'A')");
+        }
+
+        @Test
+        @DisplayName("a template that takes no value is written with none, also when the value sent is blank or missing")
+        void aTemplateWithoutAValueIsWritten() {
+            Map<Long, List<String>> missing = new HashMap<>();
+            missing.put(5L, null);
+
+            assertThat(conditionOf("#isBusinessHours()", List.of())).endsWith("and (#isBusinessHours())");
+            assertThat(conditionOf("#isBusinessHours()", List.of(""))).endsWith("and (#isBusinessHours())");
+            assertThat(conditionOf(Map.of(5L, "#isBusinessHours()"), missing)).endsWith("and (#isBusinessHours())");
+        }
+
+        @Test
+        @DisplayName("a policy of templates is read back: its conditions stay whole expressions, its roles are found")
+        void aPolicyOfTemplatesIsReadBack() {
+            Role role = createRole("ROLE_USER");
+            when(roleRepository.findByRoleName("ROLE_USER")).thenReturn(Optional.of(role));
+
+            assertThat(readBack("(hasAuthority('ROLE_USER')) and (#isBusinessHours())"))
+                    .isEqualTo("#isBusinessHours()");
+            assertThat(readBack("(hasAuthority('ROLE_USER') or hasAuthority('ROLE_OPS')) and (#isBusinessHours())"
+                    + " and (hasIpAddress('192.168.1.0/24'))"))
+                    .isEqualTo("(#isBusinessHours()) and (hasIpAddress('192.168.1.0/24'))");
+            // As written before the templates were kept in parentheses.
+            assertThat(readBack("(hasAuthority('ROLE_USER')) and #isBusinessHours()")).isEqualTo("#isBusinessHours()");
+            assertThat(readBack("(hasAuthority('ROLE_USER')) and (hasIpAddress('10.0.0.0/8')) and (isAuthenticated())"))
+                    .isEqualTo("(hasIpAddress('10.0.0.0/8')) and (isAuthenticated())");
+        }
+
+        private String readBack(String expression) {
+            PolicyRule rule = PolicyRule.builder().build();
+            rule.addCondition(PolicyCondition.builder().expression(expression).build());
+            Policy policy = Policy.builder().id(9L).name("p").effect(Policy.Effect.ALLOW).build();
+            policy.addRule(rule);
+            when(policyRepository.findByIdWithDetails(9L)).thenReturn(Optional.of(policy));
+            BusinessPolicyDto dto = service.getBusinessRuleForPolicy(9L);
+            assertThat(dto.getRoleIds()).containsExactly(1L);
+            return dto.getCustomConditionSpel();
         }
     }
 
@@ -658,6 +844,7 @@ class BusinessPolicyServiceImplTest {
         service.setPolicyReloadBroadcaster(broadcaster);
         BusinessPolicyDto dto = createBasicDto();
         dto.setPermissionIds(Collections.emptySet());
+        typeAddress(dto);
         when(roleRepository.findAllById(dto.getRoleIds()))
                 .thenReturn(List.of(Role.builder().id(1L).roleName("ROLE_ADMIN").build()));
         when(policyRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -682,6 +869,11 @@ class BusinessPolicyServiceImplTest {
         dto.setPermissionIds(Set.of(100L));
         dto.setEffect(Policy.Effect.ALLOW);
         return dto;
+    }
+
+    private static void typeAddress(BusinessPolicyDto dto) {
+        dto.setSourceType("MANUAL");
+        dto.setManualTargetIdentifier("/api/test");
     }
 
     private Permission createPermission() {

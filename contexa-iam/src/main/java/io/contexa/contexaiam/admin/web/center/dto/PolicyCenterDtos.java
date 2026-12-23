@@ -326,14 +326,22 @@ public final class PolicyCenterDtos {
             String reason,
             List<Long> policyIds,
             String policySignature,
-            String type
+            String type,
+            Long redundantPolicyId,
+            String redundantPolicyName,
+            Long keptPolicyId,
+            String keptPolicyName
     ) {
         public static PolicyDuplicateResponse from(DuplicatePolicyDto duplicate) {
             return new PolicyDuplicateResponse(
                     duplicate.reason(),
                     duplicate.policyIds(),
                     duplicate.policySignature(),
-                    duplicate.type() == null ? null : duplicate.type().name()
+                    duplicate.type() == null ? null : duplicate.type().name(),
+                    duplicate.redundantPolicyId(),
+                    duplicate.redundantPolicyName(),
+                    duplicate.keptPolicyId(),
+                    duplicate.keptPolicyName()
             );
         }
     }

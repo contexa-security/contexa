@@ -100,7 +100,9 @@ public class AIPolicyValidator {
                     missing.add(authority);
                 }
             } else {
-                if (permissionRepository.findByName(authority).isEmpty()) {
+                // A policy asks for a permission by the authority it is granted under, its name in capitals
+                if (permissionRepository.findByName(authority).isEmpty()
+                        && permissionRepository.findAllByNameIn(Set.of(authority)).isEmpty()) {
                     missing.add(authority);
                 }
             }

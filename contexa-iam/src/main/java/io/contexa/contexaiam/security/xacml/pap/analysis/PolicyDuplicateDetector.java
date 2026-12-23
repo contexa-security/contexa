@@ -21,11 +21,24 @@ import io.contexa.contexaiam.domain.entity.policy.PolicyTarget;
 import io.contexa.contexaiam.repository.PolicyRepository;
 import io.contexa.contexaiam.security.xacml.pap.dto.DuplicatePolicyDto;
 import io.contexa.contexaiam.security.xacml.pap.dto.DuplicatePolicyDto.DuplicateType;
+import io.contexa.contexaiam.security.xacml.pap.service.PolicySynchronizationService;
+import io.contexa.contexaiam.security.xacml.pdp.combining.CombiningAlgorithm;
+import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties;
+import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyEvaluationOrder;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionValidator;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.SpelLiteral;
+import io.contexa.contexaiam.security.xacml.pep.UrlPolicyTargetMatcher;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import lombok.Setter;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.expression.spel.SpelNode;
+import org.springframework.expression.spel.ast.MethodReference;
+import org.springframework.expression.spel.ast.OpAnd;
+import org.springframework.expression.spel.ast.OpOr;
+import org.springframework.expression.spel.ast.StringLiteral;
+import org.springframework.expression.spel.standard.SpelExpression;
+import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -34,376 +47,490 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
- * Detects duplicate policies based on target+condition+effect signature comparison.
- * Supports exact, semantic (hasRole/hasAuthority equivalence), subset,
- * and role hierarchy subsumption detection.
+ * Finds the policies that can go without changing a decision: another policy in force has the same effect, names every
+ * request the policy names and decides those requests the same way. An administrator deletes what is called a duplicate,
+ * so a policy is called one only when that is certain from the policies themselves.
+ * <p>
+ * With FIRST_APPLICABLE the first policy that decides ends the evaluation. An ALLOW policy always decides, because a
+ * condition that is not met is a denial; a DENY policy decides only when its condition is met. So the later of two
+ * policies is not needed when whoever meets its conditions meets those of the earlier one. The earlier one is not needed
+ * only when nothing between the two decides otherwise, and an ALLOW policy only when both have the same conditions:
+ * without it, the people it turned away would be asked the conditions of the later one. URL policies of one priority have
+ * no fixed order, so for them both orders have to be safe.
+ * <p>
+ * The automatic policies of roles are alternatives of one another: the denial of one does not count once the policy of
+ * another role lets the user in, while the denial of a written policy always counts. So an automatic policy and a written
+ * one do not decide in place of each other, even with the same conditions.
  */
-@Slf4j
 @RequiredArgsConstructor
 public class PolicyDuplicateDetector {
+
+    private static final String URL_TARGET = "URL";
+    private static final String METHOD_TARGET = "METHOD";
+    private static final String ANY_METHOD = "ANY";
+    /** The variable of an address pattern, which a condition reads as #name. */
+    private static final Pattern ADDRESS_VARIABLE = Pattern.compile("\\{\\*?([A-Za-z_]\\w*)");
+    private static final SpelExpressionParser PARSER = new SpelExpressionParser();
+    /** The order in which the policy to keep is chosen: the one evaluated first, then the older one. */
+    private static final Comparator<Policy> KEPT_FIRST = Comparator.comparingInt(Policy::getPriority)
+            .thenComparing(Policy::getId, Comparator.nullsLast(Long::compareTo));
 
     private final PolicyRepository policyRepository;
     private final RoleHierarchy roleHierarchy;
     private final MessageSource messageSource;
 
-    /** The argument is a single-quoted literal (group 1, quotes doubled) or a double-quoted one (group 2). */
-    private static final String ARGUMENT = "\\((?:" + SpelLiteral.PATTERN + "|\"([^\"]*)\")\\)";
-    private static final Pattern HAS_ROLE_PATTERN = Pattern.compile("hasRole" + ARGUMENT);
-    private static final Pattern HAS_AUTHORITY_PATTERN = Pattern.compile("hasAuthority" + ARGUMENT);
+    /** How the decisions of several policies are joined; the default until the settings are given. */
+    @Setter
+    private PolicyCombiningProperties combiningProperties = new PolicyCombiningProperties();
 
-    private static String argument(Matcher matcher) {
-        return matcher.group(1) != null ? SpelLiteral.unquote(matcher.group(1)) : matcher.group(2);
-    }
-
-    /**
-     * Detect duplicate policies for a candidate policy.
-     */
+    /** The policy in force that makes the candidate unnecessary, empty when the candidate decides something of its own. */
     public List<DuplicatePolicyDto> detect(Policy candidate) {
         return detect(candidate, policyRepository.findAllWithDetails());
     }
 
     public List<DuplicatePolicyDto> detect(Policy candidate, List<Policy> existingPolicies) {
-        List<DuplicatePolicyDto> duplicates = new ArrayList<>();
-
-        String candidateSignature = buildSignature(candidate);
-        String candidateNormalizedSignature = buildNormalizedSignature(candidate);
-        Set<String> candidateTargetKeys = extractTargetKeys(candidate);
-
-        for (Policy existing : existingPolicies) {
-            if (isSamePolicy(candidate, existing)) continue;
-            if (!existing.getIsActive()) continue;
-
-            // EXACT: identical signature
-            String existingSignature = buildSignature(existing);
-            if (candidateSignature.equals(existingSignature)) {
-                duplicates.add(new DuplicatePolicyDto(
-                        msg("msg.policy.duplicate.exact"),
-                        List.of(existing.getId()),
-                        candidateSignature, DuplicateType.EXACT));
-                continue;
-            }
-
-            // SEMANTIC: hasRole('X') == hasAuthority('ROLE_X')
-            String existingNormalized = buildNormalizedSignature(existing);
-            if (candidateNormalizedSignature.equals(existingNormalized)) {
-                duplicates.add(new DuplicatePolicyDto(
-                        msg("msg.policy.duplicate.semantic"),
-                        List.of(existing.getId()),
-                        candidateNormalizedSignature, DuplicateType.SEMANTIC));
-                continue;
-            }
-
-            // SUBSET: same targets + same effect, existing conditions are superset
-            if (candidate.getEffect() == existing.getEffect()) {
-                Set<String> existingTargetKeys = extractTargetKeys(existing);
-                if (existingTargetKeys.containsAll(candidateTargetKeys) && !candidateTargetKeys.isEmpty()) {
-                    Set<String> candidateConditions = extractNormalizedConditions(candidate);
-                    Set<String> existingConditions = extractNormalizedConditions(existing);
-                    if (existingConditions.containsAll(candidateConditions) && !candidateConditions.isEmpty()) {
-                        duplicates.add(new DuplicatePolicyDto(
-                                msg("msg.policy.duplicate.subset"),
-                                List.of(existing.getId()),
-                                existingSignature, DuplicateType.SUBSET));
-                        continue;
-                    }
-                }
-
-                // HIERARCHY_SUBSUME: same targets + same effect, candidate roles are subsumed by existing via hierarchy
-                if (hasOverlappingTargets(candidateTargetKeys, existingTargetKeys)) {
-                    String subsumptionReason = checkHierarchySubsumption(candidate, existing);
-                    if (subsumptionReason != null) {
-                        duplicates.add(new DuplicatePolicyDto(
-                                subsumptionReason,
-                                List.of(existing.getId()),
-                                existingSignature, DuplicateType.HIERARCHY_SUBSUME));
-                    }
-                }
-            }
-        }
-        return duplicates;
+        List<Facts> active = activeOf(existingPolicies);
+        return redundancyOf(new Facts(candidate), active, active, false, reachable()).stream().toList();
     }
 
     /**
-     * The duplicates of every active policy among the others, exactly as {@link #detect(Policy, List)} gives them
-     * for each active policy in turn, in the same order. The signatures, target keys and conditions of each policy are
-     * worked out once instead of once per pair, and a policy is compared only with the active policies that can be a
-     * duplicate of it: the same signature (exact), the same normalized signature (semantic), or, with the same effect,
-     * a target of its own (subset) or the identifier of one (role hierarchy). Those are the only ways a pair is
-     * reported, so the result is the one of comparing every pair.
+     * Every active policy that can go, each with the policy that decides in its place. Of two policies that replace each
+     * other only one is reported, so deleting all the reported ones changes no decision either. A policy is compared only
+     * with the policies whose address starts as its own does, or that name the same method: no other can name its requests.
      */
     public List<DuplicatePolicyDto> detectAll(List<Policy> policies) {
-        List<Facts> facts = new ArrayList<>(policies.size());
-        Map<String, List<Integer>> bySignature = new HashMap<>();
-        Map<String, List<Integer>> byNormalizedSignature = new HashMap<>();
-        Map<Policy.Effect, Map<String, List<Integer>>> byTarget = new HashMap<>();
-        Map<Policy.Effect, Map<String, List<Integer>>> byIdentifier = new HashMap<>();
-        for (int index = 0; index < policies.size(); index++) {
-            Policy policy = policies.get(index);
-            Facts policyFacts = new Facts(policy);
-            facts.add(policyFacts);
-            if (!policy.getIsActive()) {
-                continue;
-            }
-            put(bySignature, policyFacts.signature, index);
-            put(byNormalizedSignature, policyFacts.normalizedSignature, index);
-            Map<String, List<Integer>> targets = byTarget.computeIfAbsent(policy.getEffect(), e -> new HashMap<>());
-            Map<String, List<Integer>> identifiers =
-                    byIdentifier.computeIfAbsent(policy.getEffect(), e -> new HashMap<>());
-            for (String target : policyFacts.targetKeys) {
-                put(targets, target, index);
-                String identifier = identifierOf(target);
-                if (identifier != null) {
-                    put(identifiers, identifier, index);
-                }
-            }
+        List<Facts> active = activeOf(policies);
+        Map<String, List<Facts>> byStart = new HashMap<>();
+        for (Facts facts : active) {
+            facts.policy.getTargets().stream().map(PolicyDuplicateDetector::startOf).distinct()
+                    .forEach(start -> byStart.computeIfAbsent(start, key -> new ArrayList<>()).add(facts));
         }
-
-        Map<String, Set<String>> reachable = new HashMap<>();
+        Function<String, Set<String>> reachable = reachable();
         List<DuplicatePolicyDto> duplicates = new ArrayList<>();
-        for (int index = 0; index < policies.size(); index++) {
-            Policy candidate = policies.get(index);
-            if (!candidate.getIsActive()) {
-                continue;
-            }
-            Facts candidateFacts = facts.get(index);
-            TreeSet<Integer> others = new TreeSet<>();
-            others.addAll(bySignature.getOrDefault(candidateFacts.signature, List.of()));
-            others.addAll(byNormalizedSignature.getOrDefault(candidateFacts.normalizedSignature, List.of()));
-            Map<String, List<Integer>> sameEffectTargets = byTarget.getOrDefault(candidate.getEffect(), Map.of());
-            Map<String, List<Integer>> sameEffectIdentifiers =
-                    byIdentifier.getOrDefault(candidate.getEffect(), Map.of());
-            for (String target : candidateFacts.targetKeys) {
-                others.addAll(sameEffectTargets.getOrDefault(target, List.of()));
-                String identifier = identifierOf(target);
-                if (identifier != null) {
-                    others.addAll(sameEffectIdentifiers.getOrDefault(identifier, List.of()));
-                }
-            }
-            for (int other : others) {
-                Policy existing = policies.get(other);
-                if (isSamePolicy(candidate, existing)) {
-                    continue;
-                }
-                DuplicatePolicyDto duplicate = compare(candidate, candidateFacts, existing, facts.get(other),
-                        role -> reachable.computeIfAbsent(role, this::reachableFrom));
-                if (duplicate != null) {
-                    duplicates.add(duplicate);
-                }
-            }
+        for (Facts facts : active) {
+            redundancyOf(facts, namedAlike(facts, byStart), active, true, reachable).ifPresent(duplicates::add);
         }
         return duplicates;
     }
 
-    /** The comparison of {@link #detect(Policy, List)} for one pair, on facts worked out beforehand. */
-    private DuplicatePolicyDto compare(Policy candidate, Facts candidateFacts, Policy existing, Facts existingFacts,
-                                       Function<String, Set<String>> reachable) {
-        if (candidateFacts.signature.equals(existingFacts.signature)) {
-            return new DuplicatePolicyDto(msg("msg.policy.duplicate.exact"), List.of(existing.getId()),
-                    candidateFacts.signature, DuplicateType.EXACT);
+    static List<Facts> activeOf(List<Policy> policies) {
+        return policies.stream().filter(Policy::getIsActive).map(Facts::new).toList();
+    }
+
+    /** The policies that can name every request the first target of the policy names. */
+    private static Collection<Facts> namedAlike(Facts facts, Map<String, List<Facts>> byStart) {
+        Optional<PolicyTarget> first = facts.policy.getTargets().stream().findFirst();
+        if (first.isEmpty()) {
+            return List.of();
         }
-        if (candidateFacts.normalizedSignature.equals(existingFacts.normalizedSignature)) {
-            return new DuplicatePolicyDto(msg("msg.policy.duplicate.semantic"), List.of(existing.getId()),
-                    candidateFacts.normalizedSignature, DuplicateType.SEMANTIC);
+        Set<Facts> alike = new LinkedHashSet<>();
+        for (String start = startOf(first.get()); ; start = start.substring(0, start.lastIndexOf('/'))) {
+            alike.addAll(byStart.getOrDefault(start, List.of()));
+            if (!start.startsWith(URL_TARGET + "/")) {
+                return alike;
+            }
         }
-        if (candidate.getEffect() != existing.getEffect()) {
+    }
+
+    /** The segments of an address before the first one with a wildcard, or the whole identifier of another target. */
+    private static String startOf(PolicyTarget target) {
+        String identifier = String.valueOf(target.getTargetIdentifier());
+        if (!URL_TARGET.equals(target.getTargetType())) {
+            return target.getTargetType() + ':' + identifier;
+        }
+        StringBuilder start = new StringBuilder(URL_TARGET);
+        for (String segment : identifier.split("/")) {
+            if (segment.indexOf('*') >= 0 || segment.indexOf('?') >= 0 || segment.indexOf('{') >= 0) {
+                break;
+            }
+            if (!segment.isEmpty()) {
+                start.append('/').append(segment);
+            }
+        }
+        return start.toString();
+    }
+
+    /**
+     * The policy among the others that decides in place of the given one.
+     *
+     * @param active   every active policy, the ones evaluated between the two among them
+     * @param oneOfTwo whether a policy that replaces the other as well is left out when it is the one to keep
+     */
+    Optional<DuplicatePolicyDto> redundancyOf(Facts policy, Collection<Facts> others, List<Facts> active,
+                                              boolean oneOfTwo, Function<String, Set<String>> reachable) {
+        List<Match> matches = new ArrayList<>();
+        for (Facts other : others) {
+            // Only a policy in force decides in place of another: one that waits for approval may never.
+            if (other.executable && other.policy.getEffect() == policy.policy.getEffect()
+                    && other.ofARole == policy.ofARole
+                    && !isSamePolicy(policy.policy, other.policy) && other.namesAllOf(policy)) {
+                DuplicateType type = typeOf(policy, other, reachable);
+                if (type != null) {
+                    matches.add(new Match(other, type, policy.hasConditionsOf(other)));
+                }
+            }
+        }
+        matches.sort(Comparator.comparing(Match::type).thenComparing(match -> match.kept().policy, KEPT_FIRST));
+        for (Match match : matches) {
+            Facts kept = match.kept();
+            if (!decidesInPlaceOf(kept, policy, match.sameConditions(), active)) {
+                continue;
+            }
+            boolean theOtherGoes = oneOfTwo && policy.executable && match.sameConditions() && policy.namesAllOf(kept)
+                    && KEPT_FIRST.compare(policy.policy, kept.policy) < 0
+                    && decidesInPlaceOf(policy, kept, true, active);
+            if (!theOtherGoes) {
+                return Optional.of(duplicate(policy, kept, match.type()));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private record Match(Facts kept, DuplicateType type, boolean sameConditions) {
+    }
+
+    /** How the conditions of the policy are contained in those of the other, null when that is not certain. */
+    private static DuplicateType typeOf(Facts policy, Facts other, Function<String, Set<String>> reachable) {
+        if (!policy.isReadable() || !other.isReadable() || policy.readsAnotherAddressThan(other)) {
             return null;
         }
-        if (existingFacts.targetKeys.containsAll(candidateFacts.targetKeys) && !candidateFacts.targetKeys.isEmpty()
-                && existingFacts.normalizedConditions.containsAll(candidateFacts.normalizedConditions)
-                && !candidateFacts.normalizedConditions.isEmpty()) {
-            return new DuplicatePolicyDto(msg("msg.policy.duplicate.subset"), List.of(existing.getId()),
-                    existingFacts.signature, DuplicateType.SUBSET);
-        }
-        if (hasOverlappingTargets(candidateFacts.targetKeys, existingFacts.targetKeys)) {
-            String subsumptionReason = checkHierarchySubsumption(candidateFacts.roles, existingFacts.roles, existing,
-                    reachable);
-            if (subsumptionReason != null) {
-                return new DuplicatePolicyDto(subsumptionReason, List.of(existing.getId()), existingFacts.signature,
-                        DuplicateType.HIERARCHY_SUBSUME);
+        if (policy.hasConditionsOf(other)) {
+            if (!policy.targetKeys().equals(other.targetKeys())) {
+                return DuplicateType.SUBSET;
             }
+            return policy.expressions().equals(other.expressions()) ? DuplicateType.EXACT : DuplicateType.SEMANTIC;
         }
-        return null;
+        // The enforcement point takes hasPermission out of the condition of a URL, and what is left is another condition.
+        if (Stream.concat(policy.expressions().stream(), other.expressions().stream())
+                .anyMatch(expression -> expression.contains("hasPermission"))) {
+            return null;
+        }
+        if (policy.meansAlso(other, Term::isSame)) {
+            return DuplicateType.SUBSET;
+        }
+        boolean throughTheHierarchy = policy.otherConditions().equals(other.otherConditions())
+                && !other.roles().containsAll(policy.roles())
+                && policy.meansAlso(other, (leaf, wider) -> leaf.isSame(wider)
+                || leaf.role() != null && wider.role() != null && reachable.apply(leaf.role()).contains(wider.role()));
+        return throughTheHierarchy ? DuplicateType.HIERARCHY_SUBSUME : null;
     }
 
-    /** What the comparisons read of a policy, worked out once. */
-    private final class Facts {
+    /** Whether every request of the policy is decided as before once the policy is gone and the kept one stays. */
+    private boolean decidesInPlaceOf(Facts kept, Facts policy, boolean sameConditions, List<Facts> active) {
+        boolean allows = policy.policy.getEffect() == Policy.Effect.ALLOW;
+        if (allows && !sameConditions
+                && combiningProperties.getCombiningAlgorithm() == CombiningAlgorithm.DENY_OVERRIDES) {
+            // There the denial of the policy counts wherever the policy stands.
+            return false;
+        }
+        for (PolicyTarget target : policy.policy.getTargets()) {
+            Comparator<Policy> order = URL_TARGET.equals(target.getTargetType()) ? PolicyEvaluationOrder.urlOrder()
+                    : PolicyEvaluationOrder.methodOrder(target.getTargetIdentifier());
+            if (order.compare(kept.policy, policy.policy) < 0) {
+                continue;
+            }
+            if (allows && !sameConditions || active.stream()
+                    .filter(other -> other != kept && !isSamePolicy(policy.policy, other.policy))
+                    .filter(other -> order.compare(policy.policy, other.policy) <= 0
+                            && order.compare(other.policy, kept.policy) <= 0)
+                    .anyMatch(other -> other.decidesOtherwiseThan(policy) && other.namesARequestOf(target))) {
+                return false;
+            }
+        }
+        return true;
+    }
 
-        final String signature;
-        final String normalizedSignature;
-        final Set<String> targetKeys;
-        final Set<String> normalizedConditions;
-        final Set<String> roles;
+    private DuplicatePolicyDto duplicate(Facts policy, Facts kept, DuplicateType type) {
+        String name = nameOf(policy.policy);
+        String keptName = nameOf(kept.policy);
+        String reason = switch (type) {
+            case EXACT -> msg("msg.policy.duplicate.exact", name, keptName);
+            case SEMANTIC -> msg("msg.policy.duplicate.semantic", name, keptName);
+            case SUBSET -> msg("msg.policy.duplicate.subset", name, keptName);
+            case HIERARCHY_SUBSUME -> msg("msg.policy.duplicate.hierarchy", name, keptName,
+                    policy.roles().stream().filter(role -> !kept.roles().contains(role)).collect(Collectors.joining(", ")),
+                    String.join(", ", kept.roles()));
+        };
+        return new DuplicatePolicyDto(reason,
+                Stream.of(policy.policy.getId(), kept.policy.getId()).filter(Objects::nonNull).toList(),
+                kept.signature(), type, policy.policy.getId(), policy.policy.getName(), kept.policy.getId(),
+                kept.policy.getName());
+    }
+
+    private static String nameOf(Policy policy) {
+        return policy.getName() != null ? policy.getName() : "";
+    }
+
+    Function<String, Set<String>> reachable() {
+        Map<String, Set<String>> known = new HashMap<>();
+        return role -> known.computeIfAbsent(role, name -> roleHierarchy
+                .getReachableGrantedAuthorities(List.of(new SimpleGrantedAuthority(name))).stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.toSet()));
+    }
+
+    private String msg(String code, Object... args) {
+        return messageSource.getMessage(code, args, LocaleContextHolder.getLocale());
+    }
+
+    private static boolean isSamePolicy(Policy policy, Policy other) {
+        return policy == other || policy.getId() != null && policy.getId().equals(other.getId());
+    }
+
+    /** What the comparisons read of a policy, worked out once and only when it is asked for. */
+    static final class Facts {
+
+        private final Policy policy;
+        private final boolean executable;
+        /** Whether it is the automatic policy of a role. */
+        private final boolean ofARole;
+        private Set<String> targetKeys;
+        private Set<String> expressions;
+        private Boolean readable;
+        private List<Term> conditions;
+        private Set<String> roles;
+        private Set<String> otherConditions;
 
         Facts(Policy policy) {
-            this.signature = buildSignature(policy);
-            this.normalizedSignature = buildNormalizedSignature(policy);
-            this.targetKeys = extractTargetKeys(policy);
-            this.normalizedConditions = extractNormalizedConditions(policy);
-            this.roles = extractRolesFromPolicy(policy);
+            this.policy = policy;
+            this.executable = PolicyEvaluationOrder.isExecutable(policy);
+            this.ofARole = PolicySynchronizationService.isAutomatic(policy.getName());
         }
-    }
 
-    /** The part of a target key that {@link #hasOverlappingTargets} compares besides the whole key. */
-    private static String identifierOf(String targetKey) {
-        String[] parts = targetKey.split(":");
-        return parts.length >= 2 ? parts[1] : null;
-    }
-
-    private static void put(Map<String, List<Integer>> map, String key, int policy) {
-        List<Integer> policies = map.computeIfAbsent(key, k -> new ArrayList<>());
-        if (policies.isEmpty() || policies.get(policies.size() - 1) != policy) {
-            policies.add(policy);
-        }
-    }
-
-    private Set<String> reachableFrom(String role) {
-        return roleHierarchy.getReachableGrantedAuthorities(List.of(new SimpleGrantedAuthority(role))).stream()
-                .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.toSet());
-    }
-
-    /**
-     * Check if the candidate policy's roles are already covered by the existing policy
-     * through role hierarchy. e.g., existing has hasRole(USER), candidate has hasRole(ADMIN),
-     * and ADMIN > USER -> ADMIN already inherits USER's access, so candidate is redundant.
-     */
-    private String checkHierarchySubsumption(Policy candidate, Policy existing) {
-        return checkHierarchySubsumption(extractRolesFromPolicy(candidate), extractRolesFromPolicy(existing), existing,
-                this::reachableFrom);
-    }
-
-    private String checkHierarchySubsumption(Set<String> candidateRoles, Set<String> existingRoles, Policy existing,
-                                             Function<String, Set<String>> reachable) {
-        if (candidateRoles.isEmpty() || existingRoles.isEmpty()) return null;
-
-        for (String candidateRole : candidateRoles) {
-            Set<String> reachableNames = reachable.apply(candidateRole);
-
-            if (reachableNames.containsAll(existingRoles)) {
-                String existingRoleStr = String.join(", ", existingRoles);
-                return messageSource.getMessage("msg.policy.duplicate.hierarchy",
-                        new Object[]{candidateRole, existingRoleStr, existing.getName()},
-                        LocaleContextHolder.getLocale());
+        Set<String> targetKeys() {
+            if (targetKeys == null) {
+                targetKeys = policy.getTargets().stream()
+                        .map(target -> target.getTargetType() + ":" + target.getTargetIdentifier() + ":" + methodOf(target))
+                        .collect(Collectors.toCollection(TreeSet::new));
             }
+            return targetKeys;
         }
-        return null;
-    }
 
-    /**
-     * Extract role names (normalized to ROLE_ prefix) from policy conditions.
-     */
-    private Set<String> extractRolesFromPolicy(Policy policy) {
-        Set<String> roles = new HashSet<>();
-        for (var rule : policy.getRules()) {
-            for (PolicyCondition condition : rule.getConditions()) {
-                String expr = condition.getExpression();
-                Matcher roleMatcher = HAS_ROLE_PATTERN.matcher(expr);
-                while (roleMatcher.find()) {
-                    String role = argument(roleMatcher);
-                    roles.add(role.startsWith("ROLE_") ? role : "ROLE_" + role);
-                }
-                Matcher authMatcher = HAS_AUTHORITY_PATTERN.matcher(expr);
-                while (authMatcher.find()) {
-                    String auth = argument(authMatcher);
-                    if (auth.startsWith("ROLE_")) {
-                        roles.add(auth);
-                    }
+        /** The conditions as they are written. */
+        Set<String> expressions() {
+            if (expressions == null) {
+                expressions = policy.getRules().stream()
+                        .flatMap(rule -> rule.getConditions().stream())
+                        .map(PolicyCondition::getExpression)
+                        .map(expression -> expression == null ? "" : expression.trim())
+                        .collect(Collectors.toCollection(TreeSet::new));
+            }
+            return expressions;
+        }
+
+        /** Whether the policy is enforced as it is written: one with a target or a condition that is not is denied. */
+        boolean isReadable() {
+            if (readable == null) {
+                readable = conditions() != null && UrlPolicyTargetMatcher.findUnreadableTarget(policy).isEmpty();
+            }
+            return readable;
+        }
+
+        /** The conditions to compare, null when one of them cannot be read. */
+        private List<Term> conditions() {
+            if (conditions == null && readable == null) {
+                try {
+                    PolicyExpressionValidator.validatePolicy(policy);
+                    conditions = expressions().stream().map(Term::of).toList();
+                } catch (RuntimeException e) {
+                    readable = false;
                 }
             }
+            return conditions;
         }
-        return roles;
-    }
 
-    private boolean hasOverlappingTargets(Set<String> targets1, Set<String> targets2) {
-        for (String t1 : targets1) {
-            for (String t2 : targets2) {
-                if (t1.equals(t2)) return true;
-                String[] parts1 = t1.split(":");
-                String[] parts2 = t2.split(":");
-                if (parts1.length >= 2 && parts2.length >= 2 && parts1[1].equals(parts2[1])) {
-                    return true;
-                }
+        /** The roles the conditions name, as the authorities they are granted under. */
+        Set<String> roles() {
+            if (roles == null) {
+                roles = leaves().map(Term::role).filter(Objects::nonNull).collect(Collectors.toCollection(TreeSet::new));
+            }
+            return roles;
+        }
+
+        /** What the conditions ask for besides roles. */
+        Set<String> otherConditions() {
+            if (otherConditions == null) {
+                otherConditions = leaves().filter(leaf -> leaf.role() == null).map(Term::text).collect(Collectors.toSet());
+            }
+            return otherConditions;
+        }
+
+        private Stream<Term> leaves() {
+            return conditions().stream().flatMap(Term::leaves);
+        }
+
+        /** Whether the two let through the same people, whatever the way the conditions are written. */
+        boolean hasConditionsOf(Facts other) {
+            return conditions() != null && other.conditions() != null
+                    && (expressions().equals(other.expressions())
+                    || meansAlso(other, Term::isSame) && other.meansAlso(this, targetTypes(), Term::isSame));
+        }
+
+        /** Whether whoever meets the conditions of this policy meets those of the other one. */
+        boolean meansAlso(Facts other, BiPredicate<Term, Term> means) {
+            return meansAlso(other, targetTypes(), means);
+        }
+
+        private boolean meansAlso(Facts other, Set<String> targetTypes, BiPredicate<Term, Term> means) {
+            return targetTypes.stream().allMatch(type -> conditionsOn(type).implies(other.conditionsOn(type), means));
+        }
+
+        private Set<String> targetTypes() {
+            return policy.getTargets().stream().map(PolicyTarget::getTargetType).collect(Collectors.toSet());
+        }
+
+        /** The conditions of a policy on a URL are joined with or, those of a policy on a method with and. */
+        private Term conditionsOn(String targetType) {
+            if (conditions.isEmpty()) {
+                return Term.leaf("permitAll", null);
+            }
+            return conditions.size() == 1 ? conditions.get(0)
+                    : new Term(METHOD_TARGET.equals(targetType) ? Join.AND : Join.OR, conditions, null, null);
+        }
+
+        /** Whether a condition reads a variable of the address, which another address pattern gives another value. */
+        boolean readsAnotherAddressThan(Facts other) {
+            if (targetKeys().equals(other.targetKeys())) {
+                return false;
+            }
+            return Stream.concat(policy.getTargets().stream(), other.policy.getTargets().stream())
+                    .filter(target -> URL_TARGET.equals(target.getTargetType()))
+                    .flatMap(target -> ADDRESS_VARIABLE.matcher(String.valueOf(target.getTargetIdentifier())).results())
+                    .map(variable -> "#" + variable.group(1))
+                    .anyMatch(variable -> Stream.concat(expressions().stream(), other.expressions().stream())
+                            .anyMatch(expression -> expression.contains(variable)));
+        }
+
+        /** Whether the policy may decide a request that both name in another way than the given one does. */
+        boolean decidesOtherwiseThan(Facts given) {
+            if (policy.getEffect() != given.policy.getEffect()) {
+                return true;
+            }
+            return policy.getEffect() != Policy.Effect.DENY
+                    && (!isReadable() || readsAnotherAddressThan(given) || !given.hasConditionsOf(this));
+        }
+
+        /** Whether every request a target of the other policy names is named by a target of this one. */
+        boolean namesAllOf(Facts other) {
+            return !other.policy.getTargets().isEmpty() && other.policy.getTargets().stream()
+                    .allMatch(narrow -> policy.getTargets().stream().anyMatch(wide -> namesAllOf(wide, narrow)));
+        }
+
+        private static boolean namesAllOf(PolicyTarget wide, PolicyTarget narrow) {
+            String address = wide.getTargetIdentifier();
+            if (address == null || narrow.getTargetIdentifier() == null
+                    || !Objects.equals(wide.getTargetType(), narrow.getTargetType())) {
+                return false;
+            }
+            boolean sameAddress = address.equals(narrow.getTargetIdentifier());
+            if (METHOD_TARGET.equals(wide.getTargetType())) {
+                return sameAddress;
+            }
+            return URL_TARGET.equals(wide.getTargetType())
+                    && UrlPolicyTargetMatcher.coversMethod(wide.getHttpMethod(), methodOf(narrow))
+                    && (sameAddress || UrlPatternOverlap.covers(address, narrow.getTargetIdentifier()));
+        }
+
+        /** Whether a target of this policy names a request the given target names too. */
+        boolean namesARequestOf(PolicyTarget target) {
+            boolean url = URL_TARGET.equals(target.getTargetType());
+            return policy.getTargets().stream()
+                    .filter(own -> Objects.equals(own.getTargetType(), target.getTargetType()))
+                    .filter(own -> !url || UrlPolicyTargetMatcher.coversMethod(own.getHttpMethod(), methodOf(target))
+                            || UrlPolicyTargetMatcher.coversMethod(target.getHttpMethod(), methodOf(own)))
+                    .anyMatch(own -> Objects.equals(own.getTargetIdentifier(), target.getTargetIdentifier())
+                            || url && UrlPatternOverlap
+                            .commonPath(own.getTargetIdentifier(), target.getTargetIdentifier()).isPresent());
+        }
+
+        private static String methodOf(PolicyTarget target) {
+            return UrlPolicyTargetMatcher.coversMethod(target.getHttpMethod(), ANY_METHOD)
+                    ? ANY_METHOD : target.getHttpMethod();
+        }
+
+        String signature() {
+            String raw = policy.getEffect() + ":" + String.join("|", targetKeys()) + ":" + String.join("|", expressions());
+            try {
+                byte[] hash = MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8));
+                return HexFormat.of().formatHex(hash);
+            } catch (NoSuchAlgorithmException e) {
+                return raw;
             }
         }
-        return false;
     }
 
-    private String buildSignature(Policy policy) {
-        String targets = extractTargetKeys(policy).stream().sorted().collect(Collectors.joining("|"));
-        String conditions = extractConditions(policy).stream().sorted().collect(Collectors.joining("|"));
-        String raw = policy.getEffect() + ":" + targets + ":" + conditions;
-        return sha256(raw);
-    }
-
-    private String buildNormalizedSignature(Policy policy) {
-        String targets = extractTargetKeys(policy).stream().sorted().collect(Collectors.joining("|"));
-        String conditions = extractNormalizedConditions(policy).stream().sorted().collect(Collectors.joining("|"));
-        String raw = policy.getEffect() + ":" + targets + ":" + conditions;
-        return sha256(raw);
-    }
-
-    private Set<String> extractTargetKeys(Policy policy) {
-        return policy.getTargets().stream()
-                .map(t -> t.getTargetType() + ":"
-                        + t.getTargetIdentifier() + ":"
-                        + (t.getHttpMethod() != null ? t.getHttpMethod().toUpperCase(Locale.ROOT) : "ANY"))
-                .collect(Collectors.toSet());
-    }
-
-    private Set<String> extractConditions(Policy policy) {
-        return policy.getRules().stream()
-                .flatMap(r -> r.getConditions().stream())
-                .map(PolicyCondition::getExpression)
-                .map(String::trim)
-                .collect(Collectors.toSet());
-    }
-
-    private Set<String> extractNormalizedConditions(Policy policy) {
-        return policy.getRules().stream()
-                .flatMap(r -> r.getConditions().stream())
-                .map(PolicyCondition::getExpression)
-                .map(this::normalizeExpression)
-                .collect(Collectors.toSet());
-    }
+    private enum Join { AND, OR }
 
     /**
-     * Normalize SpEL to detect semantic equivalence.
-     * hasRole('ADMIN') -> hasAuthority('ROLE_ADMIN')
+     * A condition as what it joins with and and or, so that two conditions are compared whatever their brackets, their
+     * order and the way they name a role: hasRole('X') is hasAuthority('ROLE_X').
+     *
+     * @param join  how the terms are joined, null for a leaf
+     * @param terms what is joined, empty for a leaf
+     * @param text  the leaf as SpEL writes it
+     * @param role  the authority of the role the leaf asks for, null when it asks for something else
      */
-    private String normalizeExpression(String expression) {
-        String normalized = expression.trim();
-        Matcher matcher = HAS_ROLE_PATTERN.matcher(normalized);
-        StringBuilder sb = new StringBuilder();
-        while (matcher.find()) {
-            String roleName = argument(matcher);
-            String replacement = SpelLiteral.hasAuthority(roleName.startsWith("ROLE_") ? roleName : "ROLE_" + roleName);
-            matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
+    private record Term(Join join, List<Term> terms, String text, String role) {
+
+        static Term of(String expression) {
+            return of(((SpelExpression) PARSER.parseExpression(expression)).getAST());
         }
-        matcher.appendTail(sb);
-        return sb.toString();
-    }
 
-    private String msg(String code) {
-        return messageSource.getMessage(code, null, LocaleContextHolder.getLocale());
-    }
+        private static Term of(SpelNode node) {
+            if (node instanceof OpAnd || node instanceof OpOr) {
+                return new Term(node instanceof OpAnd ? Join.AND : Join.OR,
+                        List.of(of(node.getChild(0)), of(node.getChild(1))), null, null);
+            }
+            if (node instanceof MethodReference call && node.getChildCount() == 1
+                    && node.getChild(0) instanceof StringLiteral literal) {
+                String name = String.valueOf(literal.getLiteralValue().getValue());
+                boolean role = "hasRole".equals(call.getName());
+                if (role || "hasAuthority".equals(call.getName())) {
+                    String authority = role && !name.startsWith("ROLE_") ? "ROLE_" + name : name;
+                    return leaf(SpelLiteral.hasAuthority(authority), authority.startsWith("ROLE_") ? authority : null);
+                }
+            }
+            return leaf(node.toStringAST(), null);
+        }
 
-    private boolean isSamePolicy(Policy candidate, Policy existing) {
-        return candidate.getId() != null && candidate.getId().equals(existing.getId());
-    }
+        static Term leaf(String text, String role) {
+            return new Term(null, List.of(), text, role);
+        }
 
-    private String sha256(String input) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            return input;
+        Stream<Term> leaves() {
+            return join == null ? Stream.of(this) : terms.stream().flatMap(Term::leaves);
+        }
+
+        boolean isSame(Term other) {
+            return text != null && text.equals(other.text);
+        }
+
+        /**
+         * Whether this condition is met only when the other one is, as far as the and and or of both tell: a condition
+         * inside a not, or inside a call, is compared as it is written.
+         */
+        boolean implies(Term other, BiPredicate<Term, Term> means) {
+            if (join == Join.OR) {
+                return terms.stream().allMatch(term -> term.implies(other, means));
+            }
+            if (other.join == Join.AND) {
+                return other.terms.stream().allMatch(term -> implies(term, means));
+            }
+            if (join == Join.AND && terms.stream().anyMatch(term -> term.implies(other, means))) {
+                return true;
+            }
+            if (other.join == Join.OR && other.terms.stream().anyMatch(term -> implies(term, means))) {
+                return true;
+            }
+            return join == null && other.join == null && means.test(this, other);
         }
     }
 }

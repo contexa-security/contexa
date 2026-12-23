@@ -31,14 +31,17 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.modelmapper.ModelMapper;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,6 +50,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -120,6 +124,46 @@ class PolicyControllerFailureTest {
         when(policies.findPolicy(8L)).thenReturn(Optional.of(stored));
         controller.detailForm(8L, model, new RedirectAttributesModelMap());
         assertThat(((PolicyDto) model.getAttribute("policy")).getName()).isEqualTo(typed.getName());
+    }
+
+    @Test
+    @DisplayName("the form says which state of the policy it was opened with, to the microsecond, and a form without it is taken")
+    void theFormSaysWhichStateItWasOpenedWith() throws Exception {
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new GlobalExceptionHandler()).build();
+        LocalDateTime opened = LocalDateTime.of(2026, 12, 23, 10, 0, 0, 654321000);
+
+        mvc.perform(post("/contexa/admin/policies/8/edit").param("name", "n").param("updatedAt", opened.toString()));
+        mvc.perform(post("/contexa/admin/policies/8/edit").param("name", "n").param("updatedAt", "2026-12-23T10:00"));
+        mvc.perform(post("/contexa/admin/policies/8/edit").param("name", "n").param("updatedAt", ""));
+        mvc.perform(post("/contexa/admin/policies/8/edit").param("name", "n"));
+
+        ArgumentCaptor<PolicyDto> asked = ArgumentCaptor.forClass(PolicyDto.class);
+        verify(policies, times(4)).updatePolicy(asked.capture());
+        assertThat(asked.getAllValues()).extracting(PolicyDto::getUpdatedAt)
+                .containsExactly(opened, LocalDateTime.of(2026, 12, 23, 10, 0), null, null);
+    }
+
+    @Test
+    @DisplayName("an edit another administrator came before is refused as such, and saving the same form again is refused too")
+    void anEditAnotherCameBeforeIsRefused() {
+        doThrow(new OptimisticLockingFailureException("policy 8 was saved since")).when(policies).updatePolicy(any());
+        LocalDateTime opened = LocalDateTime.of(2026, 12, 23, 9, 0);
+        PolicyDto typed = PolicyDto.builder().name("mine").effect(Policy.Effect.ALLOW).updatedAt(opened).build();
+        RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
+
+        assertThat(controller.updatePolicy(8L, typed, flash)).isEqualTo("redirect:/contexa/admin/policies/8");
+
+        assertThat(String.valueOf(flash.getFlashAttributes().get("errorMessage")))
+                .contains("Another administrator changed this record first").doesNotContain("saved since");
+        ExtendedModelMap model = new ExtendedModelMap();
+        model.addAttribute("typedPolicy", flash.getFlashAttributes().get("typedPolicy"));
+        when(policies.findPolicy(8L)).thenReturn(Optional.of(Policy.builder().id(8L).name("theirs")
+                .effect(Policy.Effect.DENY).updatedAt(opened.plusHours(1)).build()));
+        controller.detailForm(8L, model, new RedirectAttributesModelMap());
+        PolicyDto shown = (PolicyDto) model.getAttribute("policy");
+        assertThat(shown.getName()).isEqualTo("mine");
+        assertThat(shown.getUpdatedAt()).isEqualTo(opened);
     }
 
     @Test

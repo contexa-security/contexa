@@ -24,6 +24,7 @@ import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexacommon.enums.AuditEventCategory;
 import io.contexa.contexaiam.admin.web.auth.service.AdminChangeAudit;
 import io.contexa.contexacommon.repository.PermissionRepository;
+import io.contexa.contexacommon.security.authority.PermissionAuthority;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
@@ -75,6 +76,7 @@ import org.springframework.transaction.NoTransactionException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -99,7 +101,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class PolicyCenterCommandService {
 
     private static final Pattern AUTHORITY = Pattern.compile("hasAuthority\\(" + SpelLiteral.PATTERN + "\\)");
-    private static final String AUTO_POLICY_PREFIX = "AUTO_POLICY_FOR_";
+    private static final String AUTO_POLICY_PREFIX = Policy.AUTOMATIC_NAME_PREFIX;
     private static final int BATCH_NAME_MAX = 200;
 
     private final ResourceRegistryService resourceRegistryService;
@@ -180,7 +182,7 @@ public class PolicyCenterCommandService {
                 for (Long roleId : request.getRoleIds()) {
                     try {
                         Role role = roleService.getRole(roleId);
-                        String autoPolicyName = "AUTO_POLICY_FOR_" + role.getRoleName();
+                        String autoPolicyName = AUTO_POLICY_PREFIX + role.getRoleName();
                         if (policyRepository.findByName(autoPolicyName).isPresent()) {
                             duplicateAutoRoles.add(role.getRoleName());
                         }
@@ -284,13 +286,20 @@ public class PolicyCenterCommandService {
             }
             Set<Long> roleIds = request.getRoleIds();
             List<Role> roles = new ArrayList<>();
+            Set<Long> goneRoles = new TreeSet<>();
             if (roleIds != null) {
                 for (Long rid : roleIds) {
                     try {
                         roles.add(roleService.getRole(rid));
-                    } catch (Exception ignored) {
+                    } catch (IllegalArgumentException noSuchRole) {
+                        goneRoles.add(rid);
                     }
                 }
+            }
+            if (!goneRoles.isEmpty()) {
+                // Left out silently, the policies would let in other people than the ones chosen
+                return new PolicyBatchCreateResponse(false, null, null, null, msg("msg.policy.validation.role.gone",
+                        goneRoles.stream().map(String::valueOf).collect(Collectors.joining(", "))));
             }
             SecuritySpel spel = expressionOf(request.getSpelId());
             if (roles.isEmpty() && spel == null) {
@@ -330,8 +339,14 @@ public class PolicyCenterCommandService {
                             DefaultPolicyService.TEXT_MAX);
                     PolicyTargetCheck.require(messageSource, targetTypeOf(item), item.getResourceIdentifier(),
                             item.getHttpMethod());
-                    Set<String> cruds = item.getCrudPermissions() != null
-                            ? new TreeSet<>(item.getCrudPermissions()) : Set.of();
+                    if (item.getPermissionId() != null
+                            && permissionRepository.findById(item.getPermissionId()).isEmpty()) {
+                        throw new IllegalArgumentException(msg("msg.policy.validation.permission.gone",
+                                String.valueOf(item.getPermissionId())));
+                    }
+                    Set<String> cruds = item.getCrudPermissions() == null ? Set.of() : item.getCrudPermissions().stream()
+                            .map(PermissionAuthority::authorityOf)
+                            .collect(Collectors.toCollection(TreeSet::new));
                     String crudCondition = cruds.stream()
                             .map(SpelLiteral::hasAuthority)
                             .collect(Collectors.joining(" or "));
@@ -609,18 +624,20 @@ public class PolicyCenterCommandService {
             return 0;
         }
         Set<String> namedInPolicies = authoritiesNamedInPolicies();
-        return candidates.stream().filter(name -> name == null || !namedInPolicies.contains(name)).count();
+        return candidates.stream()
+                .filter(name -> name == null || !namedInPolicies.contains(PermissionAuthority.authorityOf(name))).count();
     }
 
     /** Whether a permission is still linked, granted or named by a policy, and so not an old one to delete. */
     private boolean isInUse(Permission perm, Set<String> namedInPolicies) {
         return perm.getManagedResource() != null
-                || namedInPolicies.contains(perm.getName())
+                || namedInPolicies.contains(PermissionAuthority.authorityOf(perm.getName()))
                 || permissionRepository.countRoleAssignments(perm.getId()) > 0
                 || permissionRepository.countGroupAssignments(perm.getId()) > 0
                 || permissionRepository.countAccountAssignments(perm.getId()) > 0;
     }
 
+    /** In capitals: a policy may name a permission as it was written or as a sign-in grants it. */
     private Set<String> authoritiesNamedInPolicies() {
         Set<String> names = new HashSet<>();
         for (Policy policy : policyRepository.findAllWithDetails()) {
@@ -631,7 +648,7 @@ public class PolicyCenterCommandService {
                     .forEach(expression -> {
                         Matcher matcher = AUTHORITY.matcher(expression);
                         while (matcher.find()) {
-                            names.add(SpelLiteral.unquote(matcher.group(1)));
+                            names.add(SpelLiteral.unquote(matcher.group(1)).toUpperCase(Locale.ROOT));
                         }
                     });
         }
@@ -674,6 +691,8 @@ public class PolicyCenterCommandService {
                 policyVersionService.createVersion(policy, PolicyVersion.ChangeType.UPDATED,
                         msg("msg.policy.migration.version.reason"));
                 rewritten.forEach(PolicyCondition::setExpression);
+                // An edit opened before the migration is told by the time of the policy, which its conditions do not move
+                policy.setUpdatedAt(LocalDateTime.now());
                 policyEnrichmentService.enrichPolicyWithFriendlyDescription(policy);
                 policyRepository.save(policy);
                 migrated++;

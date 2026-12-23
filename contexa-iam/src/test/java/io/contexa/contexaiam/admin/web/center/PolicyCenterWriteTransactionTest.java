@@ -99,7 +99,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(I18nTestSupport.EnglishLocale.class)
 class PolicyCenterWriteTransactionTest {
 
-    private static final String LIST = "redirect:/contexa/admin/policy-center?tab=list";
+    private static final String FORM = "redirect:/contexa/admin/policy-center?tab=create";
 
     private final MessageSource messages = I18nTestSupport.englishMessageSource();
     private final Connection connection = mock(Connection.class);
@@ -161,14 +161,14 @@ class PolicyCenterWriteTransactionTest {
     }
 
     @Test
-    @DisplayName("a policy form without a name is answered on the list with that refusal, not with a failed commit")
+    @DisplayName("a policy form without a name is answered on the form with that refusal, not with a failed commit")
     void aFormWithoutAName() throws Exception {
         RedirectAttributesModelMap flash = new RedirectAttributesModelMap();
 
         String view = console.getBean(PolicyCenterController.class).createPolicyFromCenter(new PolicyCenterPolicyRequest(),
                 flash);
 
-        assertThat(view).isEqualTo(LIST);
+        assertThat(view).isEqualTo(FORM);
         assertThat(flash.getFlashAttributes()).doesNotContainKey("message");
         assertThat(String.valueOf(flash.getFlashAttributes().get("errorMessage"))).isNotBlank();
         verify(connection, never()).commit();

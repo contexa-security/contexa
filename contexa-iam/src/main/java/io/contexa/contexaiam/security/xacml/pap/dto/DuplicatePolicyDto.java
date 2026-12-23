@@ -17,8 +17,20 @@ package io.contexa.contexaiam.security.xacml.pap.dto;
 
 import java.util.List;
 
+/**
+ * A policy that can go without changing a decision, and the one that decides in its place.
+ *
+ * @param reason              what is said to the administrator, with the names of both
+ * @param policyIds           the policy that can go and the one to keep, without one that is not saved yet
+ * @param policySignature     the signature of the policy to keep
+ * @param redundantPolicyId   the policy that can go, null for one that is not saved yet
+ * @param redundantPolicyName the name of the policy that can go
+ * @param keptPolicyId        the policy to keep
+ * @param keptPolicyName      the name of the policy to keep
+ */
 public record DuplicatePolicyDto(String reason, List<Long> policyIds, String policySignature,
-                                  DuplicateType type) {
+                                  DuplicateType type, Long redundantPolicyId, String redundantPolicyName,
+                                  Long keptPolicyId, String keptPolicyName) {
 
     public enum DuplicateType {
         EXACT,
@@ -29,5 +41,9 @@ public record DuplicatePolicyDto(String reason, List<Long> policyIds, String pol
 
     public DuplicatePolicyDto(String reason, List<Long> policyIds, String policySignature) {
         this(reason, policyIds, policySignature, DuplicateType.EXACT);
+    }
+
+    public DuplicatePolicyDto(String reason, List<Long> policyIds, String policySignature, DuplicateType type) {
+        this(reason, policyIds, policySignature, type, null, null, null, null);
     }
 }
