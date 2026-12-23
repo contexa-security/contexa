@@ -24,6 +24,7 @@ import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleMessages;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
+import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -36,6 +37,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 /**
  * The state of quality, the screen that answers how right the prompt in use is and what there is
@@ -65,16 +67,20 @@ public class PromptQualityStatusController {
     private final PromptQualityStatus status;
     private final MessageSource messages;
     private final ObjectMapper objectMapper;
+    private final BooleanSupplier evidenceHere;
 
     /**
      * @param objectMapper Contexa's own JSON writer (the configuration passes it by its name), for the messages and
      *                     the addresses of the screen
+     * @param evidenceHere whether this application has the screen of the sealed evidence, which the screen leads to
      */
     public PromptQualityStatusController(PromptQualityStatus status, MessageSource messages,
-                                         @Qualifier("contexaObjectMapper") ObjectMapper objectMapper) {
+                                         @Qualifier("contexaObjectMapper") ObjectMapper objectMapper,
+                                         BooleanSupplier evidenceHere) {
         this.status = Objects.requireNonNull(status, "status");
         this.messages = messages;
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
+        this.evidenceHere = Objects.requireNonNull(evidenceHere, "evidenceHere");
     }
 
     @GetMapping({PromptQualityScreens.STATUS, PromptQualityScreens.STATUS + "/"})
@@ -85,7 +91,7 @@ public class PromptQualityStatusController {
         model.addAttribute("apiBase", API);
         model.addAttribute("scriptMessagesJson", ZeroTrustConsoleMessages.json(messages, locale, objectMapper,
                 MESSAGE_PREFIXES));
-        model.addAttribute("pathsJson", json(paths()));
+        model.addAttribute("pathsJson", json(paths(evidenceHere.getAsBoolean())));
         return PromptQualityScreens.TEMPLATES + "status";
     }
 
@@ -116,15 +122,15 @@ public class PromptQualityStatusController {
     /**
      * Where the screen's buttons lead: the screens of the group (measure again, the comparison and the result under
      * {@code measure}, the cases to confirm under {@code cases}), the decision records and their review queue, and the
-     * quality report.
+     * quality report. The sealed evidence is null where its screen is not.
      */
-    public record Paths(String cases, String measure, String versions, String evidence, String decisions,
+    public record Paths(String cases, String measure, String versions, @Nullable String evidence, String decisions,
                         String review, String report) {
     }
 
-    static Paths paths() {
+    static Paths paths(boolean evidenceHere) {
         return new Paths(PromptQualityScreens.CASES, PromptQualityScreens.MEASURE, PromptQualityScreens.VERSIONS,
-                PromptQualityScreens.EVIDENCE, DECISIONS, REVIEW_QUEUE, PromptQualityReportController.API);
+                evidenceHere ? PromptQualityScreens.EVIDENCE : null, DECISIONS, REVIEW_QUEUE, PromptQualityReportController.API);
     }
 
     private String json(Object value) {

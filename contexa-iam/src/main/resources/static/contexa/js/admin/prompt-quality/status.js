@@ -302,7 +302,9 @@
             : m('ops.asideOne', after, period)) : null,
         seen ? P.form('paired-bars', el('div', {class: 'flex flex-col gap-4'}, rates.map(pair)))
             : P.form('empty-state', P.emptyState(m('ops.empty'), 'fa-chart-bar')));
-        P.foot(card, P.link(paths.decisions, m('link.decisions')), P.link(P.scoped(paths.evidence), m('link.evidence')));
+        // Where this application has no screen of the sealed evidence there is no address, so no link.
+        P.foot(card, P.link(paths.decisions, m('link.decisions')),
+            paths.evidence ? P.link(P.scoped(paths.evidence), m('link.evidence')) : null);
         return P.tipped(card, m('ops.tip'));
     }
 
@@ -312,7 +314,7 @@
             const seen = status.operation && (status.operation.rates || []).some(rate => rate.beforeTrials > 0
                 || rate.afterTrials > 0);
             content.replaceChildren(summary(status), P.grid(P.span(todoCard(status), 12)),
-                seen ? P.grid(P.span(opsCard(status), 12)) : null);
+                ...(seen ? [P.grid(P.span(opsCard(status), 12))] : []));
             return;
         }
         content.replaceChildren(summary(status), keyNumbers(status.measurement),

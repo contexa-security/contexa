@@ -22,6 +22,8 @@ import io.contexa.contexacommon.repository.AdminMenuRepository;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacommon.repository.RoleRepository;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import io.contexa.contexaiam.admin.promptquality.evidence.SealedEvidenceController;
+import io.contexa.contexaiam.admin.web.menu.service.AdminMenuQueryCache;
 import io.contexa.contexaiam.admin.web.menu.service.AdminMenuService;
 import io.contexa.contexaiam.admin.web.dashboard.DashboardService;
 import org.junit.jupiter.api.DisplayName;
@@ -30,6 +32,8 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.MessageSource;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -84,6 +88,24 @@ class IamAdminMonitoringAutoConfigurationTest {
                             .getDependsOn())
                             .contains(IAM_SEED_DATA_INITIALIZER_BEAN);
                 });
+    }
+
+    @Test
+    @DisplayName("the menu of the sealed evidence should be shown only where its screen is")
+    void theMenuOfTheSealedEvidenceIsShownOnlyWhereItsScreenIs() {
+        AdminMenuQueryCache menus = mock(AdminMenuQueryCache.class);
+        when(menus.findAllWithRoles()).thenReturn(List.of(
+                AdminMenu.builder().id(1L).name("menu.pqa.versions").menuType("CORE").dataPage("prompt-quality-versions").build(),
+                AdminMenu.builder().id(2L).name("menu.pqa.evidence").menuType("CORE").dataPage("prompt-quality-evidence").build()));
+        ApplicationContextRunner runner = contextRunner.withPropertyValues("contexa.iam.seed.enabled=false")
+                .withBean("contexaAdminMenuQueryCache", AdminMenuQueryCache.class, () -> menus);
+
+        runner.run(context -> assertThat(context.getBean(AdminMenuService.class).getAllMenus())
+                .extracting(AdminMenu::getDataPage).containsExactly("prompt-quality-versions"));
+        runner.withBean(SealedEvidenceController.class, () -> mock(SealedEvidenceController.class))
+                .run(context -> assertThat(context.getBean(AdminMenuService.class).getAllMenus())
+                        .extracting(AdminMenu::getDataPage)
+                        .containsExactly("prompt-quality-versions", "prompt-quality-evidence"));
     }
 
     private static AdminMenuRepository adminMenuRepository() {

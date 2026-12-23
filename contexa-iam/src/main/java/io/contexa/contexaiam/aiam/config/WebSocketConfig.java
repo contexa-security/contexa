@@ -16,6 +16,7 @@
 
 package io.contexa.contexaiam.aiam.config;
 
+import io.contexa.contexacommon.security.ContexaConsolePaths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -87,11 +88,13 @@ public class WebSocketConfig extends WebSocketMessageBrokerConfigurationSupport 
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        registry.addEndpoint("/ws-soar")
+        // Under the console's own API, so that only a signed-in administrator connects. The interceptor decides which pages may.
+        registry.addEndpoint(ContexaConsolePaths.WEB_SOCKET)
                 .setAllowedOriginPatterns("*")
+                .addInterceptors(new SameHostHandshakeInterceptor())
                 .setHandshakeHandler(handshakeHandler)
                 .withSockJS();
-            }
+    }
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {

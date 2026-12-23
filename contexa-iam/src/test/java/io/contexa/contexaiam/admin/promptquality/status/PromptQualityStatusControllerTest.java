@@ -69,6 +69,7 @@ class PromptQualityStatusControllerTest {
     private final PromptQualityStatus status = mock(PromptQualityStatus.class);
     private final StaticMessageSource messages = new StaticMessageSource();
     private final MockMvc mvc;
+    private boolean evidenceHere = true;
 
     PromptQualityStatusControllerTest() {
         admin.setAuthenticated(true);
@@ -78,8 +79,9 @@ class PromptQualityStatusControllerTest {
         messages.addMessage("pqa.report.ui.button", Locale.KOREAN, "품질 보고서 </script>");
         PromptQualityNavCounts counts = new PromptQualityNavCounts(() -> null, () -> null, () -> null, () -> null,
                 () -> null, null);
-        mvc = MockMvcBuilders.standaloneSetup(new PromptQualityStatusController(status, messages, ContexaJsonMappers.mapper()))
-                .setControllerAdvice(new PromptQualityNavAdvice(counts)).build();
+        mvc = MockMvcBuilders.standaloneSetup(new PromptQualityStatusController(status, messages, ContexaJsonMappers.mapper(),
+                        () -> evidenceHere))
+                .setControllerAdvice(new PromptQualityNavAdvice(counts, () -> evidenceHere)).build();
     }
 
     @Test
@@ -110,6 +112,21 @@ class PromptQualityStatusControllerTest {
                 .andReturn();
         assertThat((String) english.getModelAndView().getModel().get("scriptMessagesJson"))
                 .contains("\"pqa.status.todo.title\":\"To check\"");
+    }
+
+    @Test
+    @DisplayName("Without the screen of the sealed evidence neither the bar nor the screen leads to it")
+    void withoutTheScreenOfTheSealedEvidenceNeitherTheBarNorTheScreenLeadsToIt() throws Exception {
+        evidenceHere = false;
+
+        Map<String, Object> model = mvc.perform(get(PromptQualityScreens.STATUS).principal(admin))
+                .andExpect(status().isOk()).andReturn().getModelAndView().getModel();
+
+        assertThat(((PromptQualityNav) model.get(PromptQualityNavAdvice.ATTRIBUTE)).tabs())
+                .extracting(PromptQualityNav.Tab::key).containsExactly("status", "cases", "measure", "versions");
+        JsonNode paths = ContexaJsonMappers.mapper().readTree((String) model.get("pathsJson"));
+        assertThat(paths.path("evidence").asString("")).isEmpty();
+        assertThat(paths.path("versions").asText()).isEqualTo(PromptQualityScreens.VERSIONS);
     }
 
     @Test

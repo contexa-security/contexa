@@ -99,6 +99,14 @@ public final class PromptQualityScreens {
             new Menu("versions", VERSIONS, "fa-code-branch", "pqa.nav.versions", Count.VERSIONS),
             new Menu("evidence", EVIDENCE, "fa-stamp", "pqa.nav.evidence", Count.SEALED));
 
+    /**
+     * The menus of the bar in an application: without the sealed evidence where its screen is not, as in the enterprise
+     * edition or with the prompt inspection switched off.
+     */
+    static List<Menu> menus(boolean evidenceHere) {
+        return evidenceHere ? MENUS : MENUS.stream().filter(menu -> !EVIDENCE.equals(menu.path())).toList();
+    }
+
     private PromptQualityScreens() {
     }
 }

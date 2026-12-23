@@ -35,6 +35,7 @@ import io.contexa.contexaiam.admin.promptquality.cases.QualityCaseDecisionContro
 import io.contexa.contexaiam.admin.promptquality.cases.QualityCasePromotionController;
 import io.contexa.contexaiam.admin.promptquality.cases.QualityCasePromotions;
 import io.contexa.contexaiam.admin.promptquality.cases.QualityCaseUserDeletionListener;
+import io.contexa.contexaiam.admin.promptquality.evidence.SealedEvidenceController;
 import io.contexa.contexaiam.admin.promptquality.governance.JdbcPromptReleaseQueryService;
 import io.contexa.contexaiam.admin.promptquality.governance.PromptBundleRollbackService;
 import io.contexa.contexaiam.admin.promptquality.governance.PromptGovernanceRuntimeCacheInvalidationService;
@@ -576,8 +577,10 @@ public class PromptVersionConsoleAutoConfiguration {
     @Bean(name = "contexaPromptQualityNavAdvice")
     @ConditionalOnMissingBean
     @ConditionalOnBean(PromptQualityNavCounts.class)
-    public PromptQualityNavAdvice promptQualityNavAdvice(PromptQualityNavCounts contexaPromptQualityNavCounts) {
-        return new PromptQualityNavAdvice(contexaPromptQualityNavCounts);
+    public PromptQualityNavAdvice promptQualityNavAdvice(PromptQualityNavCounts contexaPromptQualityNavCounts,
+                                                         ObjectProvider<SealedEvidenceController> sealedEvidence) {
+        return new PromptQualityNavAdvice(contexaPromptQualityNavCounts,
+                () -> sealedEvidence.stream().findAny().isPresent());
     }
 
     /** The screens of the labelled cases and of measure and compare. */
@@ -705,8 +708,10 @@ public class PromptVersionConsoleAutoConfiguration {
     @ConditionalOnBean(PromptQualityStatus.class)
     public PromptQualityStatusController promptQualityStatusController(
             PromptQualityStatus contexaPromptQualityStatus, MessageSource messageSource,
-            @Qualifier("contexaObjectMapper") ObjectMapper objectMapper) {
-        return new PromptQualityStatusController(contexaPromptQualityStatus, messageSource, objectMapper);
+            @Qualifier("contexaObjectMapper") ObjectMapper objectMapper,
+            ObjectProvider<SealedEvidenceController> sealedEvidence) {
+        return new PromptQualityStatusController(contexaPromptQualityStatus, messageSource, objectMapper,
+                () -> sealedEvidence.stream().findAny().isPresent());
     }
 
     /** The quality report downloaded from the head of the state of quality. */

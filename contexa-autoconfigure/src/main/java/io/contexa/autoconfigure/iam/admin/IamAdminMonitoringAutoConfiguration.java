@@ -19,6 +19,7 @@ import io.contexa.autoconfigure.properties.ContexaProperties;
 import io.contexa.contexacommon.repository.*;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import io.contexa.contexaiam.admin.promptquality.evidence.SealedEvidenceController;
 import io.contexa.contexaiam.admin.web.AdminEnterpriseModelAdvice;
 import io.contexa.contexaiam.admin.web.common.CsvExportService;
 import io.contexa.contexaiam.admin.web.menu.controller.AdminMenuController;
@@ -290,13 +291,16 @@ public class IamAdminMonitoringAutoConfiguration {
     public AdminMenuService adminMenuService(
             AdminMenuRepository adminMenuRepository,
             AdminMenuQueryCache contexaAdminMenuQueryCache,
-            ContexaProperties contexaProperties) {
+            ContexaProperties contexaProperties,
+            ObjectProvider<SealedEvidenceController> sealedEvidence) {
         AdminMenuService service =
                 new AdminMenuService(
                         adminMenuRepository,
                         contexaAdminMenuQueryCache,
                         contexaProperties.getEnterprise().isEnabled(),
                         contexaProperties.getSaas().isEnabled());
+        service.showMenusWithScreen(dataPage -> !SealedEvidenceController.ACTIVE_PAGE.equals(dataPage)
+                || sealedEvidence.stream().findAny().isPresent());
         service.initializeDefaultMenusIfEmpty();
         return service;
     }

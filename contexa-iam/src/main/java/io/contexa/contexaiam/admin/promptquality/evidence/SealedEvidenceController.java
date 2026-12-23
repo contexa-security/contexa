@@ -63,7 +63,7 @@ public class SealedEvidenceController {
 
     static final String API = "/contexa/admin/api/prompt-quality/evidence";
     /** The menu entry of the screen (data-menu.sql). */
-    static final String ACTIVE_PAGE = "prompt-quality-evidence";
+    public static final String ACTIVE_PAGE = "prompt-quality-evidence";
     /** The addresses of the inspection and of the replay, which the screen calls. */
     static final String INSPECTION_API = "/contexa/admin/api/prompt-inspection";
     static final String REPLAY_API = "/contexa/admin/api/sealed-decisions";

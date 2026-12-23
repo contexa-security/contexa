@@ -97,7 +97,7 @@ class SealedEvidenceControllerTest {
                 () -> null, null);
         mvc = MockMvcBuilders.standaloneSetup(new SealedEvidenceController(queries, details, promoting::get, messages,
                         ContexaJsonMappers.mapper(), Clock.fixed(NOW, ZoneOffset.UTC)))
-                .setControllerAdvice(new PromptQualityNavAdvice(counts)).build();
+                .setControllerAdvice(new PromptQualityNavAdvice(counts, () -> true)).build();
     }
 
     @Test

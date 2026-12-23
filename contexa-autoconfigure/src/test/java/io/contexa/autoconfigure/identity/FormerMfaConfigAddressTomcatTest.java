@@ -15,6 +15,7 @@
  */
 package io.contexa.autoconfigure.identity;
 
+import io.contexa.contexaidentity.security.filter.FormerAddressFilter;
 import io.contexa.contexaidentity.security.filter.handler.MfaStateMachineIntegrator;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import io.contexa.contexaidentity.security.service.MfaFlowUrlRegistry;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -42,7 +44,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.function.RouterFunction;
@@ -132,6 +136,36 @@ class FormerMfaConfigAddressTomcatTest {
         try (Running application = new Running(SinglePage.class)) {
             assertThat(application.send("GET", "/orders").body()).isEqualTo("the page");
             assertThat(application.send("GET", FORMER).body()).contains("shared");
+        }
+    }
+
+    @Test
+    @DisplayName("Of an address whose folder moved, the address itself and whatever plain path lies below it goes on, and nothing beside it")
+    void aFolderMovesWithWhatLiesBelowIt() throws Exception {
+        try (Running application = new Running(Moved.class)) {
+            HttpResponse<String> below = application.send("POST", "/api/orders/7/cancel?by=clerk");
+            assertThat(below.body()).isEqualTo("7 clerk /contexa/api/orders/7/cancel");
+            assertThat(seen(below)).isEqualTo("/contexa/api/orders/7/cancel false");
+            assertThat(application.send("POST", "/api/orders").body()).isEqualTo("listed");
+            for (String other : new String[] {"/api/ordersheet", "/api/orders/7%2Fcancel", "/api/orders/7;v=1/cancel"}) {
+                HttpResponse<String> beside = application.send("POST", other);
+                assertThat(seen(beside)).as(other).doesNotContain("/contexa/");
+            }
+        }
+        try (Running application = new Running(Moved.class, "server.servlet.context-path=/shop")) {
+            assertThat(application.send("POST", "/shop/api/orders/7/cancel?by=clerk").body())
+                    .isEqualTo("7 clerk /shop/contexa/api/orders/7/cancel");
+        }
+    }
+
+    @Test
+    @DisplayName("An application that has an address below the folder keeps that one, the rest still goes on")
+    void anAddressOfTheApplicationBelowTheFolderStaysItsOwn() throws Exception {
+        try (Running application = new Running(MovedBesideTheApplications.class)) {
+            HttpResponse<String> own = application.send("POST", "/api/orders/7/cancel");
+            assertThat(own.body()).isEqualTo("the application's");
+            assertThat(seen(own)).isEqualTo("/api/orders/7/cancel false");
+            assertThat(application.send("POST", "/api/orders").body()).isEqualTo("listed");
         }
     }
 
@@ -261,6 +295,36 @@ class FormerMfaConfigAddressTomcatTest {
     static class Posted extends Base {
         @PostMapping(FORMER)
         String config() {
+            return "the application's";
+        }
+    }
+
+    @RestController
+    static class Moved extends Base {
+        @Bean
+        FilterRegistrationBean<FormerAddressFilter> formerOrders(ListableBeanFactory beanFactory) {
+            FormerAddressFilter filter = new FormerAddressFilter(beanFactory, "/api/orders", "/contexa/api/orders", true);
+            FilterRegistrationBean<FormerAddressFilter> registration = new FilterRegistrationBean<>(filter);
+            registration.addUrlPatterns(filter.getUrlPattern());
+            registration.setOrder(-104);
+            return registration;
+        }
+
+        @PostMapping("/contexa/api/orders")
+        String list() {
+            return "listed";
+        }
+
+        @PostMapping("/contexa/api/orders/{id}/cancel")
+        String cancelled(@PathVariable String id, @RequestParam String by, HttpServletRequest request) {
+            return id + " " + by + " " + request.getRequestURI();
+        }
+    }
+
+    @RestController
+    static class MovedBesideTheApplications extends Moved {
+        @PostMapping("/api/orders/{id}/cancel")
+        String own() {
             return "the application's";
         }
     }

@@ -30,6 +30,9 @@ public final class ContexaConsolePaths {
      */
     public static final String PASSWORD_CHANGE_USERNAME_ATTRIBUTE = "io.contexa.passwordChange.username";
 
+    /** The console's WebSocket (SockJS), for what its pages show live. */
+    public static final String WEB_SOCKET = "/contexa/admin/api/ws-soar";
+
     private ContexaConsolePaths() {
     }
 }

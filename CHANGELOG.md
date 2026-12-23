@@ -317,6 +317,15 @@ The format is based on Keep a Changelog and the project follows semantic version
 - The administrator of `contexa.iam.seed.admin.password` is an administrator even when the administrators group was deleted,
   switched off or lost `ROLE_ADMIN`: the account is given `ROLE_ADMIN` itself, and the group stays as it is. Before, the
   account was created without it, and the console could not be entered.
+- The description a policy's screen shows is in the language of the screen when it is one Contexa brought along. Before, the
+  field "Friendly description" of a default policy showed the stored Korean text on English screens.
+- The console shows the menus of the enterprise edition and of its SaaS control plane on every installation that switches
+  them on. Before, they were made only while the menu table was empty, and the seed data had always filled it first. The
+  prompt quality menus stay in the enterprise edition, which has no screens of its own for them. An edition menu an
+  administrator switched off or moved stays so.
+- The menu "Sealed evidence", its tab and the link to it are shown only where the screen is. Before, an installation with
+  `contexa.prompt-inspection.enabled=false` showed them, and they opened a page that was not there.
+- "Quality status" no longer ends in the word "null" where nothing was measured and no decisions were made yet.
 
 ### Changed
 
@@ -332,6 +341,12 @@ The format is based on Keep a Changelog and the project follows semantic version
   to it is still answered as one to the new address, so a sign-in page of your own that names it keeps working; let the page
   use the new address. `contexa-mfa-sdk.js` asks the new address by default. **Check:** a gateway or a filter of your own that
   lets `/api/mfa/config` through has to let `/contexa/api/mfa/config` through too.
+- **The console's WebSocket moved from `/ws-soar` to `/contexa/admin/api/ws-soar`, inside the console's sign-in.** At the
+  former address, outside Contexa's own paths, whoever a security chain of the application let through connected, and from a
+  page of any host. Now an administrator of the console connects, from a page of the console's own host; the address
+  `/ws-soar` is free for the application. **Check:** a proxy that passes WebSocket upgrades for `/ws-soar` only has to pass
+  them for the new address. A proxy that rewrites `Host` has to send `X-Forwarded-Host`. Pages of your own that connected
+  to `/ws-soar` need a STOMP endpoint of your own; `contexa.iam.websocket.enabled=false` makes room for one.
 - **A group that is switched off gives its members nothing.** The group form has always said so, but the switch was not
   saved, and a group that was made switched off gave its roles all the same. Now the switch is saved and reaches the open
   sessions, and the roles of such a group count neither at a sign-in nor among the administrators. Switching off the group

@@ -31,6 +31,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -127,6 +128,81 @@ class AdminMenuServiceTest {
         assertThat(saved).noneMatch(menu -> menu.getDataPage() != null && menu.getDataPage().startsWith("ai-monitor-"));
         assertThat(saved).filteredOn(menu -> "security-monitor".equals(menu.getDataPage()))
                 .extracting(AdminMenu::getName).containsOnly("menu.security.events");
+    }
+
+    /** The seed (data-menu.sql) has always put the core menus in before the service looks. */
+    @Test
+    @DisplayName("the menus of the enterprise edition and of the SaaS are added beside the seeded core menus, each under its group")
+    void theMenusOfTheEditionsAreAddedBesideTheSeededOnes() {
+        List<AdminMenu> stored = storing(group(1L, "menu.nav.security", "security"));
+
+        new AdminMenuService(menuRepository, menuQueryCache, true, true).initializeDefaultMenusIfEmpty();
+
+        assertThat(stored).filteredOn(menu -> !"CORE".equals(menu.getMenuType()))
+                .extracting(AdminMenu::getDataPage).containsExactlyInAnyOrderElementsOf(
+                        AdminMenuService.EDITION_MENUS.stream().map(AdminMenuService.EditionMenu::dataPage).toList());
+        assertThat(childrenOf("security", stored)).containsExactly("enterprise-zerotrust", "enterprise-incidents");
+        assertThat(childrenOf("enterprise", stored)).startsWith("enterprise-home", "enterprise-approvals").hasSize(8);
+        assertThat(childrenOf("saas", stored)).startsWith("saas-platform-tenants").endsWith("saas-learning-overview").hasSize(6);
+    }
+
+    @Test
+    @DisplayName("an edition that is off adds no menu")
+    void anEditionThatIsOffAddsNoMenu() {
+        List<AdminMenu> stored = storing(group(1L, "menu.nav.security", "security"));
+
+        // The SaaS is a part of the enterprise edition: alone it adds none either
+        new AdminMenuService(menuRepository, menuQueryCache, false, true).initializeDefaultMenusIfEmpty();
+
+        assertThat(stored).extracting(AdminMenu::getMenuType).containsOnly("CORE");
+    }
+
+    @Test
+    @DisplayName("a menu of an edition that is there gets its present address; its order and whether it is on stay the administrators'")
+    void aStoredMenuOfAnEditionKeepsWhatTheAdministratorsSet() {
+        AdminMenu learning = AdminMenu.builder().id(9L).name("old").url("/admin/learning").parentId(77L).menuOrder(42)
+                .menuType("SAAS").dataPage("saas-learning-overview").enabled(false).build();
+        learning.addRole("ROLE_AUDITOR");
+        List<AdminMenu> stored = storing(group(1L, "menu.nav.security", "security"), learning);
+
+        new AdminMenuService(menuRepository, menuQueryCache, true, true).initializeDefaultMenusIfEmpty();
+
+        AdminMenu saas = stored.stream().filter(menu -> "saas".equals(menu.getDataPage())).findFirst().orElseThrow();
+        assertThat(learning.getUrl()).isEqualTo("/contexa/admin/saas/learning/overview");
+        assertThat(learning.getName()).isEqualTo("menu.saas.learning");
+        assertThat(learning.getParentId()).isEqualTo(saas.getId());
+        assertThat(learning.getMenuOrder()).isEqualTo(42);
+        assertThat(learning.isEnabled()).isFalse();
+        assertThat(learning.getRoles()).extracting(AdminMenuRole::getRoleName).containsExactly("ROLE_AUDITOR");
+        assertThat(stored).filteredOn(menu -> "saas-learning-overview".equals(menu.getDataPage())).hasSize(1);
+    }
+
+    /** The repository as a table that holds the given menus. */
+    private List<AdminMenu> storing(AdminMenu... seeded) {
+        List<AdminMenu> stored = new ArrayList<>(List.of(seeded));
+        when(menuRepository.count()).thenReturn((long) stored.size());
+        when(menuRepository.findDuplicatedDataPages()).thenReturn(Collections.emptyList());
+        when(menuRepository.findAllByDataPageOrderByIdAsc(anyString())).thenAnswer(inv ->
+                stored.stream().filter(menu -> inv.getArgument(0).equals(menu.getDataPage())).toList());
+        when(menuRepository.save(any(AdminMenu.class))).thenAnswer(inv -> {
+            AdminMenu menu = inv.getArgument(0);
+            if (menu.getId() == null) {
+                menu.setId(1000L + stored.size());
+                stored.add(menu);
+            }
+            return menu;
+        });
+        return stored;
+    }
+
+    private static AdminMenu group(Long id, String name, String dataPage) {
+        return AdminMenu.builder().id(id).name(name).menuType("CORE").dataPage(dataPage).build();
+    }
+
+    private static List<String> childrenOf(String group, List<AdminMenu> stored) {
+        Long id = stored.stream().filter(menu -> group.equals(menu.getDataPage())).findFirst().orElseThrow().getId();
+        return stored.stream().filter(menu -> id.equals(menu.getParentId()))
+                .sorted(Comparator.comparingInt(AdminMenu::getMenuOrder)).map(AdminMenu::getDataPage).toList();
     }
 
     @Test

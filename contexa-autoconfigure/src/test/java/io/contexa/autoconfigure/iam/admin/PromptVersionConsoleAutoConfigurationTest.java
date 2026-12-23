@@ -22,6 +22,7 @@ import io.contexa.contexaiam.admin.promptquality.cases.QualityCaseDecisionContro
 import io.contexa.contexaiam.admin.promptquality.cases.QualityCasePromotionController;
 import io.contexa.contexaiam.admin.promptquality.cases.QualityCasePromotions;
 import io.contexa.contexaiam.admin.promptquality.cases.QualityCaseUserDeletionListener;
+import io.contexa.contexaiam.admin.promptquality.evidence.SealedEvidenceController;
 import io.contexa.contexaiam.admin.promptquality.inspection.SealedDecisionReplays;
 import io.contexa.contexaiam.admin.promptquality.causes.PromptQualityCauses;
 import io.contexa.contexaiam.admin.promptquality.measure.PromptQualityMeasurements;
@@ -33,6 +34,7 @@ import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityCauseApiCon
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityCauseScreen;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityMeasureApiController;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityMeasureScreen;
+import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityNav;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityNavAdvice;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityNavCounts;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityPageController;
@@ -59,6 +61,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -123,7 +126,14 @@ class PromptVersionConsoleAutoConfigurationTest {
                     assertThat(context.getBean(PromptQualityMeasureScreen.class).band().model()).isNull();
                     assertThat(context.getBean(PromptQualityNavCounts.class)
                             .count(PromptQualityScreens.Count.SEALED, null)).isNull();
+                    // Without the screen of the sealed evidence the bar has no menu for it.
+                    assertThat(context.getBean(PromptQualityNavAdvice.class).pqaNav(null, Locale.ENGLISH).tabs())
+                            .extracting(PromptQualityNav.Tab::key).containsExactly("status", "cases", "measure", "versions");
                 });
+        runner.withBean(PromptVersionService.class, () -> mock(PromptVersionService.class))
+                .withBean(SealedEvidenceController.class, () -> mock(SealedEvidenceController.class))
+                .run(context -> assertThat(context.getBean(PromptQualityNavAdvice.class).pqaNav(null, Locale.ENGLISH)
+                        .tabs()).extracting(PromptQualityNav.Tab::key).endsWith("evidence").hasSize(5));
     }
 
     /**
