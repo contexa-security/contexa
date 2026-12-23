@@ -21,6 +21,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledForJreRange;
 import org.junit.jupiter.api.condition.EnabledOnJre;
 import org.junit.jupiter.api.condition.JRE;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
@@ -127,6 +129,14 @@ class ContexaVirtualThreadsTest {
         } finally {
             executor.shutdown();
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Windows 11, 21, true", "Windows Server 2022, 21, true", "Windows 10, 22, true", "Windows 11, 23, true",
+            "Windows 11, 17, false", "Windows 11, 24, false", "Windows 11, 25, false", "Linux, 21, false", "Mac OS X, 21, false"})
+    @DisplayName("Virtual threads can end the JVM on Windows from Java 21 to 23, and nowhere else (JDK-8335362)")
+    void virtualThreadsCanEndTheJvmOnWindowsFromJava21To23(String osName, int javaFeature, boolean expected) {
+        assertThat(ContexaVirtualThreads.canEndTheJvm(osName, javaFeature)).isEqualTo(expected);
     }
 
     @Test

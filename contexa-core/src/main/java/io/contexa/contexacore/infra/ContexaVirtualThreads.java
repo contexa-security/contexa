@@ -42,6 +42,21 @@ public final class ContexaVirtualThreads {
     private ContexaVirtualThreads() {
     }
 
+    /**
+     * Whether virtual threads can end this JVM: Java 21, 22 and 23 on Windows (JDK-8335362, fixed in Java 24 and in no update
+     * of Java 21 so far). When a virtual thread goes on after a wait, the JVM puts its frames back on the stack of the carrier
+     * thread at once. Windows hands a stack out page by page from the top, so frames deeper than any the carrier had before lie
+     * beyond the pages it has, and the process ends with 0xC0000005, without a log line or an error file. A request that waits
+     * for the database deep in the filters and the persistence layer is enough.
+     */
+    public static boolean canEndThisJvm() {
+        return canEndTheJvm(System.getProperty("os.name", ""), Runtime.version().feature());
+    }
+
+    static boolean canEndTheJvm(String osName, int javaFeature) {
+        return osName.startsWith("Windows") && javaFeature >= 21 && javaFeature <= 23;
+    }
+
     /** Whether the application runs its blocking work on virtual threads: Spring Boot's own test for it. */
     public static boolean isActive(Environment environment) {
         Objects.requireNonNull(environment, "environment");
