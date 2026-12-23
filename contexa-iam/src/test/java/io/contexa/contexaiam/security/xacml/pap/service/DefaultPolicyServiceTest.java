@@ -1372,6 +1372,27 @@ class DefaultPolicyServiceTest {
         }
 
         @Test
+        @DisplayName("a permission another policy names, active or not, stays with its resource, and the policies are told")
+        void aPermissionAnotherPolicyNamesStays() {
+            Policy deleted = stored();
+            ManagedResource resource = resource(ManagedResource.Status.POLICY_CONNECTED, permission(true));
+            when(policyRepository.findPoliciesReferencing(List.of("URL_API_TEST", "URL_API_TEST")))
+                    .thenReturn(List.of(deleted, createPolicyEntityWithCollections(6L, "report")));
+
+            PolicyDeletionImpact impact = policyService.deletionImpact(5L);
+            assertThat(impact.namedPermissions())
+                    .containsExactly(new PolicyDeletionImpact.NamedPermission("URL_API_TEST", List.of("report")));
+            assertThat(impact.removedPermissions()).isEmpty();
+            assertThat(impact.keptPermissions()).isEmpty();
+            policyService.deletePolicy(5L);
+
+            verify(permissionRepository, never()).deleteAllByIds(any());
+            assertThat(resource.getStatus()).isEqualTo(ManagedResource.Status.PERMISSION_CREATED);
+            assertThat(resource.getPermission()).isNotNull();
+            verify(policyRepository).deleteById(5L);
+        }
+
+        @Test
         @DisplayName("a permission an administrator made stays, and an excluded resource stays excluded")
         void whatAnAdministratorDecidedStays() {
             stored();

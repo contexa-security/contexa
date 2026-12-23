@@ -1,6 +1,7 @@
 // The access center's script over the answers of its API: which permissions a role is saved with after searches, what
 // becomes of an answer that comes after another user, group or role was chosen, when the save buttons can be pressed,
-// how the users beyond the first page are reached, and what is said before and after a save that opens addresses.
+// how the users beyond the first page are reached, what is said before and after a save that opens addresses, what a
+// role starts with when it is switched on, and that what was ticked and not saved stays while the lists are read again.
 // Runs the script in a context of its own with the real messages of both languages.
 // Run: node --test contexa-iam/src/test/js
 // AC_SCRIPT=<path> runs it on another copy of the script.
@@ -48,7 +49,8 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 function open(answers, language = 'en') {
     const document = documentOf('<meta name="_csrf" content="token"><meta name="_csrf_header" content="X-CSRF">'
         + '<div id="i18nAccessCenter" ' + wordsOfThePage(language) + '></div>'
-        + ['user', 'group', 'role'].map(kind => `<div id="ac-${kind}-list"></div><div id="ac-${kind}-detail"></div>`).join('')
+        + ['user', 'group', 'role'].map(kind => `<div><input id="ac-${kind}-search" value=""></div>`
+            + `<div id="ac-${kind}-list"></div><div id="ac-${kind}-detail"></div>`).join('')
         + '<div id="acOpenedTargets" class="hidden"><p id="acOpenedTargetsText"></p><ul id="acOpenedTargetsList"></ul></div>');
     const calls = [];
     const toasts = [];
@@ -375,4 +377,224 @@ test('a save that opens nothing asks nothing, and says why the automatic policy 
     assert.equal(page.find('#acOpenedTargets').classList.contains('hidden'), true);
     assert.equal(page.posts('roles/7/permissions').length, 1);
     assert.ok(page.toasts.some(toast => toast.type === 'warning' && toast.message.includes('at most 2048 characters')));
+});
+
+// ----- giving a role: what it starts with, and what can be given -----
+
+const TABS = [['Users', 'selectUser', 'user', 'users', 'userRole', 'ac-crud-cb', 'ac-extra-cb', '#ac-user-subtab-roles .ac-btn-save'],
+    ['Groups', 'selectGroup', 'group', 'groups', 'groupRole', 'ac-grp-crud-cb', 'ac-grp-extra-cb', '#ac-group-detail .ac-btn-save']];
+const ALL_PERMISSIONS = [...PERMISSIONS, {id: 11, name: 'WRITE'}, {id: 12, name: 'UPDATE'}, {id: 13, name: 'DELETE'}];
+
+/** The answers of the user and group tabs over a store the test can change: the roles held by whoever is chosen. */
+function holding(store) {
+    return (url, body) => {
+        if (body) return {success: true};
+        if (url.endsWith('/detail')) {
+            const held = store.held.map(id => ({id}));
+            return {id: 8, name: 'n', username: 'u', directRoles: held, roles: held, groups: store.memberOf || [], ...store.detail};
+        }
+        if (url.endsWith('/cruds')) return store.given || ['READ'];
+        if (url.endsWith('/all-roles')) return store.roles || ROLE_OPTIONS;
+        if (url.endsWith('/all-permissions')) return store.permissions || ALL_PERMISSIONS;
+        if (url.endsWith('/groups') || url.endsWith('/all-groups')) return store.groups || [];
+        return url.includes('/users?') ? {content: [], totalElements: 0} : [];
+    };
+}
+
+const settled = async () => { await settle(); await settle(); await settle(); };
+
+test('a role switched on starts with every permission of the role, for a user and for a group', async () => {
+    for (const [tab, select, kind, plural, role, crud, extra, button] of TABS) {
+        const page = open(holding({held: []}));
+        page.AccessCenter[tab][select]('8');
+        await settled();
+        page.tick(`input[name="${role}"]`, true);
+
+        assert.deepEqual(page.all(`.${crud}:checked`).map(box => box.dataset.crud), ['READ', 'WRITE'], tab);
+        assert.deepEqual(page.all(`.${extra}:checked`).map(box => box.dataset.permId), ['2', '4'], tab);
+        assert.ok(page.press(button));
+        await settled();
+        assert.deepEqual(page.posts(`${plural}/8/roles`)[0].body.roleAssignments,
+            [{roleId: 5, crudPermissions: ['READ', 'WRITE'], extraPermissionIds: [2, 4]}], tab);
+    }
+});
+
+test('a permission that is not there any more has no chip to give it with', async () => {
+    for (const [tab, select, , , , crud] of TABS) {
+        const page = open(holding({held: [], permissions: [PERMISSIONS[0], {id: 11, name: 'WRITE'}]}));
+        page.AccessCenter[tab][select]('8');
+        await settled();
+        assert.deepEqual(page.all(`.${crud}`).map(box => box.dataset.crud), ['READ', 'WRITE'], tab);
+    }
+});
+
+// ----- what was ticked and not saved yet -----
+
+test('a change not saved yet stays when the tab is opened again, over what others changed meanwhile', async () => {
+    for (const [tab, select, , , role, crud, extra] of TABS) {
+        const store = {held: [], given: ['READ']};
+        const page = open(holding(store));
+        page.AccessCenter[tab][select]('8');
+        await settled();
+        page.tick(`input[name="${role}"]`, true);
+        page.tick(`.${extra}[data-perm-id="4"]`, false);
+        page.AccessCenter.toggleExtraSection(page.find('.ac-extra-toggle'));
+
+        store.permissions = [...ALL_PERMISSIONS, {id: 20, name: 'URL_NEW'}];
+        page.AccessCenter[tab].init();
+        await settled();
+
+        assert.equal(page.find(`input[name="${role}"]`).checked, true, tab);
+        assert.equal(page.find('.ac-role-card').getAttribute('data-active'), 'true', tab);
+        assert.deepEqual(page.all(`.${crud}:checked`).map(box => box.dataset.crud), ['READ', 'WRITE'], tab);
+        assert.deepEqual(page.all(`.${extra}:checked`).map(box => box.dataset.permId), ['2'], tab);
+        assert.ok(page.find(`.${extra}[data-perm-id="20"]`), tab + ': the permission made meanwhile is there');
+        assert.equal(page.find('.ac-extra-section').getAttribute('data-expanded'), 'true', tab);
+
+        // the role was given meanwhile, by another administrator, with READ alone: what was not touched is what is stored
+        store.held = [5];
+        const other = open(holding(store));
+        other.AccessCenter[tab][select]('8');
+        await settled();
+        assert.deepEqual(other.all(`.${crud}:checked`).map(box => box.dataset.crud), ['READ'], tab);
+    }
+});
+
+test('saving the groups of a user keeps the roles ticked and not saved, and the other way round', async () => {
+    const store = {held: [], groups: [{id: 20, name: 'Sales', enabled: true}, {id: 21, name: 'Staff', enabled: false}]};
+    const page = open(holding(store));
+    page.AccessCenter.Users.selectUser('8');
+    await settled();
+    assert.match(page.find('#ac-user-groups-grid').textContent, /StaffInactive|Staff Inactive/);
+    page.tick('input[name="userRole"]', true);
+    page.find('input[name="userGroup"]').checked = true;
+
+    store.memberOf = [{id: 20, name: 'Sales'}];
+    page.press('#ac-user-groups-save');
+    await settled();
+    assert.deepEqual(page.posts('users/8/groups')[0].body.groupIds, ['20']);
+    assert.equal(page.find('input[name="userRole"]').checked, true);
+    assert.equal(page.find('input[name="userGroup"]').checked, true);
+
+    page.find('input[name="userGroup"]').checked = false;
+    store.held = [5];
+    store.given = ['READ', 'WRITE', 'URL_ORDERS', 'URL_USERS'];
+    page.press('#ac-user-roles-save');
+    await settled();
+    assert.equal(page.posts('users/8/roles').length, 1);
+    assert.equal(page.find('input[name="userGroup"]').checked, false, 'the group unticked and not saved');
+    assert.equal(page.find('input[name="userRole"]').checked, true);
+});
+
+test('a group made while the page was open can be given, and is not lost with a save', async () => {
+    const store = {held: [], groups: [{id: 20, name: 'Sales'}]};
+    const page = open(holding(store));
+    page.AccessCenter.Users.selectUser('8');
+    await settled();
+
+    store.groups = [...store.groups, {id: 22, name: 'Made since'}];
+    store.memberOf = [{id: 22, name: 'Made since'}];
+    page.AccessCenter.Users.init();
+    await settled();
+
+    assert.deepEqual(page.all('input[name="userGroup"]:checked').map(box => box.value), ['22']);
+});
+
+test('the permissions chosen for a role and its search stay when the tab is opened again', async () => {
+    const held7 = {7: held(1, 2, 3)};
+    const page = open(roles(held7));
+    await page.AccessCenter.Roles.selectRole('7');
+    await settled();
+    page.tick('#ac-role-perms-grid input[value="2"]', false);
+    page.tick('#ac-role-perms-grid input[value="4"]', true);
+    page.find('#ac-role-perm-search').value = 'orders';
+
+    held7[7] = held(1, 2);
+    page.AccessCenter.Roles.init();
+    await settled();
+    assert.equal(page.find('#ac-role-perm-search').value, 'orders');
+    assert.deepEqual(page.all('#ac-role-perms-grid input').map(box => box.value), ['2']);
+
+    page.AccessCenter.Roles.saveRolePermissions();
+    await settled();
+    // 3 was taken out by another administrator meanwhile and was not touched here
+    assert.deepEqual(page.posts('roles/7/permissions')[0].body.permissionIds.map(Number).sort(), [1, 4]);
+});
+
+test('the search of a list stays what its box says when the tab is opened again', async () => {
+    const page = open(url => (url.endsWith('/groups') ? [{id: 1, name: 'Sales'}, {id: 2, name: 'Staff'}]
+        : url.endsWith('/roles') ? [{id: 1, name: 'ROLE_A', permCount: 1}, {id: 2, name: 'ROLE_B', permCount: 1}]
+            : {content: [], totalElements: 0}));
+    page.find('#ac-user-search').value = 'kim';
+    page.find('#ac-group-search').value = 'sal';
+    page.find('#ac-role-search').value = 'role_b';
+    for (const tab of ['Users', 'Groups', 'Roles']) page.AccessCenter[tab].init();
+    await settled();
+
+    assert.ok(page.calls.some(call => call.url.includes('keyword=kim')));
+    assert.deepEqual(page.all('#ac-group-list .ac-list-item').map(row => row.dataset.groupId), ['1']);
+    assert.deepEqual(page.all('#ac-role-list .ac-list-item').map(row => row.dataset.roleId), ['2']);
+});
+
+test('what cannot be read again leaves what is shown, with a word of it', async () => {
+    let down = false;
+    const store = holding({held: [5]});
+    const page = open((url, body) => (down && url.endsWith('/detail') ? new Error('down') : store(url, body)));
+    page.AccessCenter.Groups.selectGroup('8');
+    await settled();
+    down = true;
+    page.AccessCenter.Groups.init();
+    await settled();
+
+    assert.ok(page.find('#ac-group-roles-grid .ac-role-card'));
+    assert.equal(page.toasts.filter(toast => toast.type === 'error' && toast.message.includes('down')).length, 1);
+});
+
+// ----- what is switched off, what comes by a group, and what stays given -----
+
+test('a role or a group that is switched off says so, and the roles of the groups of a user are told', async () => {
+    const off = {...ROLE_OPTIONS[0], enabled: false};
+    const page = open(holding({held: [], roles: [off], detail: {groupRoles: [
+        {id: 5, name: 'ROLE_SALES', desc: 'Sells', enabled: true, groupName: 'Sales', groupEnabled: false},
+        {id: 6, name: 'ROLE_STAFF', enabled: false, groupName: 'Staff', groupEnabled: true}]}}), 'ko');
+    page.AccessCenter.Users.selectUser('8');
+    await settled();
+
+    assert.match(page.find('#ac-user-roles-grid .ac-role-card-name').textContent, /ROLE_SALES\s*비활성/);
+    const rows = page.all('#ac-user-subtab-roles .ac-perm-item').map(row => row.textContent.replace(/\s+/g, ' '));
+    assert.equal(rows.length, 2);
+    assert.match(rows[0], /ROLE_SALES.*Sells.*\(Sales · 비활성\)/);
+    assert.match(rows[1], /ROLE_STAFF.*비활성.*\(Staff\)/);
+
+    const none = open(holding({held: []}), 'ko');
+    none.AccessCenter.Users.selectUser('8');
+    await settled();
+    assert.equal(none.all('#ac-user-subtab-roles .ac-perm-item').length, 0);
+});
+
+test('who keeps a permission the role lost is told after the save', async () => {
+    const page = open(roles({7: held(1, 2)}, {[API + 'roles/7/permissions']: {success: true, keptGrants: [
+        {permissionName: 'URL_ORDERS', groups: ['개발본부'], accounts: ['kim', 'lee']}]}}), 'ko');
+    await page.AccessCenter.Roles.selectRole('7');
+    await settled();
+    page.tick('#ac-role-perms-grid input[value="2"]', false);
+    page.AccessCenter.Roles.saveRolePermissions();
+    await settled();
+
+    const told = page.toasts.filter(toast => toast.type === 'warning').map(toast => toast.message);
+    assert.equal(told.length, 1);
+    assert.match(told[0], /URL_ORDERS \(개발본부, kim, lee\)/);
+});
+
+test('the list of roles says the number of permissions a save left', async () => {
+    let count = 2;
+    const page = open(roles({7: held(1, 2)}, {[API + 'roles']: () => [{id: 7, name: 'ROLE_7', permCount: count}],
+        [API + 'roles/7/permissions']: () => { count = 1; return {success: true}; }}));
+    page.AccessCenter.Roles.init();
+    await page.AccessCenter.Roles.selectRole('7');
+    await settled();
+    assert.match(page.find('#ac-role-list .ac-list-item-badge').textContent, /^2 /);
+    page.AccessCenter.Roles.saveRolePermissions();
+    await settled();
+    assert.match(page.find('#ac-role-list .ac-list-item-badge').textContent, /^1 /);
 });

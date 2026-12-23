@@ -87,7 +87,7 @@
    ============================================================ */
 .ac-master-detail {
     display: grid;
-    grid-template-columns: 40% 60%;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 1.5rem;
     min-height: 600px;
 }
@@ -115,6 +115,13 @@
     position: relative;
     padding: 1rem;
     border-bottom: 1px solid rgba(71, 85, 105, 0.3);
+}
+
+/* The search inside a detail: without the padding of the list panel, and its icons in from the field by as much less */
+.ac-search-box-inline {
+    padding: 0;
+    border-bottom: none;
+    margin-bottom: 0.75rem;
 }
 
 .ac-search-icon {
@@ -161,6 +168,8 @@
     transition: color 0.15s;
 }
 .ac-search-clear:hover { color: #e2e8f0; }
+.ac-search-box-inline .ac-search-icon { left: 0.75rem; }
+.ac-search-box-inline .ac-search-clear { right: 0.75rem; }
 
 .ac-list-items {
     flex: 1;
@@ -1365,6 +1374,7 @@
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
+    margin-top: 0.75rem;
     padding: 0.625rem 0.75rem;
     border-radius: 0.5rem;
     background: rgba(251, 191, 36, 0.1);
@@ -1414,6 +1424,19 @@
 .ac-checkbox-item.required input[type="checkbox"] {
     cursor: not-allowed;
     opacity: 0.85;
+}
+
+.ac-inactive-badge {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: 9999px;
+    background: rgba(148, 163, 184, 0.15);
+    color: #94a3b8;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    vertical-align: middle;
 }
 
 .ac-required-badge {

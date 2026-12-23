@@ -61,6 +61,24 @@ public interface RoleService {
         return List.of();
     }
 
+    /**
+     * A permission of a role that groups and accounts were given by name with the role: they keep it when the role itself
+     * loses it.
+     *
+     * @param groups   the names of the groups
+     * @param accounts the user names of the accounts given the role directly
+     */
+    record KeptGrant(String permissionName, List<String> groups, List<String> accounts) {
+    }
+
+    /**
+     * What stays given once the role holds only these permissions: the permissions it holds now and then does not, with
+     * the groups and accounts that keep them. Those are taken back in the access center, from each of them.
+     */
+    default List<KeptGrant> grantsKeptWithout(long id, Collection<Long> permissionIds) {
+        return List.of();
+    }
+
     /** The holders of a role above another in the role hierarchy who get none of the permissions asked for with it. */
     record InheritedRoleGap(String roleName, long groups, long accounts) {
     }

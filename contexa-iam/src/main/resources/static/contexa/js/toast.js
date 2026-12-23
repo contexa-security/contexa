@@ -12,6 +12,8 @@ function showToast(message, type = 'info', duration = 3000) {
         bgColorClass = 'bg-success';
     } else if (type === 'error') {
         bgColorClass = 'bg-error';
+    } else if (type === 'warning') {
+        bgColorClass = 'bg-warning';
     }
 
     toast.className = `p-4 mb-2 rounded-md shadow-lg text-white text-sm ${bgColorClass} transition-opacity duration-500 ease-out`;

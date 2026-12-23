@@ -160,6 +160,40 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
 
     @Override
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public List<KeptGrant> grantsKeptWithout(long id, Collection<Long> permissionIds) {
+        Set<Long> taken = roleRepository.findByIdWithPermissions(id)
+                .map(role -> permissionsOf(role).stream().map(Permission::getId).collect(Collectors.toSet()))
+                .orElseGet(HashSet::new);
+        taken.removeAll(new HashSet<>(permissionIds));
+        if (taken.isEmpty()) {
+            return List.of();
+        }
+        Map<String, List<String>> groups = holdersByPermission(roleRepository.findChosenByGroups(id, taken));
+        Map<String, List<String>> accounts = holdersByPermission(roleRepository.findChosenByAccounts(id, taken));
+        Set<String> kept = new TreeSet<>(groups.keySet());
+        kept.addAll(accounts.keySet());
+        return kept.stream()
+                .map(name -> new KeptGrant(name, groups.getOrDefault(name, List.of()),
+                        accounts.getOrDefault(name, List.of())))
+                .toList();
+    }
+
+    private static Map<String, List<String>> holdersByPermission(List<RoleRepository.ChosenPermission> chosen) {
+        return chosen.stream().collect(Collectors.groupingBy(RoleRepository.ChosenPermission::getPermissionName,
+                Collectors.mapping(RoleRepository.ChosenPermission::getHolderName, Collectors.toList())));
+    }
+
+    private static List<Permission> permissionsOf(Role role) {
+        return role.getRolePermissions() == null ? List.of() : role.getRolePermissions().stream()
+                .map(RolePermission::getPermission).filter(Objects::nonNull).toList();
+    }
+
+    private static List<String> permissionNamesOf(Role role) {
+        return permissionsOf(role).stream().map(Permission::getName).filter(Objects::nonNull).sorted().toList();
+    }
+
+    @Override
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
     public List<InheritedRoleGap> inheritedHoldersWithout(long id, Collection<String> permissionNames) {
         String authority = roleRepository.findRoleNameById(id).map(RoleAuthority::authorityOf).orElse(null);
         if (roleHierarchy == null || authority == null) {
@@ -287,7 +321,10 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
         } catch (DataIntegrityViolationException e) {
             throw new IllegalArgumentException(msg("msg.role.name.duplicate", role.getRoleName()), e);
         }
-        auditRoleChange(AuditEventCategory.ROLE_CREATED, saved);
+        Map<String, Object> given = new LinkedHashMap<>();
+        given.put("enabled", saved.isEnabled());
+        given.put("permissions", permissionNamesOf(saved));
+        auditRoleChange(AuditEventCategory.ROLE_CREATED, saved, given);
 
         if (permissionIds != null && !permissionIds.isEmpty()) {
             eventBus.publish(new RolePermissionsChangedEvent(saved.getId()));
@@ -315,6 +352,7 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
                         msg("msg.role.not.found.id", String.valueOf(role.getId()))));
 
         String previousName = existingRole.getRoleName();
+        List<String> previousPermissions = permissionNamesOf(existingRole);
         String roleName = ConsoleInput.required(messageSource, "crud.field.role.name", role.getRoleName(), NAME_LENGTH);
         if (!roleName.equals(previousName)) {
             roleName = newRoleName(roleName, existingRole.getId());
@@ -354,7 +392,8 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
         // The automatic policy is named after the role and names the authority the role gives: a rename takes it along.
         eventBus.publish(new RolePermissionsChangedEvent(savedRole.getId(),
                 roleName.equals(previousName) ? null : previousName));
-        auditRoleChange(AuditEventCategory.ROLE_UPDATED, savedRole);
+        auditRoleChange(AuditEventCategory.ROLE_UPDATED, savedRole,
+                changesOf(savedRole, previousName, previousPermissions));
 
         return savedRole;
     }
@@ -401,8 +440,9 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
         if (accounts > 0 || groups > 0) {
             throw new IllegalStateException(msg("msg.role.delete.held", role.getRoleName(), accounts, groups));
         }
+        roleRepository.deleteGroupPermissionsOfRoleNotHeld(id);
         policySynchronizationService.cleanupAutoPolicy(role.getRoleName());
-        auditRoleChange(AuditEventCategory.ROLE_DELETED, role);
+        auditRoleChange(AuditEventCategory.ROLE_DELETED, role, Map.of());
         roleRepository.deleteById(id);
         lastAdministratorGuard.refuseLosingEveryAdministrator(administrators);
     }
@@ -438,12 +478,35 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
         return name;
     }
 
-    private void auditRoleChange(AuditEventCategory category, Role role) {
+    /** What an edit changed: the name the role had when it has another, and the permissions it gained and lost. */
+    private static Map<String, Object> changesOf(Role role, String previousName, List<String> previousPermissions) {
+        Map<String, Object> changes = new LinkedHashMap<>();
+        if (!Objects.equals(previousName, role.getRoleName())) {
+            changes.put("previousRoleName", previousName);
+        }
+        changes.put("enabled", role.isEnabled());
+        List<String> permissions = permissionNamesOf(role);
+        List<String> added = permissions.stream().filter(name -> !previousPermissions.contains(name)).toList();
+        List<String> removed = previousPermissions.stream().filter(name -> !permissions.contains(name)).toList();
+        if (!added.isEmpty()) {
+            changes.put("permissionsAdded", added);
+        }
+        if (!removed.isEmpty()) {
+            changes.put("permissionsRemoved", removed);
+        }
+        return changes;
+    }
+
+    private void auditRoleChange(AuditEventCategory category, Role role, Map<String, Object> changes) {
         try {
             String principal = "SYSTEM";
             var auth = SecurityContextHolder.getContext().getAuthentication();
             if (auth != null && auth.getName() != null) principal = auth.getName();
 
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("roleId", role.getId() != null ? role.getId() : 0L);
+            details.put("roleName", role.getRoleName() != null ? role.getRoleName() : "");
+            details.putAll(changes);
             centralAuditFacade.recordAsync(AuditRecord.builder()
                     .eventCategory(category)
                     .principalName(principal)
@@ -452,9 +515,7 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
                     .action(category.name())
                     .decision("SUCCESS")
                     .outcome("SUCCESS")
-                    .details(Map.of(
-                            "roleId", role.getId() != null ? role.getId() : 0L,
-                            "roleName", role.getRoleName() != null ? role.getRoleName() : ""))
+                    .details(details)
                     .build());
         } catch (Exception e) {
             log.error("Failed to audit role change: {}", role.getRoleName(), e);

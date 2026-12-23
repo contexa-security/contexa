@@ -20,11 +20,13 @@ import io.contexa.contexacommon.entity.UserGroup;
 import io.contexa.contexacommon.entity.Users;
 import io.contexa.contexacommon.repository.GroupRepository;
 import io.contexa.contexacommon.repository.UserRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 
 /** The administrator seed's accounts through the user and group repositories, in Contexa's JPA transaction. */
+@Slf4j
 final class JpaAdministratorAccounts implements AdministratorAccounts {
 
     private final UserRepository users;
@@ -75,6 +77,11 @@ final class JpaAdministratorAccounts implements AdministratorAccounts {
                     .orElseThrow(() -> new IllegalStateException("The administrator " + userId + " is gone"));
             Group group = groups.findById(groupId)
                     .orElseThrow(() -> new IllegalStateException("The administrators group " + groupId + " is gone"));
+            if (!group.isEnabled()) {
+                log.warn("[IamSeedData] The administrators group {} is switched off, so '{}' is no administrator until it "
+                        + "is switched on (ctxa_app_group.enabled) or the account is given ROLE_ADMIN another way",
+                        groupId, user.getUsername());
+            }
             user.getUserGroups().add(UserGroup.builder().user(user).group(group).build());
         });
     }

@@ -20,6 +20,7 @@ import io.contexa.contexacommon.security.authority.RoleAuthority;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -63,6 +64,43 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     long countGroupsHolding(@Param("roleId") Long roleId);
 
     /**
+     * The choices of permissions that groups were left with after losing the role
+     * ({@link GroupRepository#deletePermissionsOfRolesNotHeld}). They reference the role without a cascade, so a role no
+     * group holds could not be deleted while they are there.
+     */
+    @Modifying
+    @Query("DELETE FROM GroupRolePermission grp WHERE grp.role.id = :roleId AND NOT EXISTS "
+            + "(SELECT 1 FROM GroupRole held WHERE held.group.id = grp.group.id AND held.role.id = grp.role.id)")
+    void deleteGroupPermissionsOfRoleNotHeld(@Param("roleId") Long roleId);
+
+    /** A permission chosen when a role was given to a group or an account, and the name of who has it. */
+    interface ChosenPermission {
+
+        String getPermissionName();
+
+        String getHolderName();
+    }
+
+    /**
+     * The permissions of the ones named that groups chose with the role: a sign-in goes on giving them when the role
+     * itself loses them.
+     */
+    @Query("SELECT grp.permission.name AS permissionName, grp.group.name AS holderName FROM GroupRolePermission grp "
+            + "WHERE grp.role.id = :roleId AND grp.permission.id IN :permissionIds "
+            + "AND EXISTS (SELECT 1 FROM GroupRole held WHERE held.group.id = grp.group.id AND held.role.id = :roleId) "
+            + "ORDER BY grp.permission.name, grp.group.name")
+    List<ChosenPermission> findChosenByGroups(@Param("roleId") Long roleId,
+                                              @Param("permissionIds") Collection<Long> permissionIds);
+
+    /** As {@link #findChosenByGroups}, for the accounts given the role directly, by their user names. */
+    @Query("SELECT urp.permission.name AS permissionName, urp.user.username AS holderName FROM UserRolePermission urp "
+            + "WHERE urp.role.id = :roleId AND urp.permission.id IN :permissionIds "
+            + "AND EXISTS (SELECT 1 FROM UserRole held WHERE held.user.id = urp.user.id AND held.role.id = :roleId) "
+            + "ORDER BY urp.permission.name, urp.user.username")
+    List<ChosenPermission> findChosenByAccounts(@Param("roleId") Long roleId,
+                                                @Param("permissionIds") Collection<Long> permissionIds);
+
+    /**
      * The roles that give their holders the authority, by the rule of {@link RoleAuthority#authorityOf}: a role named
      * {@code ROLE_SALES} and a role named {@code sales} both give {@code ROLE_SALES}. The authority of every role starts
      * with {@code ROLE_}, so any other name gives an empty list.
@@ -86,9 +124,10 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
 
     /**
      * How many groups were given the role and get none of the permissions named by any of their roles: a role given
-     * without a choice of permissions gives all of its own.
+     * without a choice of permissions gives all of its own. A group that is switched off gives nothing and is not counted.
      */
-    @Query("SELECT COUNT(gr.group.id) FROM GroupRole gr WHERE gr.role.id = :id" + RoleHolderQueries.GROUP_WITHOUT)
+    @Query("SELECT COUNT(gr.group.id) FROM GroupRole gr WHERE gr.role.id = :id AND gr.group.enabled = true"
+            + RoleHolderQueries.GROUP_WITHOUT)
     long countGroupsHoldingWithout(@Param("id") Long id, @Param("permissionNames") Collection<String> permissionNames);
 
     /**
@@ -102,7 +141,7 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     /**
      * As {@link #countGroupsHoldingWithout}, for the groups given the upper role, but not the role itself.
      */
-    @Query("SELECT COUNT(gr.group.id) FROM GroupRole gr WHERE gr.role.id = :upperId"
+    @Query("SELECT COUNT(gr.group.id) FROM GroupRole gr WHERE gr.role.id = :upperId AND gr.group.enabled = true"
             + " AND NOT EXISTS (SELECT 1 FROM GroupRole own WHERE own.group.id = gr.group.id AND own.role.id = :id)"
             + RoleHolderQueries.GROUP_WITHOUT)
     long countGroupsInheritingWithout(@Param("upperId") Long upperId, @Param("id") Long id,

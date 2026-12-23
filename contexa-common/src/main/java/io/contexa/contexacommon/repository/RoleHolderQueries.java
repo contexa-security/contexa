@@ -18,7 +18,7 @@ package io.contexa.contexacommon.repository;
 /**
  * The part of the queries on who holds a role that says a holder gets none of the permissions named
  * ({@code :permissionNames}), by the rule of a sign-in: a role gives the permissions chosen when it was given, or all of
- * its own when none was chosen, and a role switched off gives none.
+ * its own when none was chosen, and a role or a group switched off gives none.
  */
 final class RoleHolderQueries {
 
@@ -40,9 +40,11 @@ final class RoleHolderQueries {
             + " AND NOT EXISTS (SELECT 1 FROM UserRolePermission chosen WHERE chosen.user.id = held.user.id"
             + " AND chosen.role.id = held.role.id))"
             + " AND NOT EXISTS (SELECT 1 FROM UserGroup ug, GroupRolePermission grp WHERE ug.user.id = ur.user.id"
+            + " AND ug.group.enabled = true"
             + " AND grp.group.id = ug.group.id AND grp.role.enabled = true AND grp.permission.name IN :permissionNames)"
             + " AND NOT EXISTS (SELECT 1 FROM UserGroup ug, GroupRole held JOIN held.role.rolePermissions rp"
-            + " WHERE ug.user.id = ur.user.id AND held.group.id = ug.group.id AND held.role.enabled = true"
+            + " WHERE ug.user.id = ur.user.id AND ug.group.enabled = true"
+            + " AND held.group.id = ug.group.id AND held.role.enabled = true"
             + " AND rp.permission.name IN :permissionNames"
             + " AND NOT EXISTS (SELECT 1 FROM GroupRolePermission chosen WHERE chosen.group.id = held.group.id"
             + " AND chosen.role.id = held.role.id))";

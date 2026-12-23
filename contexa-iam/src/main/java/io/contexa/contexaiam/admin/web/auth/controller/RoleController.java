@@ -19,6 +19,7 @@ import io.contexa.contexaiam.admin.web.auth.dto.AffectedPolicyDtos.AffectedPolic
 import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorException;
 import io.contexa.contexaiam.admin.web.auth.service.PermissionService;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
+import io.contexa.contexaiam.admin.web.i18n.SeedTexts;
 import io.contexa.contexaiam.common.ConsoleFault;
 import io.contexa.contexaiam.domain.dto.PermissionDto;
 import io.contexa.contexaiam.domain.dto.RoleDto;
@@ -34,6 +35,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +48,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Qualifier;
 
 @Slf4j
@@ -68,6 +71,14 @@ public class RoleController {
 		this.permissionService = permissionService;
 		this.modelMapper = modelMapper;
 		this.messageSource = messageSource;
+	}
+
+	/** The names of the seed data in the language of the page; without it they are shown as they are stored. */
+	@Nullable
+	private SeedTexts seedTexts;
+
+	public void setSeedTexts(@Nullable SeedTexts seedTexts) {
+		this.seedTexts = seedTexts;
 	}
 
 	private String msg(String key, Object... args) {
@@ -112,7 +123,7 @@ public class RoleController {
 			Role role = modelMapper.map(roleDto, Role.class);
 			Role created = roleService.createRole(role, roleDto.getPermissionIds());
 			ra.addFlashAttribute("message", msg("msg.role.created"));
-			warnOfPolicies(created != null ? created.getId() : null, null, List.of(), ra);
+			warnOfPolicies(created != null ? created.getId() : null, null, List.of(), List.of(), ra);
 			return "redirect:/contexa/admin/roles";
 		} catch (Exception e) {
 			ra.addFlashAttribute("errorMessage", textOf(e, "create role " + roleDto.getRoleName()));
@@ -153,9 +164,11 @@ public class RoleController {
 			String previousName = roleService.nameOf(id).orElse(null);
 			List<String> opened = roleDto.getPermissionIds() == null ? List.of()
 					: targetsOpenedBy(id, roleDto.getPermissionIds());
+			List<RoleService.KeptGrant> kept = roleDto.getPermissionIds() == null ? List.of()
+					: grantsKeptWithout(id, roleDto.getPermissionIds());
 			roleService.updateRole(role, roleDto.getPermissionIds());
 			ra.addFlashAttribute("message", msg("msg.role.updated"));
-			warnOfPolicies(id, previousName, opened, ra);
+			warnOfPolicies(id, previousName, opened, kept, ra);
 			return "redirect:/contexa/admin/roles";
 		} catch (Exception e) {
 			ra.addFlashAttribute("errorMessage", textOf(e, "update role " + id));
@@ -209,6 +222,24 @@ public class RoleController {
 		}
 	}
 
+	/** Asked before the change, while the role still holds what it loses; not finding out stops no change. */
+	private List<RoleService.KeptGrant> grantsKeptWithout(Long id, List<Long> permissionIds) {
+		try {
+			return roleService.grantsKeptWithout(id, permissionIds);
+		} catch (Exception e) {
+			log.error("[RoleManagement] Could not look for who keeps the permissions role {} loses", id, e);
+			return List.of();
+		}
+	}
+
+	/** The permission with the groups and users that keep it: {@code DELETE (Sales, kim)}. */
+	private String shown(RoleService.KeptGrant grant) {
+		List<String> holders = Stream.concat(grant.groups().stream()
+				.map(group -> seedTexts == null ? group : seedTexts.translate(group, LocaleContextHolder.getLocale())),
+				grant.accounts().stream()).toList();
+		return grant.permissionName() + " (" + shortened(holders) + ")";
+	}
+
 	/** The first ones, and how many more there are: a message on the screen is not a list. */
 	private static String shortened(List<String> targets) {
 		String shown = String.join(", ", targets.subList(0, Math.min(targets.size(), TARGETS_SHOWN)));
@@ -217,10 +248,12 @@ public class RoleController {
 
 	/**
 	 * What the saved role does not reach by itself: the policies whose conditions still name it as it was called before,
-	 * the policies its automatic policy conflicts with or another reason it is not written, and what it no longer guards.
+	 * the policies its automatic policy conflicts with or another reason it is not written, what it no longer guards, and
+	 * who keeps the permissions it lost.
 	 * The role is saved: a failure to find this out is logged and changes nothing of the answer.
 	 */
-	private void warnOfPolicies(Long id, String previousName, List<String> opened, RedirectAttributes ra) {
+	private void warnOfPolicies(Long id, String previousName, List<String> opened, List<RoleService.KeptGrant> kept,
+								RedirectAttributes ra) {
 		if (id == null) {
 			return;
 		}
@@ -244,6 +277,9 @@ public class RoleController {
 			// An automatic policy that is not written stays as it was and guards what it did.
 			if (blocking.isEmpty() && refusal.isEmpty() && !opened.isEmpty()) {
 				warnings.add(msg("msg.role.opened.targets", shortened(opened)));
+			}
+			if (!kept.isEmpty()) {
+				warnings.add(msg("msg.role.grants.kept", shortened(kept.stream().map(this::shown).toList())));
 			}
 			if (!warnings.isEmpty()) {
 				ra.addFlashAttribute("warningMessage", String.join(" ", warnings));

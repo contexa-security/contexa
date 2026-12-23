@@ -22,6 +22,7 @@ import java.util.Map;
 import io.contexa.contexaiam.admin.web.center.AccessCenterController;
 import io.contexa.contexaiam.admin.web.center.PolicyCenterController;
 import io.contexa.contexaiam.admin.web.center.PolicyCenterOperationsController;
+import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessActionResponse;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.MethodParameter;
@@ -42,8 +43,8 @@ import tools.jackson.databind.node.StringNode;
 
 /**
  * The lists the access center and the policy center draw with their scripts show the seed texts in the language of the
- * page too, as {@link SeedTextDialect} does for the pages the server writes. Only the answers of reads: what
- * a script reads to send back is not read this way. The answer is written from a copy, so nothing it was made from
+ * page too, as {@link SeedTextDialect} does for the pages the server writes. Only the answers of reads, and what the
+ * access center says of a change ({@link AccessActionResponse}): what a script reads to send back is not read this way. The answer is written from a copy, so nothing it was made from
  * changes.
  * <p>
  * The answers go through Jackson 3's JSON converter, which Spring Boot 4 registers; that converter takes the body as it
@@ -70,7 +71,7 @@ public final class SeedTextResponseAdvice implements ResponseBodyAdvice<Object> 
     public Object beforeBodyWrite(Object body, MethodParameter returnType, MediaType selectedContentType,
             Class<? extends HttpMessageConverter<?>> selectedConverterType, ServerHttpRequest request,
             ServerHttpResponse response) {
-        if (body == null || !HttpMethod.GET.equals(request.getMethod())) {
+        if (body == null || !(HttpMethod.GET.equals(request.getMethod()) || body instanceof AccessActionResponse)) {
             return body;
         }
         JsonNode tree;

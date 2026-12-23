@@ -126,6 +126,14 @@ class PolicyReferencesTest {
         assertThat(referencing("ROLE_O")).doesNotContain("o-inactive");
     }
 
+    @Test
+    @DisplayName("before a permission goes an inactive policy that names it is listed too, by the same rule")
+    void anInactivePolicyIsListedBeforeAPermissionGoes() {
+        assertThat(policies.findPoliciesReferencing(List.of("ROLE_O"))).extracting(Policy::getName)
+                .containsExactlyInAnyOrder("o-by-authority", "o-in-a-list", "o-inactive");
+        assertThat(policies.findPoliciesReferencing(List.of("O"))).isEmpty();
+    }
+
     @SpringBootConfiguration
     @EntityScan(basePackageClasses = {Users.class, Policy.class})
     @EnableJpaRepositories(basePackageClasses = PolicyRepository.class,

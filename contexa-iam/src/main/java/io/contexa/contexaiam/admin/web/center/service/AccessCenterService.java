@@ -25,6 +25,7 @@ import io.contexa.contexacommon.entity.GroupRole;
 import io.contexa.contexacommon.entity.GroupRolePermission;
 import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.entity.Role;
+import io.contexa.contexacommon.entity.RolePermission;
 import io.contexa.contexacommon.entity.UserGroup;
 import io.contexa.contexacommon.entity.UserRole;
 import io.contexa.contexacommon.entity.UserRolePermission;
@@ -49,6 +50,7 @@ import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessGroupSu
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessPageResponse;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessPermissionSourceResponse;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessPermissionSummaryResponse;
+import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessRoleAssignmentRequest;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessRoleAssignmentsRequest;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessRoleDetailResponse;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessRoleListResponse;
@@ -61,20 +63,24 @@ import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessUserMem
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessUserSummaryResponse;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.UpdateRolePermissionsRequest;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.UpdateUserGroupsRequest;
-import java.util.ArrayList;
+import java.text.MessageFormat;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.ApplicationEventPublisherAware;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -97,6 +103,8 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
     private final LastAdministratorGuard lastAdministratorGuard;
     /** A role assignment of the access center is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
+    /** The words of a refusal in the language of the page; without it they are said in English. */
+    private MessageSource messageSource;
 
     /** The actions of the access center's role assignments. */
     static final String USER_GROUPS_ASSIGNED = "USER_GROUPS_ASSIGNED";
@@ -123,11 +131,42 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
         this.audit = AdminChangeAudit.of(centralAuditFacade);
     }
 
+    public void setMessageSource(MessageSource messageSource) {
+        this.messageSource = messageSource;
+    }
+
+    private String msg(String key, String fallback, Object... args) {
+        return messageSource == null ? MessageFormat.format(fallback, args)
+                : messageSource.getMessage(key, args, fallback, LocaleContextHolder.getLocale());
+    }
+
+    private IllegalArgumentException noSuchUser(Long id) {
+        return new IllegalArgumentException(msg("msg.user.not.found.id", "User not found with ID: {0}", String.valueOf(id)));
+    }
+
+    private IllegalArgumentException noSuchGroup(Long id) {
+        return new IllegalArgumentException(
+                msg("msg.group.not.found.id", "Group not found with ID: {0}", String.valueOf(id)));
+    }
+
+    private IllegalArgumentException noSuchRole(Long id) {
+        return new IllegalArgumentException(msg("msg.role.not.found.id", "Role not found with ID: {0}", String.valueOf(id)));
+    }
+
     private void auditAssignment(String action, String target, String idKey, Long id, String listKey,
                                  List<String> names) {
+        auditAssignment(action, target, idKey, id, listKey, names, Map.of());
+    }
+
+    /** @param permissions what each role was given with, by the name of the role; empty when no role was given */
+    private void auditAssignment(String action, String target, String idKey, Long id, String listKey,
+                                 List<String> names, Map<String, List<String>> permissions) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put(idKey, id);
         details.put(listKey, names);
+        if (!permissions.isEmpty()) {
+            details.put("permissions", permissions);
+        }
         audit.record(AuditEventCategory.ROLE_ASSIGNMENT_CHANGED, action, target, details);
     }
 
@@ -147,8 +186,10 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
     public AccessPageResponse<AccessUserSummaryResponse> searchUsers(String keyword, Pageable pageable) {
         Page<Users> page;
         if (keyword != null && !keyword.isBlank()) {
-            page = userRepository.findByUsernameContainingIgnoreCaseOrNameContainingIgnoreCase(
-                    keyword, keyword, pageable);
+            String text = keyword.trim();
+            page = userRepository
+                    .findByUsernameContainingIgnoreCaseOrNameContainingIgnoreCaseOrEmailContainingIgnoreCase(
+                            text, text, text, pageable);
         } else {
             page = userRepository.findAll(pageable);
         }
@@ -170,7 +211,7 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
     public AccessUserDetailResponse getUserDetail(Long userId) {
         log.debug("[AccessCenterController] findByIdWithGroupsRolesAndPermissions userId={}", userId);
         Users user = userRepository.findByIdWithGroupsRolesAndPermissions(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+                .orElseThrow(() -> noSuchUser(userId));
 
         List<AccessGroupReferenceResponse> groups = user.getUserGroups().stream()
                 .map(ug -> new AccessGroupReferenceResponse(
@@ -195,7 +236,9 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
                                 gr.getRole().getRoleName(),
                                 gr.getRole().getRoleDesc(),
                                 "group",
-                                ug.getGroup().getName()
+                                gr.getRole().isEnabled(),
+                                ug.getGroup().getName(),
+                                ug.getGroup().isEnabled()
                         )))
                 .toList();
 
@@ -230,7 +273,7 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
         lastAdministratorGuard.serializeChanges();
         List<Long> groupIds = request.groupIdsOrEmpty();
         Users user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+                .orElseThrow(() -> noSuchUser(userId));
         boolean wasActiveAdministrator = lastAdministratorGuard.activeAdministrator(user);
 
         // A group the user keeps stays the row it is. Dropped and made again under the same key, it would meet itself in
@@ -241,7 +284,7 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
         user.getUserGroups().forEach(userGroup -> keptGroupIds.add(userGroup.getGroup().getId()));
         desiredGroupIds.stream().filter(gid -> !keptGroupIds.contains(gid)).forEach(gid -> {
             Group group = groupRepository.findById(gid)
-                    .orElseThrow(() -> new IllegalArgumentException("Group not found: " + gid));
+                    .orElseThrow(() -> noSuchGroup(gid));
             user.getUserGroups().add(UserGroup.builder().user(user).group(group).build());
         });
         lastAdministratorGuard.refuseLosingTheLast(user, wasActiveAdministrator);
@@ -257,7 +300,7 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
     public AccessActionResponse updateUserDirectRoles(Long userId, AccessRoleAssignmentsRequest request) {
         lastAdministratorGuard.serializeChanges();
         Users user = userRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+                .orElseThrow(() -> noSuchUser(userId));
         String principal = extractCurrentUsername();
         boolean wasActiveAdministrator = lastAdministratorGuard.activeAdministrator(user);
 
@@ -265,80 +308,91 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
         userRolePermissionRepository.deleteByUserId(userId);
         userRolePermissionRepository.flush();
 
-        if (request.getRoleAssignments() != null) {
-            for (var assignment : request.getRoleAssignments()) {
-                Long roleId = assignment.getRoleId();
-                List<String> cruds = assignment.crudPermissionsOrDefault();
-                List<Long> extraPermIds = assignment.extraPermissionIdsOrEmpty();
-
-                Role role = roleRepository.findById(roleId)
-                        .orElseThrow(() -> new IllegalArgumentException("Role not found: " + roleId));
-                user.getUserRoles().add(UserRole.builder().user(user).role(role).build());
-
-                Set<String> crudSet = new HashSet<>(cruds);
-                crudSet.add("READ");
-
-                for (String crud : crudSet) {
-                    Permission perm = permissionRepository.findByName(crud).orElse(null);
-                    if (perm != null) {
-                        UserRolePermission urp = new UserRolePermission();
-                        urp.setUser(user);
-                        urp.setRole(role);
-                        urp.setPermission(perm);
-                        urp.setAssignedBy(principal);
-                        userRolePermissionRepository.save(urp);
-                    }
-                }
-
-                for (Long permId : extraPermIds) {
-                    Permission perm = permissionRepository.findById(permId).orElse(null);
-                    if (perm != null) {
-                        UserRolePermission urp = new UserRolePermission();
-                        urp.setUser(user);
-                        urp.setRole(role);
-                        urp.setPermission(perm);
-                        urp.setAssignedBy(principal);
-                        userRolePermissionRepository.save(urp);
-                    }
-                }
+        Map<String, List<String>> given = new TreeMap<>();
+        for (GivenRole assigned : givenRoles(request)) {
+            user.getUserRoles().add(UserRole.builder().user(user).role(assigned.role()).build());
+            for (Permission permission : assigned.chosen()) {
+                UserRolePermission urp = new UserRolePermission();
+                urp.setUser(user);
+                urp.setRole(assigned.role());
+                urp.setPermission(permission);
+                urp.setAssignedBy(principal);
+                userRolePermissionRepository.save(urp);
             }
-        } else {
-            for (Long roleId : request.roleIdsOrEmpty()) {
-                Role role = roleRepository.findById(roleId)
-                        .orElseThrow(() -> new IllegalArgumentException("Role not found: " + roleId));
-                user.getUserRoles().add(UserRole.builder().user(user).role(role).build());
-
-                role.getRolePermissions().forEach(rp -> {
-                    Permission perm = rp.getPermission();
-                    if (isCrudPermission(perm)) {
-                        UserRolePermission urp = new UserRolePermission();
-                        urp.setUser(user);
-                        urp.setRole(role);
-                        urp.setPermission(perm);
-                        urp.setAssignedBy(principal);
-                        userRolePermissionRepository.save(urp);
-                    }
-                });
-            }
+            given.put(assigned.role().getRoleName(), assigned.permissionNames());
         }
         lastAdministratorGuard.refuseLosingTheLast(user, wasActiveAdministrator);
 
         userRepository.save(user);
         authoritiesChanged();
         auditAssignment(USER_ROLES_ASSIGNED, user.getUsername(), "userId", userId, "roles",
-                names(user.getUserRoles(), userRole -> userRole.getRole() != null ? userRole.getRole().getRoleName() : null));
+                names(user.getUserRoles(), userRole -> userRole.getRole() != null ? userRole.getRole().getRoleName() : null),
+                given);
         return new AccessActionResponse(true, "Direct roles updated successfully.");
+    }
+
+    /** A role to be given and the permissions chosen for it; none chosen gives all of the role's own. */
+    private record GivenRole(Role role, List<Permission> chosen) {
+
+        /** What a sign-in gives by it. */
+        List<String> permissionNames() {
+            return names(chosen.isEmpty() ? permissionsOf(role) : chosen, Permission::getName);
+        }
+    }
+
+    private List<GivenRole> givenRoles(AccessRoleAssignmentsRequest request) {
+        if (request.getRoleAssignments() == null) {
+            return request.roleIdsOrEmpty().stream()
+                    .map(roleId -> roleRepository.findById(roleId).orElseThrow(() -> noSuchRole(roleId)))
+                    .map(role -> new GivenRole(role,
+                            permissionsOf(role).stream().filter(AccessCenterService::isCrudPermission).toList()))
+                    .toList();
+        }
+        return request.getRoleAssignments().stream()
+                .map(assignment -> {
+                    Role role = roleRepository.findById(assignment.getRoleId())
+                            .orElseThrow(() -> noSuchRole(assignment.getRoleId()));
+                    return new GivenRole(role, chosenPermissions(assignment, role));
+                })
+                .toList();
+    }
+
+    /**
+     * READ, which goes with every role, the CRUD permissions named, and the others by their ids; the ones that are gone
+     * are left out. When none is left of a role that has permissions, the role is refused: given without a choice it
+     * would give all of them, the opposite of what was asked for.
+     */
+    private List<Permission> chosenPermissions(AccessRoleAssignmentRequest assignment, Role role) {
+        Set<String> cruds = new LinkedHashSet<>(assignment.crudPermissionsOrDefault());
+        cruds.add("READ");
+        List<Permission> chosen = Stream.concat(
+                cruds.stream().map(permissionRepository::findByName),
+                assignment.extraPermissionIdsOrEmpty().stream().map(permissionRepository::findById))
+                .flatMap(Optional::stream)
+                .distinct()
+                .toList();
+        if (chosen.isEmpty() && !permissionsOf(role).isEmpty()) {
+            throw new IllegalArgumentException(msg("msg.access.role.permission.required",
+                    "Choose at least one permission for role {0}. A role given without one gives all of its permissions.",
+                    role.getRoleName()));
+        }
+        return chosen;
+    }
+
+    private static List<Permission> permissionsOf(Role role) {
+        return role.getRolePermissions() == null ? List.of() : role.getRolePermissions().stream()
+                .map(RolePermission::getPermission).filter(Objects::nonNull).toList();
     }
 
     public List<AccessGroupSummaryResponse> getAllGroups() {
         return groupRepository.findAll().stream()
-                .map(g -> new AccessGroupSummaryResponse(g.getId(), g.getName(), g.getDescription()))
+                .map(g -> new AccessGroupSummaryResponse(g.getId(), g.getName(), g.getDescription(), g.isEnabled()))
                 .toList();
     }
 
     public AccessGroupDetailResponse getGroupDetail(Long groupId) {
         Group group = groupRepository.findById(groupId)
-                .orElseThrow(() -> new IllegalArgumentException("Group not found: " + groupId));
+                .orElseThrow(() -> noSuchGroup(groupId));
 
         List<AccessRoleSummaryResponse> roles = group.getGroupRoles().stream()
                 .map(gr -> new AccessRoleSummaryResponse(
@@ -348,8 +402,7 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
                 ))
                 .toList();
 
-        List<AccessUserMemberResponse> members = userRepository.findAll().stream()
-                .filter(u -> u.getUserGroups().stream().anyMatch(ug -> ug.getGroup().getId().equals(groupId)))
+        List<AccessUserMemberResponse> members = userRepository.findMembersOfGroup(groupId).stream()
                 .map(u -> new AccessUserMemberResponse(u.getId(), u.getUsername(), u.getName()))
                 .toList();
 
@@ -357,6 +410,7 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
                 group.getId(),
                 group.getName(),
                 group.getDescription(),
+                group.isEnabled(),
                 roles,
                 members
         );
@@ -367,75 +421,33 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
         lastAdministratorGuard.serializeChanges();
         List<String> administrators = lastAdministratorGuard.administrators();
         Group group = groupRepository.findById(groupId)
-                .orElseThrow(() -> new IllegalArgumentException("Group not found: " + groupId));
+                .orElseThrow(() -> noSuchGroup(groupId));
         String principal = extractCurrentUsername();
 
         group.getGroupRoles().clear();
         groupRolePermissionRepository.deleteByGroupId(groupId);
         groupRolePermissionRepository.flush();
 
-        if (request.getRoleAssignments() != null) {
-            for (var assignment : request.getRoleAssignments()) {
-                Long roleId = assignment.getRoleId();
-                List<String> cruds = assignment.crudPermissionsOrDefault();
-                List<Long> extraPermIds = assignment.extraPermissionIdsOrEmpty();
-
-                Role role = roleRepository.findById(roleId)
-                        .orElseThrow(() -> new IllegalArgumentException("Role not found: " + roleId));
-                group.getGroupRoles().add(GroupRole.builder().group(group).role(role).build());
-
-                Set<String> crudSet = new HashSet<>(cruds);
-                crudSet.add("READ");
-
-                for (String crud : crudSet) {
-                    Permission perm = permissionRepository.findByName(crud).orElse(null);
-                    if (perm != null) {
-                        GroupRolePermission grp = new GroupRolePermission();
-                        grp.setGroup(group);
-                        grp.setRole(role);
-                        grp.setPermission(perm);
-                        grp.setAssignedBy(principal);
-                        groupRolePermissionRepository.save(grp);
-                    }
-                }
-
-                for (Long permId : extraPermIds) {
-                    Permission perm = permissionRepository.findById(permId).orElse(null);
-                    if (perm != null) {
-                        GroupRolePermission grp = new GroupRolePermission();
-                        grp.setGroup(group);
-                        grp.setRole(role);
-                        grp.setPermission(perm);
-                        grp.setAssignedBy(principal);
-                        groupRolePermissionRepository.save(grp);
-                    }
-                }
+        Map<String, List<String>> given = new TreeMap<>();
+        for (GivenRole assigned : givenRoles(request)) {
+            group.getGroupRoles().add(GroupRole.builder().group(group).role(assigned.role()).build());
+            for (Permission permission : assigned.chosen()) {
+                GroupRolePermission grp = new GroupRolePermission();
+                grp.setGroup(group);
+                grp.setRole(assigned.role());
+                grp.setPermission(permission);
+                grp.setAssignedBy(principal);
+                groupRolePermissionRepository.save(grp);
             }
-        } else {
-            for (Long roleId : request.roleIdsOrEmpty()) {
-                Role role = roleRepository.findById(roleId)
-                        .orElseThrow(() -> new IllegalArgumentException("Role not found: " + roleId));
-                group.getGroupRoles().add(GroupRole.builder().group(group).role(role).build());
-
-                role.getRolePermissions().forEach(rp -> {
-                    Permission perm = rp.getPermission();
-                    if (isCrudPermission(perm)) {
-                        GroupRolePermission grpPerm = new GroupRolePermission();
-                        grpPerm.setGroup(group);
-                        grpPerm.setRole(role);
-                        grpPerm.setPermission(perm);
-                        grpPerm.setAssignedBy(principal);
-                        groupRolePermissionRepository.save(grpPerm);
-                    }
-                });
-            }
+            given.put(assigned.role().getRoleName(), assigned.permissionNames());
         }
 
         groupRepository.save(group);
         lastAdministratorGuard.refuseLosingEveryAdministrator(administrators);
         authoritiesChanged();
         auditAssignment(GROUP_ROLES_ASSIGNED, group.getName(), "groupId", groupId, "roles",
-                names(group.getGroupRoles(), groupRole -> groupRole.getRole() != null ? groupRole.getRole().getRoleName() : null));
+                names(group.getGroupRoles(), groupRole -> groupRole.getRole() != null ? groupRole.getRole().getRoleName() : null),
+                given);
         return new AccessActionResponse(true, "Group roles updated successfully.");
     }
 
@@ -445,6 +457,7 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
                         r.getId(),
                         r.getRoleName(),
                         r.getRoleDesc(),
+                        r.isEnabled(),
                         r.getRolePermissions() != null ? r.getRolePermissions().size() : 0
                 ))
                 .toList();
@@ -477,6 +490,7 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
                 role.getId(),
                 role.getRoleName(),
                 role.getRoleDesc(),
+                role.isEnabled(),
                 permissions,
                 directUsers
         );
@@ -503,6 +517,17 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
             return roleService.targetsOpenedBy(roleId, request.permissionIdsOrEmpty());
         } catch (Exception e) {
             log.error("Could not look for what the permissions of role {} leave without a policy", roleId, e);
+            return List.of();
+        }
+    }
+
+    /** Who keeps the permissions the role loses with this save; asked before it, and a failure stops no save. */
+    @Transactional(transactionManager = "contexaTransactionManager", propagation = Propagation.NOT_SUPPORTED)
+    public List<RoleService.KeptGrant> grantsKeptWithout(Long roleId, UpdateRolePermissionsRequest request) {
+        try {
+            return roleService.grantsKeptWithout(roleId, request.permissionIdsOrEmpty());
+        } catch (Exception e) {
+            log.error("Could not look for who keeps the permissions role {} loses", roleId, e);
             return List.of();
         }
     }
@@ -556,11 +581,12 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
                             .map(AccessPermissionSummaryResponse::from)
                             .toList();
                     // Return only the CRUDs actually mapped to this role.
-                    // Empty list means "no CRUD mapped" — JS shows all 4 chips but only READ default-checked.
+                    // Empty list means "no CRUD mapped" — JS shows the chips there are but only READ default-checked.
                     return new AccessRoleOptionResponse(
                             r.getId(),
                             r.getRoleName(),
                             r.getRoleDesc(),
+                            r.isEnabled(),
                             cruds,
                             extras
                     );

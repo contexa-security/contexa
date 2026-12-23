@@ -20,6 +20,7 @@ import io.contexa.contexaiam.admin.web.auth.dto.AffectedPolicyDtos.AffectedPolic
 import io.contexa.contexaiam.admin.web.auth.dto.AffectedPolicyDtos.AffectedPolicyResponse;
 import io.contexa.contexaiam.admin.web.auth.service.PermissionService;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
+import io.contexa.contexaiam.admin.web.i18n.SeedTexts;
 import io.contexa.contexaiam.domain.dto.PermissionDto;
 import io.contexa.contexaiam.domain.dto.RoleDto;
 import io.contexa.contexacommon.entity.Permission;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -37,6 +39,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.modelmapper.ModelMapper;
 import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -261,6 +264,33 @@ class RoleControllerTest {
             controller.updateRole(1L, roleDto, refused);
             assertThat(refused.getFlashAttributes().get("warningMessage"))
                     .isEqualTo("msg.role.auto.policy.refused The condition is too long.");
+        }
+
+        @Test
+        @DisplayName("who keeps a permission the role loses is asked before the change and told after it")
+        void whoKeepsAPermissionIsTold() {
+            RoleDto roleDto = RoleDto.builder().roleName("ADMIN").permissionIds(List.of(2L)).build();
+            Role role = new Role();
+            when(modelMapper.map(roleDto, Role.class)).thenReturn(role);
+            when(roleService.grantsKeptWithout(1L, List.of(2L))).thenReturn(List.of(
+                    new RoleService.KeptGrant("DELETE", List.of("개발본부"), List.of("alice")),
+                    new RoleService.KeptGrant("WRITE", List.of(), List.of("bob"))));
+            SeedTexts seedTexts = mock(SeedTexts.class);
+            when(seedTexts.translate("개발본부", Locale.ENGLISH)).thenReturn("Development division");
+            controller.setSeedTexts(seedTexts);
+            LocaleContextHolder.setLocale(Locale.ENGLISH);
+            RedirectAttributes ra = new RedirectAttributesModelMap();
+            try {
+                controller.updateRole(1L, roleDto, ra);
+            } finally {
+                LocaleContextHolder.resetLocaleContext();
+            }
+
+            assertThat(ra.getFlashAttributes().get("warningMessage"))
+                    .isEqualTo("msg.role.grants.kept DELETE (Development division, alice), WRITE (bob)");
+            InOrder order = inOrder(roleService);
+            order.verify(roleService).grantsKeptWithout(1L, List.of(2L));
+            order.verify(roleService).updateRole(role, List.of(2L));
         }
     }
 

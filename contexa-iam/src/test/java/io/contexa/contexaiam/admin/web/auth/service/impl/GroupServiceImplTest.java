@@ -246,6 +246,39 @@ class GroupServiceImplTest {
         }
 
         @Test
+        @DisplayName("switching the group off is saved, before the last administrator is checked")
+        void switchingOffIsSaved() {
+            Group existing = buildGroup(1L, "Sales");
+            when(groupRepository.findByIdWithRoles(1L)).thenReturn(Optional.of(existing));
+            when(groupRepository.save(any(Group.class))).thenAnswer(inv -> inv.getArgument(0));
+            Group edit = buildGroup(1L, "Sales");
+            edit.setEnabled(false);
+
+            assertThat(service.updateGroup(edit, List.of()).isEnabled()).isFalse();
+
+            InOrder order = inOrder(groupRepository, lastAdministratorGuard);
+            order.verify(groupRepository).save(existing);
+            order.verify(lastAdministratorGuard).refuseLosingEveryAdministrator(any());
+        }
+
+        @Test
+        @DisplayName("the permissions chosen with a role go with it, once its removal is in the database and before the new roles")
+        void whatWasChosenWithARoleGoesWithIt() {
+            Group existing = buildGroup(1L, "Sales");
+            existing.getGroupRoles().add(GroupRole.builder().group(existing).role(buildRole(10L, "ROLE_SALES")).build());
+            when(groupRepository.findByIdWithRoles(1L)).thenReturn(Optional.of(existing));
+            when(groupRepository.save(any(Group.class))).thenAnswer(inv -> inv.getArgument(0));
+            when(roleRepository.findAllById(List.of(20L))).thenReturn(List.of(buildRole(20L, "ROLE_USER")));
+
+            service.updateGroup(buildGroup(1L, "Sales"), List.of(20L));
+
+            InOrder order = inOrder(groupRepository, roleRepository);
+            order.verify(groupRepository).flush();
+            order.verify(groupRepository).deletePermissionsOfRolesNotHeld(1L);
+            order.verify(roleRepository).findAllById(List.of(20L));
+        }
+
+        @Test
         @DisplayName("should throw when group not found")
         void shouldThrowWhenNotFound() {
             Group group = buildGroup(999L, "Ghost");

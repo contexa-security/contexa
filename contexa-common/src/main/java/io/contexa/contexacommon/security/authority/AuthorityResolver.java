@@ -56,8 +56,8 @@ public class AuthorityResolver {
     /**
      * Resolve all authorities for a user:
      * 1. Direct roles -> UserRolePermission (selected CRUDs only)
-     * 2. Group-inherited roles -> GroupRolePermission (selected CRUDs only)
-     * 3. Role hierarchy expansion (inherited roles get full CRUDs from RolePermission)
+     * 2. Group-inherited roles -> GroupRolePermission (selected CRUDs only); a group that is switched off gives nothing
+     * 3. Role hierarchy expansion: it adds the roles below, not the permissions of those roles
      */
     public Set<GrantedAuthority> resolveAuthorities(Users user) {
         Set<GrantedAuthority> authorities = new HashSet<>();
@@ -78,9 +78,9 @@ public class AuthorityResolver {
 
     /**
      * The permissions the roles of a user give, as a sign-in grants them: the ones chosen when the role was given to the
-     * user or the group, all of the role's own when none was chosen, and none of a role that is switched off. The roles
-     * of the user come before those of the groups. A screen that says what a user may do reads this, so that it says what
-     * the user gets.
+     * user or the group, all of the role's own when none was chosen, and none of a role or a group that is switched off.
+     * The roles of the user come before those of the groups. A screen that says what a user may do reads this, so that it
+     * says what the user gets.
      */
     public List<PermissionGrant> permissionGrants(Users user) {
         Map<Long, List<UserRolePermission>> userPermissionsByRole = loadUserPermissionsByRole(user);
@@ -107,7 +107,7 @@ public class AuthorityResolver {
         return grants;
     }
 
-    /** The roles that are switched on, the user's own first and then the ones of each group. */
+    /** The roles that are switched on, the user's own first and then the ones of each group that is switched on. */
     private static List<HeldRole> enabledRoles(Users user) {
         List<HeldRole> held = new ArrayList<>();
         Optional.ofNullable(user.getUserRoles())
@@ -120,6 +120,7 @@ public class AuthorityResolver {
                 .orElse(Collections.emptySet()).stream()
                 .map(UserGroup::getGroup)
                 .filter(Objects::nonNull)
+                .filter(Group::isEnabled)
                 .forEach(group -> Optional.ofNullable(group.getGroupRoles())
                         .orElse(Collections.emptySet()).stream()
                         .map(GroupRole::getRole)

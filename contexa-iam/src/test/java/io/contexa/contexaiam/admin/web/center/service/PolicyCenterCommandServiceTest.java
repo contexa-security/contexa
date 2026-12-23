@@ -233,7 +233,7 @@ class PolicyCenterCommandServiceTest {
         @Test
         @DisplayName("should reset status to NEEDS_DEFINITION and delete linked permissions")
         void success() {
-            Permission perm = Permission.builder().id(100L).build();
+            Permission perm = Permission.builder().id(100L).name("URL_A").build();
             ManagedResource resource = ManagedResource.builder()
                     .id(1L)
                     .status(ManagedResource.Status.PERMISSION_CREATED)
@@ -653,5 +653,26 @@ class PolicyCenterCommandServiceTest {
         assertThat(response.message()).isEqualTo("msg.policy.reset.failed");
         assertThat(resource.getStatus()).isEqualTo(ManagedResource.Status.PERMISSION_CREATED);
         verify(permissionRepository, never()).deleteById(any());
+
+        // a role holds it
+        when(permissionRepository.countAccountAssignments(5L)).thenReturn(0L);
+        when(permissionRepository.countRoleAssignments(5L)).thenReturn(1L);
+        assertThat(service.resetPolicyStatus(List.of(1L)).success()).isFalse();
+        // a policy names it, active or not
+        when(permissionRepository.countRoleAssignments(5L)).thenReturn(0L);
+        when(policyRepository.findPoliciesReferencing(List.of("URL_A", "URL_A")))
+                .thenReturn(List.of(Policy.builder().id(9L).name("report").build()));
+        assertThat(service.resetPolicyStatus(List.of(1L)).success()).isFalse();
+        verify(permissionRepository, never()).deleteById(any());
+        assertThat(resource.getPermission()).isSameAs(used);
+
+        // nobody uses it: what groups were left with after losing the role goes before they are counted
+        when(policyRepository.findPoliciesReferencing(any())).thenReturn(List.of());
+        clearInvocations(permissionRepository);
+        assertThat(service.resetPolicyStatus(List.of(1L)).success()).isTrue();
+        InOrder order = inOrder(permissionRepository);
+        order.verify(permissionRepository).deleteGroupAssignmentsOfRolesNotHeld(5L);
+        order.verify(permissionRepository).countGroupAssignments(5L);
+        order.verify(permissionRepository).deleteById(5L);
     }
 }

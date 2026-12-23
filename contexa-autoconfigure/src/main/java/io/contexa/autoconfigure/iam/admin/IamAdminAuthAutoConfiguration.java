@@ -43,6 +43,7 @@ import io.contexa.contexaiam.admin.web.auth.service.SystemSettingsService;
 import io.contexa.contexaiam.admin.web.auth.service.UserListFilters;
 import io.contexa.contexaiam.admin.web.auth.service.UserManagementService;
 import io.contexa.contexaiam.admin.web.auth.service.VerificationCoverageService;
+import io.contexa.contexaiam.admin.web.i18n.SeedTexts;
 import io.contexa.contexaidentity.security.webauthn.PasskeyLibrary;
 import io.contexa.contexaiam.admin.web.common.ConsoleAgentRefusal;
 import io.contexa.contexaiam.admin.web.metadata.service.FunctionCatalogService;
@@ -106,8 +107,12 @@ public class IamAdminAuthAutoConfiguration {
             RoleService contexaRoleService,
             PermissionService contexaPermissionService,
             @Qualifier("contexaModelMapper") ModelMapper contexaModelMapper,
-            MessageSource messageSource) {
-        return new RoleController(contexaRoleService, contexaPermissionService, contexaModelMapper, messageSource);
+            MessageSource messageSource,
+            ObjectProvider<SeedTexts> contexaSeedTexts) {
+        RoleController controller =
+                new RoleController(contexaRoleService, contexaPermissionService, contexaModelMapper, messageSource);
+        controller.setSeedTexts(contexaSeedTexts.getIfAvailable());
+        return controller;
     }
 
     @Bean(name = "contexaRoleHierarchyController")

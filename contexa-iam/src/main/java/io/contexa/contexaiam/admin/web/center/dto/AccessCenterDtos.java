@@ -16,6 +16,7 @@
 package io.contexa.contexaiam.admin.web.center.dto;
 
 import io.contexa.contexacommon.entity.Permission;
+import io.contexa.contexaiam.admin.web.auth.service.RoleService.KeptGrant;
 
 import java.util.Collections;
 import java.util.List;
@@ -45,20 +46,23 @@ public final class AccessCenterDtos {
      *
      * @param blockingPolicies the policies the automatic policy of a role whose permissions were saved conflicts with, so
      *                         that it is not written; null when nothing blocks it
+     * @param keptGrants       the permissions a role lost that groups and users keep, because they were chosen for them;
+     *                         null when there are none
      */
     public record AccessActionResponse(
             boolean success,
             String message,
             List<String> blockingPolicies,
             String policyRefusal,
-            List<String> openedTargets
+            List<String> openedTargets,
+            List<KeptGrant> keptGrants
     ) {
         public AccessActionResponse(boolean success, String message) {
             this(success, message, null);
         }
 
         public AccessActionResponse(boolean success, String message, List<String> blockingPolicies) {
-            this(success, message, blockingPolicies, null, null);
+            this(success, message, blockingPolicies, null, null, null);
         }
     }
 
@@ -93,7 +97,8 @@ public final class AccessCenterDtos {
     public record AccessGroupSummaryResponse(
             Long id,
             String name,
-            String description
+            String description,
+            boolean enabled
     ) {
     }
 
@@ -107,6 +112,7 @@ public final class AccessCenterDtos {
             Long id,
             String name,
             String description,
+            boolean enabled,
             List<AccessRoleSummaryResponse> roles,
             List<AccessUserMemberResponse> members
     ) {
@@ -130,6 +136,7 @@ public final class AccessCenterDtos {
             Long id,
             String name,
             String desc,
+            boolean enabled,
             int permCount
     ) {
     }
@@ -138,6 +145,7 @@ public final class AccessCenterDtos {
             Long id,
             String name,
             String desc,
+            boolean enabled,
             List<String> crudPermissions,
             List<AccessPermissionSummaryResponse> extraPermissions
     ) {
@@ -156,7 +164,9 @@ public final class AccessCenterDtos {
             String name,
             String desc,
             String source,
-            String groupName
+            boolean enabled,
+            String groupName,
+            boolean groupEnabled
     ) {
     }
 
@@ -164,6 +174,7 @@ public final class AccessCenterDtos {
             Long id,
             String name,
             String desc,
+            boolean enabled,
             List<AccessPermissionSummaryResponse> permissions,
             List<AccessUserMemberResponse> directUsers
     ) {

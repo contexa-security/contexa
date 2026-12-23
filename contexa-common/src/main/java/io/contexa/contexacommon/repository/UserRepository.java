@@ -156,20 +156,20 @@ public interface UserRepository extends JpaRepository<Users, Long> {
     List<Users> findAllWithDetails();
 
     /**
-     * How many enabled accounts of Contexa's own hold one of the roles, directly or through a group of theirs: the
-     * console's administrators when the roles are the ones that grant {@code ROLE_ADMIN}.
+     * How many enabled accounts of Contexa's own hold one of the roles, directly or through a group of theirs that is
+     * switched on: the console's administrators when the roles are the ones that grant {@code ROLE_ADMIN}.
      */
     @Query("SELECT count(DISTINCT u.id) FROM Users u LEFT JOIN u.userRoles ur LEFT JOIN u.userGroups ug "
             + "LEFT JOIN ug.group g LEFT JOIN g.groupRoles gr "
             + "WHERE u.enabled = true AND u.bridgeManaged = false "
-            + "AND (ur.role.id IN :roleIds OR gr.role.id IN :roleIds)")
+            + "AND (ur.role.id IN :roleIds OR (g.enabled = true AND gr.role.id IN :roleIds))")
     long countEnabledOwnAccountsHoldingAnyRole(@Param("roleIds") Collection<Long> roleIds);
 
     /** As {@link #countEnabledOwnAccountsHoldingAnyRole(Collection)}, of the accounts that have not turned MFA on. */
     @Query("SELECT count(DISTINCT u.id) FROM Users u LEFT JOIN u.userRoles ur LEFT JOIN u.userGroups ug "
             + "LEFT JOIN ug.group g LEFT JOIN g.groupRoles gr "
             + "WHERE u.enabled = true AND u.bridgeManaged = false AND u.mfaEnabled = false "
-            + "AND (ur.role.id IN :roleIds OR gr.role.id IN :roleIds)")
+            + "AND (ur.role.id IN :roleIds OR (g.enabled = true AND gr.role.id IN :roleIds))")
     long countEnabledOwnAccountsHoldingAnyRoleWithoutMfa(@Param("roleIds") Collection<Long> roleIds);
 
     /**
@@ -179,7 +179,7 @@ public interface UserRepository extends JpaRepository<Users, Long> {
     @Query("SELECT DISTINCT u.username FROM Users u LEFT JOIN u.userRoles ur LEFT JOIN u.userGroups ug "
             + "LEFT JOIN ug.group g LEFT JOIN g.groupRoles gr "
             + "WHERE u.enabled = true AND u.bridgeManaged = false AND u.mfaEnabled = false "
-            + "AND (ur.role.id IN :roleIds OR gr.role.id IN :roleIds) ORDER BY u.username")
+            + "AND (ur.role.id IN :roleIds OR (g.enabled = true AND gr.role.id IN :roleIds)) ORDER BY u.username")
     List<String> findEnabledOwnUsernamesHoldingAnyRoleWithoutMfa(@Param("roleIds") Collection<Long> roleIds,
                                                                 Pageable pageable);
 
@@ -190,7 +190,7 @@ public interface UserRepository extends JpaRepository<Users, Long> {
     @Query("SELECT count(DISTINCT u.id) FROM Users u LEFT JOIN u.userRoles ur LEFT JOIN u.userGroups ug "
             + "LEFT JOIN ug.group g LEFT JOIN g.groupRoles gr "
             + "WHERE u.id <> :excludedId AND u.enabled = true AND u.bridgeManaged = false "
-            + "AND (ur.role.id IN :roleIds OR gr.role.id IN :roleIds)")
+            + "AND (ur.role.id IN :roleIds OR (g.enabled = true AND gr.role.id IN :roleIds))")
     long countEnabledOwnAccountsHoldingAnyRole(@Param("excludedId") Long excludedId,
                                                @Param("roleIds") Collection<Long> roleIds);
 
@@ -201,7 +201,7 @@ public interface UserRepository extends JpaRepository<Users, Long> {
     @Query("SELECT DISTINCT u.username FROM Users u LEFT JOIN u.userRoles ur LEFT JOIN u.userGroups ug "
             + "LEFT JOIN ug.group g LEFT JOIN g.groupRoles gr "
             + "WHERE u.enabled = true AND u.bridgeManaged = false "
-            + "AND (ur.role.id IN :roleIds OR gr.role.id IN :roleIds) ORDER BY u.username")
+            + "AND (ur.role.id IN :roleIds OR (g.enabled = true AND gr.role.id IN :roleIds)) ORDER BY u.username")
     List<String> findEnabledOwnUsernamesHoldingAnyRole(@Param("roleIds") Collection<Long> roleIds, Pageable pageable);
 
     /**
@@ -255,6 +255,13 @@ public interface UserRepository extends JpaRepository<Users, Long> {
 
     Page<Users> findByUsernameContainingIgnoreCaseOrNameContainingIgnoreCase(
             String username, String name, Pageable pageable);
+
+    Page<Users> findByUsernameContainingIgnoreCaseOrNameContainingIgnoreCaseOrEmailContainingIgnoreCase(
+            String username, String name, String email, Pageable pageable);
+
+    /** The members of the group, in the order they were created. */
+    @Query("SELECT u FROM UserGroup ug JOIN ug.user u WHERE ug.group.id = :groupId ORDER BY u.id")
+    List<Users> findMembersOfGroup(@Param("groupId") Long groupId);
 
     /**
      * Atomically increment the failed_login_attempts counter for the given username.
