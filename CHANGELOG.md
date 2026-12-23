@@ -97,6 +97,165 @@ The format is based on Keep a Changelog and the project follows semantic version
   model failure as for every other user. The Redis store was not affected.
 - A `CHALLENGE` taken because the analysis failed is no longer told to the model as a past denial of the user.
 - A request that is judged again records the model calls of its own attempt, not those of the attempts before.
+- A user who holds one of several roles with the same permission gets through. Before, each role that was given a
+  permission in the access center or the resource workbench got an automatic policy of its own, and under the default
+  `FIRST_APPLICABLE` (and `DENY_OVERRIDES`) the first of them denied everybody without its role, so the users of the
+  second role were locked out of what both roles were given. The automatic policies of roles are now alternatives: the
+  resource is denied only when none of them lets the user in. Policies written by hand decide as before, and a DENY
+  policy still denies. **Users of a second role who were locked out get in after the update.**
+- A policy condition with a value its function cannot use denies. Before, a time written as `9:00` or an IP range that
+  is none failed inside the function, which on the application's own paths was taken for a policy that could not be
+  asked, and the request went through; a method policy failed with a server error. **An application address with such a
+  stored condition is denied after the update until the condition is corrected.** A new condition with such a value,
+  with a function or a name no policy knows (`hasRol('ADMIN')`), or with a wrong number of arguments is refused when it
+  is saved, with what is wrong. Conditions stored already are not refused for it.
+- `hasPermission` beside `or` in the condition of a URL no longer makes the policy unreadable. A URL has no object to
+  check, so the call is left out: under ALLOW the rest of the condition decides, and a DENY policy applies. Before, only
+  the text was cut, and `isAuthenticated() or hasPermission(...)` denied everybody.
+- An authority written by its name alone may hold digits, as `ROLE_LEVEL2`, in the condition of a URL policy. Before, it
+  was refused when the policies loaded, and the targets of the policy were denied.
+- A condition may be up to 100,000 characters long (before, 2,048 in the forms and 10,000 in the parser), so the
+  automatic policy of a role with several hundred permissions is written. The column
+  `ctxa_policy_condition.condition_expression` is widened at the first start. The authorities of such a policy are
+  written in groups of 100. A new condition nested more than 400 levels deep, such as one unbroken chain of more than
+  400 `or`, is refused with the advice to group it in parentheses.
+- The simulator, the impact analysis and the access matrix answer conditions about agents and about the HTTP method as
+  the enforcement does. Before, `isAgent()` and `httpMethod == 'GET'` could not be read there and showed a denial.
+- The policy center tells before a policy is saved where it will do something else than its form says: a URL open to
+  everybody, a method that nothing intercepts, `hasPermission` left out for a URL, a condition that only a URL can
+  answer, a condition set to run after the method, and an authority a method policy does not read by its name alone.
+  None of it keeps the policy from being saved. The status check lists the policies in force that guard no method and is
+  then `WARNING` instead of `HEALTHY`.
+- Saving the permissions of a role in the access center keeps the ones a search hides. Before, only the permissions
+  shown were sent and the rest were taken from the role. Now every permission chosen is sent, whatever the search shows.
+- The access center shows and saves what was chosen last. Before, a late answer for another user, group or role took its
+  place, and a save could write one role's permissions to another. Now a late answer or failure is dropped, and the save
+  buttons wait until what they save has been read.
+- The effective permissions of a user in the access center are the ones a sign-in grants. Before, a permission left out
+  when a role was given, and those of a role switched off, were listed too. Now both follow the same rule.
+- Expression roles are in the list of the role management screen. Before, they were stored but could not be found there
+  to be edited or deleted. The lists a role is chosen from still leave them out.
+- Editing a permission keeps a target type or an action type that is none of the choices. Before, saving the form
+  cleared it. Now the value is one of the choices.
+- The user list of the access center says how many users there are and shows more on demand. Before, it stopped at 20
+  without a word.
+- The access center says that a permission left out of a role does not close its resource while the role gives another
+  one: the automatic policy opens every resource the role guards together. Decisions are unchanged.
+- An automatic policy that is not written is told with the reason. Before, only a conflict was recorded, and any other
+  failure was left in the log. Now every failure is an audit record `SYNC_BLOCKED` with its reason, nothing of the
+  attempt is kept, and a reason known at the save, such as a condition that is too long, is shown on the screen.
+- Renaming a role keeps its place in the role hierarchies. Before, the hierarchies kept the old name and the role lost
+  what it inherited and what inherited it. Now every hierarchy is renamed with the role, in the same transaction, and a
+  rename that would make two hierarchies the same is refused.
+- A role whose name does not start with `ROLE_` takes part in the role hierarchy. Before, the hierarchy used the name as
+  stored while its holders got the authority with the prefix, in upper case, so nothing was inherited. **After the
+  update, the holders of a role above such a role get what the hierarchy says; check hierarchies that name one.**
+- The automatic policy of a role asks for the authority a permission gives. Before, a permission named in lower case was
+  asked for as stored and granted in upper case, so its holders were denied. Now both are the same. An automatic policy
+  written before is corrected the next time its role is saved.
+- The role and group forms say why a save was refused. Before, they showed `null`.
+- Saving a role hierarchy keeps the relations of roles that are switched off, are expression roles or are gone. Before,
+  the form left them out and the save removed them. Now they are offered, and marked.
+- The access center asks before a save that leaves addresses or methods without a policy, which opens them to every
+  signed-in user, and lists them. The dialog that deletes a role lists them too. Before, nothing was said. Saving is not
+  refused. `POST /contexa/admin/access-center/api/roles/{roleId}/permissions/check` gives the list without saving.
+- Saving the form of a role no longer changes its permissions. Before, it sent back the ones it was opened with and
+  undid what had been changed in the access center since. Now an update without `permissionIds` keeps them, and an empty
+  list still takes them all.
+- The policy center counts the holders of a role by the role hierarchy too when it warns that they lack the permission
+  of a policy. Before, only those given the role itself were counted. Now the ones who have it from a role above are
+  told apart.
+- A policy is no longer saved without the role or the permission that was chosen for it. Before, a role or permission
+  deleted while the policy center was open was left out without a word, so the policy asked for less than was chosen, or
+  guarded nothing. Now the policy is refused with the number of what is gone and the advice to open the screen again. A
+  policy that would guard nothing is refused too, and a batch reports a deleted permission as an error of its item.
+- A condition template that holds an `or` is joined with the role and the permissions as one condition. Before, it was
+  added without parentheses, so `role and a or b` let in whoever met `b` without the role. Now each template is written
+  in parentheses. **Policies saved before keep their condition until they are saved again; check those made from a
+  template.**
+- A value given to a condition template that has no place for it is refused. Before, the value was dropped and the
+  policy was saved with the template's own condition. Now the number of values has to be the number the template takes.
+- A policy asks for a permission by the authority its holders are given. Before, a permission named in lower case was
+  written into the condition as it is stored, and the people who hold it were denied. Now its name is written in upper
+  case, and the cleanup of unused permissions compares the same name. Saved policies are corrected when they are saved
+  again.
+- The policy center tells before saving what else is to be checked about a policy, such as a URL open to everybody, and
+  asks to go on. Before, the window opened for conflicts and duplicates only. The status check and the policy list show
+  the same.
+- In quick mode a DENY policy says whom it does not keep out. Before, the text for an ALLOW policy was shown, which
+  advises to give those people the permission.
+- A manual policy that is refused comes back with what was typed. Before, the screen went to the policy list and the
+  form was lost.
+- A policy is called a duplicate only when it can be deleted without changing a decision. Before, the check compared
+  roles on overlapping targets and left out the HTTP method and the permissions, so a policy for `GET /x` and one for
+  `POST /x` were called duplicates, and deleting one closed or opened the address. Now the HTTP method, every target,
+  the conditions, the effect, the evaluation order and the policies between the two count. The text names the policy
+  that is not needed and the one to keep, and the badge is on the first. **The number of duplicates on the dashboard
+  goes down.**
+- An edit of a policy another administrator has saved in the meantime is refused and keeps what was typed. Before, the
+  later save undid the earlier one without a word. API calls that do not send `updatedAt` are taken as before.
+- The reason given for deleting a policy is kept in the audit record. Before, it was deleted with the versions of the
+  policy.
+- The comparison of two policy versions shows the older one as "before", whichever was chosen first, and no longer lists
+  the order of targets, rules and conditions or the times the server writes as changes.
+- The policy check and the impact analysis take a priority of 0 as 0. Before, they counted with 100.
+- Before a policy is deleted, the window names the addresses and methods no other policy guards.
+- The condition of the seed policy that opens the console's sign-in page can no longer be narrowed. Before, such an edit
+  was saved and closed the sign-in page.
+- Loading the resources no longer asks the model. Before, Load Resources sent every new resource to the AI model to be
+  named, competed with the security decisions for it, showed a made-up progress and left "AI suggestion unavailable" on
+  what the model did not answer. Now it only scans the code: a new resource is named after the developer's
+  `@Operation(summary)`, or the words of its method name, or its address, and an earlier "AI suggestion unavailable" is
+  cleared by the next load. Names already given stay.
+- AI names for the resources you choose. Before, a resource the model had failed to name could not be asked again, and
+  names were Korean whatever the language of the console. Now "Suggest Names with AI" in the bar of the chosen resources
+  shows suggestions in the language of the console, five at a time, and stores only those the administrator checks. A
+  suggestion waits behind the security decisions and says so when the model has no room.
+- Load Resources tells what it found. Before, the page reopened without a word whether the load succeeded or failed. Now
+  it tells how many resources are new and how many the code no longer has, and a failure stays on the screen with its
+  reason. `POST /contexa/admin/policy-center/refresh-resources` answers JSON to a request with `X-Requested-With:
+  XMLHttpRequest`; a form still gets the redirect.
+- Resources the code no longer has are marked. Before, a policy on a renamed or removed method went on looking connected
+  while it guarded nothing. Now the resource list shows "Not in code" with what to do, and a load lists such resources.
+  They are still never deleted.
+- Inherited `@Protectable` methods are listed. Before, only the methods a class declares itself were listed, so a policy
+  made from an inherited method's subclass name never applied. Now a method is listed once, under the class that
+  declares it, which is the name its policy is looked up by. Methods that cannot be intercepted (static, final) are no
+  longer added.
+- Controllers behind a composed annotation are listed. Before, a controller was found only with `@Controller` or
+  `@RestController` directly on it. Now an annotation of your own that carries `@Controller` counts, as it does for
+  Spring MVC.
+- Defining several resources keeps those that succeed. Before, one resource that failed undid all of them and the
+  request ended with 500. Now each is defined on its own, the failed ones are answered with their reasons, and the
+  console asks whether to go on with the others.
+- Regenerating condition templates never loses the ones there were. Before, the generated templates were deleted before
+  the model was asked. Now they are replaced in one transaction after all the new ones are made, and are kept when the
+  model does not make them.
+- For code that builds `ResourceRegistryServiceImpl` itself: its constructor takes a `ProtectableMethodCatalog` and no
+  longer the AI operations or an executor. Implementations of `ResourceRegistryService` need no change.
+- The AI mode of the policy center shows how it read the request and saves only what was checked. Before, the model
+  wrote the policy itself: about half of the requests tried became a policy that said something else, such as another
+  role, the opposite effect or a condition left out, and the card called it "100% good" and showed names the model had
+  made up. Now the model only copies the words of the request, and the server works out the policy from them and from
+  the roles and condition templates of the installation. The card shows what each part was taken for, the expression
+  that is saved, and which roles pass now and after approval. What the request does not say clearly is asked, what a
+  policy cannot check is named with what can be done instead, and nothing can be saved while either is open. Groups and
+  accounts that hold a chosen role without the chosen action type are named too, as in the quick mode, because the
+  policy would refuse them.
+- Roles, action types and conditions can be changed on the card of an AI policy, and the final confirmation shows the
+  target, the conditions, the expression and the decisions too. Before, only the name, the effect, the roles and the
+  permissions were shown there. "Regenerate" makes the policy again from the same request; before, it emptied the box.
+- The request of an AI policy is kept with it (`ctxa_policy.source_request`, added at the first start), and the window
+  that approves the policy shows it beside the condition. Before, the window kept the approve button of the policy
+  opened before it, until the check of the new one answered or when that check failed.
+- `POST /contexa/admin/api/ai/policies/interpret` and `/interpret/preview` answer the reading of a request and the
+  outcome of a changed draft. `/generate` and `/generate/stream` stay; they are now told the descriptions of the roles
+  and no longer offered roles that are switched off.
+- Saving a policy whose body cannot be read says which field is wrong. Before, `POST
+  /contexa/admin/api/policies/build-from-business-rule` answered an unknown effect with a bare "Bad Request". Now it
+  answers `400` with the reason in the language of the console.
+- The wait window of `contexa-llm.bundle.js` shows the request of a policy generation, which it left blank before, and
+  all of its words are in the language of the page.
 
 ### Changed
 
