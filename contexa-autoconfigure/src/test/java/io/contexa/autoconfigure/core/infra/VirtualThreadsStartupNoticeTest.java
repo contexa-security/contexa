@@ -39,19 +39,11 @@ class VirtualThreadsStartupNoticeTest {
     }
 
     @Test
-    @DisplayName("One line that Contexa left them off when the application says nothing")
-    void saysThatTheyStayOff(CapturedOutput output) {
-        new VirtualThreadsStartupNotice(new MockEnvironment(), true).afterSingletonsInstantiated();
-
-        assertThat(output).contains("INFO").contains("Virtual threads stay off").doesNotContain("WARN");
-    }
-
-    @Test
-    @DisplayName("Nothing when the application turned them off, and nothing on any other JVM")
+    @DisplayName("Nothing when the application left them off, and nothing on any other JVM")
     void saysNothingOtherwise(CapturedOutput output) {
+        new VirtualThreadsStartupNotice(new MockEnvironment(), true).afterSingletonsInstantiated();
         new VirtualThreadsStartupNotice(new MockEnvironment().withProperty(KEY, "false"), true).afterSingletonsInstantiated();
         new VirtualThreadsStartupNotice(new MockEnvironment().withProperty(KEY, "true"), false).afterSingletonsInstantiated();
-        new VirtualThreadsStartupNotice(new MockEnvironment(), false).afterSingletonsInstantiated();
 
         assertThat(output).doesNotContain("[Contexa]");
     }

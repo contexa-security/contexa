@@ -58,7 +58,7 @@ public class CoreInfrastructureAutoConfiguration {
     public CoreInfrastructureAutoConfiguration() {
     }
 
-    /** Java 21 to 23 on Windows: says whether virtual threads are off there, or on by the application's own setting. */
+    /** Java 21 to 23 on Windows: a warning when the application turned virtual threads on. */
     @Bean(name = "contexaVirtualThreadsStartupNotice")
     @ConditionalOnMissingBean
     public VirtualThreadsStartupNotice virtualThreadsStartupNotice(Environment environment) {

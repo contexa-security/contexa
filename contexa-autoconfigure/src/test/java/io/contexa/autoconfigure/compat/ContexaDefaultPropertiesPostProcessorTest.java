@@ -17,6 +17,8 @@ package io.contexa.autoconfigure.compat;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.core.env.MapPropertySource;
@@ -165,54 +167,27 @@ class ContexaDefaultPropertiesPostProcessorTest {
     }
 
     @Test
-    @DisplayName("turns virtual threads on by default while the platform is active")
-    void turnsVirtualThreadsOnByDefaultWhileThePlatformIsActive() {
-        MockEnvironment environment = activeEnvironment();
+    @DisplayName("gives the virtual threads key no value, whether the platform is active or not")
+    void givesTheVirtualThreadsKeyNoValue() {
+        MockEnvironment active = activeEnvironment();
+        MockEnvironment inactive = new MockEnvironment();
 
-        new ContexaDefaultPropertiesPostProcessor(false).postProcessEnvironment(environment, new SpringApplication());
+        postProcessor.postProcessEnvironment(active, new SpringApplication());
+        postProcessor.postProcessEnvironment(inactive, new SpringApplication());
 
-        assertThat(environment.getProperty("spring.threads.virtual.enabled")).isEqualTo("true");
+        assertThat(active.containsProperty("spring.threads.virtual.enabled")).isFalse();
+        assertThat(inactive.containsProperty("spring.threads.virtual.enabled")).isFalse();
     }
 
-    @Test
-    @DisplayName("leaves virtual threads off on a JVM they can end, and every other default as it is")
-    void leavesVirtualThreadsOffOnAJvmTheyCanEnd() {
-        MockEnvironment environment = activeEnvironment();
-
-        new ContexaDefaultPropertiesPostProcessor(true).postProcessEnvironment(environment, new SpringApplication());
-
-        assertThat(environment.containsProperty("spring.threads.virtual.enabled")).isFalse();
-        assertThat(environment.getProperty("contexa.vectorstore.pgvector.initialize-schema")).isEqualTo("true");
-    }
-
-    @Test
-    @DisplayName("keeps virtual threads an application turned on itself, on a JVM they can end too")
-    void keepsVirtualThreadsAnApplicationTurnedOnItself() {
-        MockEnvironment environment = activeEnvironment().withProperty("spring.threads.virtual.enabled", "true");
-
-        new ContexaDefaultPropertiesPostProcessor(true).postProcessEnvironment(environment, new SpringApplication());
-
-        assertThat(environment.getProperty("spring.threads.virtual.enabled")).isEqualTo("true");
-    }
-
-    @Test
-    @DisplayName("leaves the virtual threads key out while the platform is not active")
-    void leavesTheVirtualThreadsKeyOutWhileThePlatformIsNotActive() {
-        MockEnvironment environment = new MockEnvironment();
-
-        postProcessor.postProcessEnvironment(environment, new SpringApplication());
-
-        assertThat(environment.containsProperty("spring.threads.virtual.enabled")).isFalse();
-    }
-
-    @Test
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "false"})
     @DisplayName("keeps the application's own value of the virtual threads key")
-    void keepsTheApplicationsOwnValueOfTheVirtualThreadsKey() {
-        MockEnvironment environment = activeEnvironment().withProperty("spring.threads.virtual.enabled", "false");
+    void keepsTheApplicationsOwnValueOfTheVirtualThreadsKey(String value) {
+        MockEnvironment environment = activeEnvironment().withProperty("spring.threads.virtual.enabled", value);
 
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 
-        assertThat(environment.getProperty("spring.threads.virtual.enabled")).isEqualTo("false");
+        assertThat(environment.getProperty("spring.threads.virtual.enabled")).isEqualTo(value);
     }
 
     private MockEnvironment activeEnvironment() {
