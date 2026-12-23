@@ -30,7 +30,11 @@
                 loadingText: 'AI analyzing...',
                 subText: 'Please wait...',
                 modalTitle: 'AI Analyzing...',
-                errorPrefix: 'Error'
+                errorPrefix: 'Error',
+                requestLabel: 'Request',
+                processingText: 'Processing the request...',
+                completeText: 'Complete',
+                retryText: 'Connection lost. Retrying... ({0}/{1})'
             },
             ko: {
                 headerText: 'AI 분석 중...',
@@ -41,7 +45,11 @@
                 loadingText: 'AI 분석 중...',
                 subText: '잠시만 기다려 주세요',
                 modalTitle: 'AI 분석 중...',
-                errorPrefix: '오류'
+                errorPrefix: '오류',
+                requestLabel: '요청',
+                processingText: '요청을 처리하고 있습니다...',
+                completeText: '완료',
+                retryText: '연결이 끊겨 다시 시도합니다... ({0}/{1})'
             }
         };
         // The console language (html lang, set from the session locale) wins over the browser language.
@@ -51,6 +59,11 @@
                 .slice(0, 2).toLowerCase();
         return messages[lang] || messages.en;
     })();
+
+    /** The words of a request, for the window that waits for its answer: a policy request names them naturalLanguageQuery. */
+    function requestText(requestData) {
+        return requestData.query || requestData.naturalLanguageQuery || '';
+    }
 
     class UIAdapter {
         constructor(options = {}) {
@@ -512,19 +525,20 @@
                 this.generatingResultShown = false;
             }
             this.addCompletedStep(this.finalCompleteText);
-            this.updateHeader('Complete');
+            this.updateHeader(__ContexaLlmI18n.completeText);
         }
 
         onError(error) {
-            this.updateHeader('Error');
-            this.addStep(`Error: ${error.message || error}`);
+            this.updateHeader(__ContexaLlmI18n.errorPrefix);
+            this.addStep(`${__ContexaLlmI18n.errorPrefix}: ${error.message || error}`);
             const content = this.currentModal?.querySelector('#streaming-content');
             if (content) content.classList.add('error-state');
         }
 
         onRetry(attempt, maxAttempts) {
-            this.updateHeader(`Retrying... (${attempt}/${maxAttempts})`);
-            this.addStep(`Connection lost. Retrying... (${attempt}/${maxAttempts})`);
+            const retrying = __ContexaLlmI18n.retryText.replace('{0}', attempt).replace('{1}', maxAttempts);
+            this.updateHeader(retrying);
+            this.addStep(retrying);
         }
 
         onComplete() {
@@ -628,7 +642,7 @@
                         <span class="ctx-header-text">${this.escapeHtml(this.headerText)}</span>
                     </div>
                     <div class="ctx-query-box">
-                        <span class="ctx-query-label">Query</span>
+                        <span class="ctx-query-label">${this.escapeHtml(__ContexaLlmI18n.requestLabel)}</span>
                         <span class="ctx-query-text">${this.escapeHtml(query)}</span>
                     </div>
                     <div id="streaming-content" class="ctx-stream-content"></div>
@@ -636,7 +650,7 @@
                         <div class="ctx-loading-dots">
                             <span></span><span></span><span></span>
                         </div>
-                        <span class="ctx-footer-text">Processing your request...</span>
+                        <span class="ctx-footer-text">${this.escapeHtml(__ContexaLlmI18n.processingText)}</span>
                         ${this.onCancel ? '<button type="button" class="ctx-modal-cancel">' + this.escapeHtml(this.cancelText) + '</button>' : ''}
                     </div>
                 </div>
@@ -839,7 +853,7 @@
                     loadingText: config.loadingText,
                     subText: config.subText
                 });
-                adapter.onStart(requestData.query || '');
+                adapter.onStart(requestText(requestData));
             }
 
             const client = new SyncClient({ timeoutMs: config.timeoutMs });
@@ -894,8 +908,7 @@
             });
 
             const client = new StreamingClient({ timeoutMs: config.timeoutMs });
-            const query = requestData.query || '';
-            adapter.onStart(query);
+            adapter.onStart(requestText(requestData));
 
             let errorHandled = false;
             const abort = () => {

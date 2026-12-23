@@ -516,7 +516,7 @@
 
                     <div class="ai-input-section" style="padding: 2rem; margin-bottom: 2.5rem;">
                         <div class="flex items-center gap-4 mb-4">
-                            <textarea class="ai-textarea" id="ai-query-input" style="min-height: 8rem; flex: 1;"
+                            <textarea class="ai-textarea" id="ai-query-input" maxlength="1000" style="min-height: 8rem; flex: 1;"
                                       th:placeholder="#{admin.policy.center.create.ai.placeholder}"></textarea>
                             <button type="button" class="ai-generate-btn" id="ai-generate-btn" onclick="PolicyCenter.AI.generate()" style="white-space: nowrap; height: 4rem; padding: 0 2rem;">
                                 <i class="fas fa-brain"></i> <span th:text="#{admin.policy.center.create.ai.generate}">AI Policy Generate</span>
@@ -526,10 +526,10 @@
                             </button>
                         </div>
                         <div class="ai-example-chips" id="ai-example-chips" style="margin: 0;">
-                            <button type="button" class="ai-example-chip" th:data-query="#{admin.policy.center.ai.example.dev.query}" th:text="#{admin.policy.center.ai.example.dev}">Dev team API GET access</button>
-                            <button type="button" class="ai-example-chip" th:data-query="#{admin.policy.center.ai.example.marketing.query}" th:text="#{admin.policy.center.ai.example.marketing}">Marketing team customer data query</button>
-                            <button type="button" class="ai-example-chip" th:data-query="#{admin.policy.center.ai.example.business.hours.query}" th:text="#{admin.policy.center.ai.example.business.hours}">Admin access during business hours</button>
-                            <button type="button" class="ai-example-chip" th:data-query="#{admin.policy.center.ai.example.external.query}" th:text="#{admin.policy.center.ai.example.external}">Block external network modifications</button>
+                            <button type="button" class="ai-example-chip" th:data-query="#{admin.policy.center.ai.example.dev.query}" th:text="#{admin.policy.center.ai.example.dev}">Development team only</button>
+                            <button type="button" class="ai-example-chip" th:data-query="#{admin.policy.center.ai.example.hours.query}" th:text="#{admin.policy.center.ai.example.hours}">Finance team during business hours</button>
+                            <button type="button" class="ai-example-chip" th:data-query="#{admin.policy.center.ai.example.night.query}" th:text="#{admin.policy.center.ai.example.night}">Nobody at night</button>
+                            <button type="button" class="ai-example-chip" th:data-query="#{admin.policy.center.ai.example.external.query}" th:text="#{admin.policy.center.ai.example.external}">Not from outside the office network</button>
                         </div>
                     </div>
 
@@ -552,94 +552,117 @@
                     </div>
 
                     <div class="ai-progress-section hidden" id="ai-progress-section" style="padding: 1.5rem; margin-bottom: 2.5rem;">
-                        <div class="ai-progress-bar" style="margin-bottom: 0.75rem;"><div class="ai-progress-fill" id="ai-progress-fill"></div></div>
-                        <div class="ai-progress-message" id="ai-progress-message" th:text="#{admin.policy.center.create.ai.analyzing}">AI is starting analysis...</div>
+                        <div class="ai-progress-bar" style="margin-bottom: 0.75rem;"><div class="ai-progress-fill busy"></div></div>
+                        <div class="ai-progress-message" role="status" th:text="#{admin.policy.center.create.ai.waiting}">AI is reading the request...</div>
                     </div>
 
                     <div class="ai-result-section hidden" id="ai-result-section">
 
                         <div class="modern-card p-6" style="margin-bottom:1rem;">
-                            <div style="margin-bottom:1rem;">
-                                <label class="ai-field-label" th:text="#{admin.policy.center.create.ai.name.ph}">Policy Name</label>
-                                <input type="text" id="ai-card-name" maxlength="255" class="ai-card-title-input" style="font-size:1.25rem;font-weight:700;" th:placeholder="#{admin.policy.center.create.ai.name.ph}" />
+                            <h4 class="ai-field-label"><i class="fas fa-robot" style="color:#a78bfa;margin-right:0.375rem;"></i><span th:text="#{admin.policy.center.create.ai.reading}">How the request was read</span></h4>
+                            <p id="ai-reading-request" style="color:#e2e8f0;font-weight:600;margin-bottom:0.75rem;overflow-wrap:anywhere;"></p>
+                            <div style="overflow-x:auto;">
+                                <table class="ai-reading-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" th:text="#{admin.policy.center.create.ai.reading.part}">Part</th>
+                                            <th scope="col" th:text="#{admin.policy.center.create.ai.reading.words}">Words of the request</th>
+                                            <th scope="col" th:text="#{admin.policy.center.create.ai.reading.meaning}">Taken for</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ai-reading-rows"></tbody>
+                                </table>
                             </div>
-                            <div style="margin-bottom:1rem;">
-                                <label class="ai-field-label" th:text="#{admin.policy.center.create.ai.desc.ph}">Description</label>
-                                <textarea id="ai-card-description" maxlength="255" class="ai-card-desc" rows="2" th:placeholder="#{admin.policy.center.create.ai.desc.ph}"></textarea>
-                            </div>
-                            <div style="display:flex;align-items:center;gap:1.5rem;">
+                            <div id="ai-given" class="hidden" style="margin-top:0.5rem;"></div>
+                            <div id="ai-notices" style="margin-top:0.5rem;"></div>
+                        </div>
+
+                        <div class="ai-open-panel hidden" id="ai-questions">
+                            <h4><i class="fas fa-question-circle" style="margin-right:0.375rem;"></i><span th:text="#{admin.policy.center.create.ai.questions}">Questions to answer</span></h4>
+                            <div class="ai-open-list"></div>
+                        </div>
+                        <div class="ai-open-panel impossible hidden" id="ai-impossible">
+                            <h4><i class="fas fa-ban" style="margin-right:0.375rem;"></i><span th:text="#{admin.policy.center.create.ai.impossible}">What cannot be made</span></h4>
+                            <div class="ai-open-list"></div>
+                        </div>
+
+                        <div class="hidden" id="ai-draft-section">
+                            <div class="modern-card p-6" style="margin-bottom:1rem;">
+                                <div style="margin-bottom:1rem;">
+                                    <label class="ai-field-label" for="ai-card-name" th:text="#{admin.policy.center.create.ai.name.ph}">Policy Name</label>
+                                    <input type="text" id="ai-card-name" maxlength="255" class="ai-card-title-input" style="width:100%;font-size:1.25rem;font-weight:700;" th:placeholder="#{admin.policy.center.create.ai.name.ph}" />
+                                </div>
+                                <div style="margin-bottom:1rem;">
+                                    <label class="ai-field-label" for="ai-card-description" th:text="#{admin.policy.center.create.ai.desc.ph}">Description</label>
+                                    <textarea id="ai-card-description" maxlength="255" class="ai-card-desc" rows="2" th:placeholder="#{admin.policy.center.create.ai.desc.ph}"></textarea>
+                                </div>
                                 <div>
-                                    <label class="ai-field-label" th:text="#{admin.policy.center.create.manual.effect}">Effect</label>
+                                    <label class="ai-field-label" for="ai-card-effect" th:text="#{admin.policy.center.create.manual.effect}">Effect</label>
                                     <select id="ai-card-effect" class="ai-card-effect-select cs-skip" style="width:auto;">
                                         <option value="ALLOW" th:text="#{admin.policy.center.effect.allow}">ALLOW</option>
                                         <option value="DENY" th:text="#{admin.policy.center.effect.deny}">DENY</option>
                                     </select>
                                 </div>
-                                <div style="flex:1;">
-                                    <label class="ai-field-label" th:text="#{admin.policy.center.create.ai.completeness}">Completeness</label>
-                                    <div style="display:flex;align-items:center;gap:0.75rem;">
-                                        <div class="ai-confidence-gauge" style="flex:1;"><div class="ai-confidence-fill" id="ai-confidence-fill"></div></div>
-                                        <span class="ai-confidence-value" id="ai-confidence-value">-</span>
-                                        <span class="ai-completeness-status" id="ai-completeness-status"></span>
+                            </div>
+
+                            <div class="modern-card p-6" style="margin-bottom:1rem;">
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+                                    <div>
+                                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
+                                            <span class="ai-field-label" style="margin-bottom:0;"><i class="fas fa-users" style="color:#818cf8;margin-right:0.375rem;"></i><span th:text="#{admin.access.center.overview.role}">Roles</span> (<span id="ai-role-count">0</span>)</span>
+                                            <button type="button" class="ai-add-item-btn" onclick="PolicyCenter.AI.openItemPicker('role')" th:aria-label="#{admin.policy.center.create.ai.add.role}"><i class="fas fa-plus"></i></button>
+                                        </div>
+                                        <div class="ai-card-chips" id="ai-card-roles" style="min-height:2.5rem;"></div>
+                                    </div>
+                                    <div>
+                                        <div style="margin-bottom:0.75rem;">
+                                            <span class="ai-field-label" style="margin-bottom:0;"><i class="fas fa-key" style="color:#10b981;margin-right:0.375rem;"></i><span th:text="#{admin.policy.center.create.ai.crud}">Action types</span> (<span id="ai-perm-count">0</span>)</span>
+                                        </div>
+                                        <div class="ai-card-chips" id="ai-card-permissions" style="min-height:2.5rem;"></div>
+                                        <p class="ai-open-hint" id="ai-crud-hint"></p>
                                     </div>
                                 </div>
-                            </div>
-                        </div>
-
-                        <div class="modern-card p-6" style="margin-bottom:1rem;">
-                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
-                                <div>
+                                <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid rgba(71,85,105,0.3);">
                                     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
-                                        <span class="ai-field-label" style="margin-bottom:0;"><i class="fas fa-users" style="color:#818cf8;margin-right:0.375rem;"></i><span th:text="#{admin.access.center.overview.role}">Roles</span> (<span id="ai-role-count">0</span>)</span>
-                                        <button type="button" class="ai-add-item-btn" onclick="PolicyCenter.AI.openItemPicker('role')" th:aria-label="#{admin.policy.center.create.ai.add.role}"><i class="fas fa-plus"></i></button>
+                                        <span class="ai-field-label" style="margin-bottom:0;"><i class="fas fa-clock" style="color:#f59e0b;margin-right:0.375rem;"></i><span th:text="#{admin.policy.center.create.ai.condition}">Conditions</span> (<span id="ai-cond-count">0</span>)</span>
+                                        <button type="button" class="ai-add-item-btn" onclick="PolicyCenter.AI.openItemPicker('condition')" th:aria-label="#{admin.policy.center.create.ai.add.condition}"><i class="fas fa-plus"></i></button>
                                     </div>
-                                    <div class="ai-card-chips" id="ai-card-roles" style="min-height:2.5rem;"></div>
-                                </div>
-                                <div>
-                                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
-                                        <span class="ai-field-label" style="margin-bottom:0;"><i class="fas fa-key" style="color:#10b981;margin-right:0.375rem;"></i><span th:text="#{admin.access.center.overview.permission}">Permissions</span> (<span id="ai-perm-count">0</span>)</span>
-                                        <button type="button" class="ai-add-item-btn" onclick="PolicyCenter.AI.openItemPicker('permission')" th:aria-label="#{admin.policy.center.create.ai.add.permission}"><i class="fas fa-plus"></i></button>
-                                    </div>
-                                    <div class="ai-card-chips" id="ai-card-permissions" style="min-height:2.5rem;"></div>
-                                    <div class="ai-card-chips" id="ai-card-extra-permissions" style="margin-top:0.5rem;"></div>
+                                    <div class="ai-card-chips" id="ai-card-conditions" style="min-height:2rem;"></div>
                                 </div>
                             </div>
-                            <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid rgba(71,85,105,0.3);">
-                                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
-                                    <span class="ai-field-label" style="margin-bottom:0;"><i class="fas fa-clock" style="color:#f59e0b;margin-right:0.375rem;"></i><span th:text="#{admin.policy.center.create.ai.condition}">Conditions</span> (<span id="ai-cond-count">0</span>)</span>
-                                    <button type="button" class="ai-add-item-btn" onclick="PolicyCenter.AI.openItemPicker('condition')" th:aria-label="#{admin.policy.center.create.ai.add.condition}"><i class="fas fa-plus"></i></button>
+
+                            <div class="ai-open-panel impossible hidden" id="ai-refused">
+                                <h4><i class="fas fa-ban" style="margin-right:0.375rem;"></i><span th:text="#{admin.policy.center.create.ai.refused}">The card cannot be saved as it is</span></h4>
+                                <div class="ai-open-text" id="ai-refused-reason"></div>
+                                <div class="ai-open-options">
+                                    <button type="button" class="ai-open-option" onclick="PolicyCenter.AI.recalculate()" th:text="#{admin.policy.center.create.ai.refused.retry}">Check again</button>
                                 </div>
-                                <div class="ai-card-chips" id="ai-card-conditions" style="min-height:2rem;"></div>
+                            </div>
+
+                            <div class="modern-card p-6" id="ai-outcome" style="margin-bottom:1rem;">
+                                <span class="ai-field-label"><i class="fas fa-code" style="color:#818cf8;margin-right:0.375rem;"></i><span th:text="#{admin.policy.center.create.ai.expression}">Expression saved</span></span>
+                                <code class="ai-expression" id="ai-card-expression">-</code>
+                                <span class="ai-field-label" style="margin-top:1rem;"><i class="fas fa-shield-alt" style="color:#4ade80;margin-right:0.375rem;"></i><span th:text="#{admin.policy.center.create.ai.decisions}">Who passes</span></span>
+                                <div id="ai-decisions" style="overflow-x:auto;"></div>
+                                <div class="hidden" id="ai-conflict-panel" style="margin-top:0.75rem;padding:0.75rem;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2);border-radius:0.5rem;">
+                                    <div style="font-weight:600;color:#fbbf24;font-size:0.8125rem;margin-bottom:0.5rem;">
+                                        <i class="fas fa-exclamation-triangle" style="margin-right:0.375rem;"></i><span th:text="#{admin.policy.center.create.ai.conflict}">Conflict Detected</span>
+                                    </div>
+                                    <div id="ai-conflict-list"></div>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="hidden" id="ai-card-spel-section"><input type="text" id="ai-card-spel" maxlength="2048" /></div>
-                        <div class="hidden" id="ai-policy-card"></div>
-
-                        <div class="modern-card p-4" id="ai-analysis-card" style="margin-bottom:1rem;">
-                            <div id="ai-card-reasoning-section" class="hidden">
-                                <details>
-                                    <summary style="cursor:pointer;color:#a78bfa;font-weight:600;font-size:0.875rem;">
-                                        <i class="fas fa-robot" style="margin-right:0.375rem;"></i><span th:text="#{admin.policy.center.create.ai.reasoning}">AI Reasoning</span>
-                                    </summary>
-                                    <div id="ai-card-reasoning" style="color:#cbd5e1;font-size:0.8125rem;line-height:1.6;margin-top:0.5rem;padding:0.75rem;background:rgba(139,92,246,0.06);border-radius:0.5rem;"></div>
-                                </details>
-                            </div>
-                            <div id="ai-warnings-list" style="margin-top:0.75rem;"></div>
-                            <div class="hidden" id="ai-conflict-panel" style="margin-top:0.75rem;padding:0.75rem;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2);border-radius:0.5rem;">
-                                <div style="font-weight:600;color:#fbbf24;font-size:0.8125rem;margin-bottom:0.5rem;">
-                                    <i class="fas fa-exclamation-triangle" style="margin-right:0.375rem;"></i><span th:text="#{admin.policy.center.create.ai.conflict}">Conflict Detected</span>
-                                </div>
-                                <div id="ai-conflict-list"></div>
-                            </div>
-                        </div>
-
+                        <p class="ai-state" id="ai-state" role="status"></p>
                         <div style="display:flex;gap:0.75rem;margin-top:1rem;">
                             <button type="button" class="modern-btn-primary" id="ai-save-btn" style="flex:1;" onclick="PolicyCenter.AI.confirmSave()">
                                 <i class="fas fa-save"></i> <span th:text="#{admin.policy.center.create.manual.save}">Save Policy</span>
                             </button>
-                            <button type="button" class="modern-btn-secondary" onclick="PolicyCenter.AI.reset()">
+                            <button type="button" class="modern-btn-secondary" onclick="PolicyCenter.AI.generate()">
                                 <i class="fas fa-redo"></i> <span th:text="#{admin.policy.center.create.ai.regenerate}">Regenerate</span>
+                            </button>
+                            <button type="button" class="modern-btn-secondary" onclick="PolicyCenter.AI.reset()">
+                                <i class="fas fa-eraser"></i> <span th:text="#{admin.policy.center.create.ai.restart}">Write a new one</span>
                             </button>
                         </div>
                     </div>
@@ -995,10 +1018,16 @@
             </div>
 
             <div id="ai-validation-modal" class="hidden" style="position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);">
-                <div class="rounded-2xl p-8" style="background:#1e293b;border:1px solid rgba(71,85,105,0.5);max-width:36rem;width:100%;">
+                <div class="rounded-2xl p-8" style="background:#1e293b;border:1px solid rgba(71,85,105,0.5);max-width:36rem;width:100%;max-height:80vh;overflow-y:auto;">
                     <h3 class="text-lg font-bold mb-6" style="color:#e2e8f0;">
                         <i class="fas fa-robot mr-2" style="color:#a78bfa;"></i> <span th:text="#{admin.policy.center.ai.validation.title}">AI Policy Validation</span>
                     </h3>
+                    <div id="ai-validation-policy" class="hidden mb-6">
+                        <div class="ai-confirm-row"><div class="ai-confirm-label" th:text="#{admin.policy.center.create.ai.name.ph}">Policy Name</div><div class="ai-confirm-value" id="ai-validation-name"></div></div>
+                        <div class="ai-confirm-row"><div class="ai-confirm-label" th:text="#{admin.policy.center.create.ai.request}">Request</div><div class="ai-confirm-value" id="ai-validation-request"></div></div>
+                        <div class="ai-confirm-row"><div class="ai-confirm-label" th:text="#{admin.policy.center.create.manual.effect}">Effect</div><div class="ai-confirm-value" id="ai-validation-effect"></div></div>
+                        <div class="ai-confirm-row"><div class="ai-confirm-label" th:text="#{admin.policy.center.create.ai.expression}">Expression saved</div><div class="ai-confirm-value"><code class="ai-expression" id="ai-validation-expression"></code></div></div>
+                    </div>
                     <div id="ai-validation-items" class="space-y-3 mb-6"></div>
                     <div id="ai-validation-blocked" class="hidden p-4 rounded-xl mb-4" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#f87171;"></div>
                     <div class="flex justify-end gap-3">
@@ -1212,7 +1241,6 @@
      th:data-add-condition="#{policy.center.js.add.condition}"
      th:data-pre-authorize="#{admin.policy.center.create.manual.pre.authorize}"
      th:data-post-authorize="#{admin.policy.center.create.manual.post.authorize}"
-     th:data-generate-prompt-suffix="#{policy.center.js.generate.prompt.suffix}"
      th:data-ai-analyzing="#{admin.policy.center.create.ai.analyzing}"
      th:data-exclude-success="#{policy.center.js.exclude.success}"
      th:data-exclude-error="#{policy.center.js.exclude.error}"
@@ -1221,27 +1249,48 @@
      th:data-define-error="#{policy.center.js.define.error}"
      th:data-name-required="#{policy.center.js.name.required}"
      th:data-policy-query-required="#{policy.center.js.policy.query.required}"
-     th:data-ai-parse-error="#{policy.center.js.ai.parse.error}"
+     th:data-ai-part-who="#{policy.center.js.ai.part.who}"
+     th:data-ai-part-limit="#{policy.center.js.ai.part.limit}"
+     th:data-ai-part-action="#{policy.center.js.ai.part.action}"
+     th:data-ai-part-not-used="#{policy.center.js.ai.part.not.used}"
+     th:data-ai-not-said="#{policy.center.js.ai.not.said}"
+     th:data-ai-need-target="#{policy.center.js.ai.need.target}"
+     th:data-ai-choose-again="#{policy.center.js.ai.choose.again}"
+     th:data-ai-take-back-confirm="#{policy.center.js.ai.take.back.confirm}"
+     th:data-ai-edited="#{policy.center.js.ai.edited}"
+     th:data-ai-rewrite="#{policy.center.js.ai.rewrite}"
+     th:data-ai-rewrite-without="#{policy.center.js.ai.rewrite.without}"
+     th:data-ai-everyone="#{policy.center.js.ai.everyone}"
+     th:data-ai-remove="#{policy.center.js.ai.remove}"
+     th:data-ai-crud-hint="#{policy.center.js.ai.crud.hint}"
+     th:data-ai-crud-deny="#{policy.center.js.ai.crud.deny}"
+     th:data-ai-crud-everyone="#{policy.center.js.ai.crud.everyone}"
+     th:data-ai-no-expression="#{policy.center.js.ai.no.expression}"
+     th:data-ai-passes="#{policy.center.js.ai.passes}"
+     th:data-ai-denied="#{policy.center.js.ai.denied}"
+     th:data-ai-now="#{policy.center.js.ai.now}"
+     th:data-ai-after="#{policy.center.js.ai.after}"
+     th:data-ai-when-met="#{policy.center.js.ai.when.met}"
+     th:data-ai-when-not-met="#{policy.center.js.ai.when.not.met}"
+     th:data-ai-state-impossible="#{policy.center.js.ai.state.impossible}"
+     th:data-ai-state-open="#{policy.center.js.ai.state.open}"
+     th:data-ai-state-refused="#{policy.center.js.ai.state.refused}"
+     th:data-ai-state-ready="#{policy.center.js.ai.state.ready}"
+     th:data-ai-no-request="#{policy.center.js.ai.no.request}"
+     th:data-ai-request="#{admin.policy.center.create.ai.request}"
+     th:data-ai-target="#{admin.policy.center.create.ai.target}"
+     th:data-ai-crud="#{admin.policy.center.create.ai.crud}"
+     th:data-ai-conditions="#{admin.policy.center.create.ai.condition}"
+     th:data-ai-expression="#{admin.policy.center.create.ai.expression}"
+     th:data-effect-allow="#{admin.policy.center.effect.allow}"
+     th:data-effect-deny="#{admin.policy.center.effect.deny}"
      th:data-ai-generate-error="#{policy.center.js.ai.generate.error}"
-     th:data-ai-fallback="#{policy.center.js.ai.fallback}"
-     th:data-ai-filtered="#{policy.center.js.ai.filtered}"
      th:data-ai-save-success="#{policy.center.js.ai.save.success}"
      th:data-ai-save-error="#{policy.center.js.ai.save.error}"
      th:data-ai-no-data="#{policy.center.js.ai.no.data}"
-     th:data-ai-need-role="#{policy.center.js.ai.need.role}"
-     th:data-ai-need-perm="#{policy.center.js.ai.need.perm}"
      th:data-ai-empty-response="#{policy.center.js.ai.empty.response}"
-     th:data-ai-validation-failed="#{policy.center.js.ai.validation.failed}"
      th:data-btn-restore="#{common.restore}"
      th:data-btn-exclude="#{common.exclude}"
-     th:data-completeness-good="#{admin.policy.center.create.ai.completeness.good}"
-     th:data-completeness-fair="#{admin.policy.center.create.ai.completeness.fair}"
-     th:data-completeness-insufficient="#{admin.policy.center.create.ai.completeness.insufficient}"
-     th:data-sim-warning-many-roles="#{policy.center.js.sim.warning.many.roles}"
-     th:data-sim-warning-many-perms="#{policy.center.js.sim.warning.many.perms}"
-     th:data-sim-warning-no-conditions="#{policy.center.js.sim.warning.no.conditions}"
-     th:data-sim-warning-deny="#{policy.center.js.sim.warning.deny}"
-     th:data-sim-warning-sensitive="#{policy.center.js.sim.warning.sensitive}"
      th:data-mt-identifier-required="#{policy.center.manual.target.identifier.required}"
      th:data-mt-order-invalid="#{policy.center.manual.target.order.invalid}"
      th:data-mt-source="#{policy.center.js.manual.target.source}"
@@ -1266,7 +1315,6 @@
      th:data-ai-validate-error="#{admin.policy.center.ai.validation.error}"
      th:data-confirm-conflict-warning="#{policy.center.js.confirm.conflict.warning}"
      th:data-confirm-effect="#{policy.center.js.confirm.effect}"
-     th:data-confirm-permissions="#{policy.center.js.confirm.permissions}"
      th:data-confirm-policy-name="#{policy.center.js.confirm.policy.name}"
      th:data-confirm-roles="#{policy.center.js.confirm.roles}"
      th:data-conflict-duplicate="#{policy.center.js.conflict.duplicate}"
@@ -1275,7 +1323,6 @@
      th:data-no-items-available="#{policy.center.js.no.items.available}"
      th:data-none="#{policy.center.js.none}"
      th:data-picker-title-condition="#{policy.center.js.picker.title.condition}"
-     th:data-picker-title-permission="#{policy.center.js.picker.title.permission}"
      th:data-picker-title-role="#{policy.center.js.picker.title.role}"
      th:data-sim-add-case="#{policy.center.js.sim.add.case}"
      th:data-multi-batch-info="#{policy.center.multi.batch.info}"
@@ -1287,8 +1334,6 @@
      th:data-batch-status-error="#{policy.center.batch.status.error}"
      th:data-reset-confirm="#{policy.center.reset.confirm}"
      th:data-stats-load-failed="#{policy.center.js.stats.load.failed}"
-     th:data-ai-items-load-failed="#{policy.center.js.ai.items.load.failed}"
-     th:data-ai-items-check-failed="#{policy.center.js.ai.items.check.failed}"
      th:data-conflict-check-failed="#{policy.center.js.conflict.check.failed}"
      th:data-health-check-failed="#{policy.center.js.health.check.failed}"
      th:data-validation-unavailable-confirm="#{policy.center.js.validation.unavailable.confirm}"
@@ -1303,15 +1348,6 @@
      th:data-names-saved="#{policy.center.names.saved}"
      th:data-names-none-checked="#{policy.center.names.none.checked}"
      th:data-names-no-answer="#{msg.resource.naming.no.answer}"
-     th:data-progress-collect="#{policy.center.js.progress.collect}"
-     th:data-progress-analyze="#{policy.center.js.progress.analyze}"
-     th:data-progress-send="#{policy.center.js.progress.send}"
-     th:data-progress-build="#{policy.center.js.progress.build}"
-     th:data-progress-complete="#{policy.center.js.progress.complete}"
-     th:data-ai-initial-loading="#{policy.center.js.ai.initial.loading}"
-     th:data-ai-analysis-complete="#{policy.center.js.ai.analysis.complete}"
-     th:data-ai-generating-result="#{policy.center.js.ai.generating.result}"
-     th:data-ai-final-complete="#{policy.center.js.ai.final.complete}"
      th:data-approval-blocked="#{policy.center.js.approval.blocked}"
      th:data-no-details="#{policy.center.js.no.details}"
      th:data-reset-select-policy-connected="#{policy.center.reset.select.policy.connected}"
@@ -1472,7 +1508,6 @@
 <div th:insert="~{contexa/fragments/footer :: footer}" class="mt-auto"></div>
 
 <script th:src="@{/contexa/js/toast.js}"></script>
-<script th:src="@{/contexa/js/contexa-llm.bundle.js}"></script>
 <script th:src="@{/contexa/js/policy-center.js}"></script>
 <script th:inline="javascript">
     document.addEventListener('DOMContentLoaded', () => {
