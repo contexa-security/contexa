@@ -75,7 +75,7 @@ class SecurityDecisionOrganizationBlocksTest {
             // Taking the block out gives the product prompt: no line, fact id or block of the engine moved.
             assertThat(organization.userText()).as(profile.name())
                     .isEqualTo(insertedAfter(product.userText(), "REQUEST", CLOSING_BLOCK));
-            // Release v1.1.0 draws no sentence about the text of an organization, so the added block changes no
+            // The product release draws no sentence about the text of an organization, so the added block changes no
             // line of the system prompt; its header says whose it is.
             assertThat(organization.systemText()).as(profile.name()).isEqualTo(product.systemText())
                     .doesNotContain(PRECEDENCE).doesNotContain(ADDED_BLOCKS);
@@ -85,13 +85,16 @@ class SecurityDecisionOrganizationBlocksTest {
     /**
      * Release 2026.11.18 says in the system prompt of a version that adds a block what such a block is,
      * right after the blocks the evidence reading names, with the precedence sentence; its product version draws
-     * neither. Release v1.1.0 draws neither in any version: the header of an added block names it as the organization's
-     * reference. A version on an earlier release draws as it did, a version never changing: on 2026.11.18 the two
-     * sentences in a version an organization changed or added to, on 2026.11.16 the precedence sentence alone.
+     * neither. Release v1.1.0 and those after it draw neither in any version: the header of an added block names it as
+     * the organization's reference. A version on an earlier release draws as it did, a version never changing: on
+     * 2026.11.18 the two sentences in a version an organization changed or added to, on 2026.11.16 the precedence
+     * sentence alone.
      */
     @Test
     void theSentencesAboutTheTextOfAnOrganizationAreDrawnOnlyOnTheReleasesThatHaveThem() {
-        assertThat(PRODUCT.release()).isEqualTo("v1.1.0");
+        assertThat(PRODUCT.release()).isEqualTo("v1.2.0");
+        AssembledPrompt withoutThem = new PromptAssembler().product(SecurityDecisionPromptDocument.productDocument(
+                "v1.1.0"));
         for (PromptBudgetProfile profile : List.of(L1, L2)) {
             assertThat(render("A3", profile, CLOSING, Map.of()).systemText()).as(profile.name())
                     .doesNotContain(PRECEDENCE).doesNotContain(ADDED_BLOCKS);
@@ -110,7 +113,7 @@ class SecurityDecisionOrganizationBlocksTest {
                     .isLessThan(organization.indexOf("* Several missing, unknown, thin or provisional facts"));
             assertThat(render("A3", profile, previous, Map.of()).systemText()).as(profile.name())
                     .doesNotContain(PRECEDENCE).doesNotContain(ADDED_BLOCKS)
-                    .isEqualTo(GOLDEN.render(goldenCase("A3"), profile).systemText());
+                    .isEqualTo(render("A3", profile, withoutThem, Map.of()).systemText());
         }
         AssembledPrompt earlier = new PromptAssembler().product(SecurityDecisionPromptDocument.productDocument(
                 SecurityDecisionPromptDocument.RELEASES.get(0)));

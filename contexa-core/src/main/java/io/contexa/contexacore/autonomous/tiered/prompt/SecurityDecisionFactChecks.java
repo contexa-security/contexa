@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.tiered.prompt;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.decision.DecisionFact;
 import io.contexa.contexacore.autonomous.context.decision.DecisionFacts;
+import io.contexa.contexacore.autonomous.context.decision.DecisionFactsResolver;
 import io.contexa.contexacore.autonomous.context.policy.CanonicalContextFieldPolicy;
 import io.contexa.contexacore.autonomous.context.prompt.PromptBlock;
 import io.contexa.contexacore.autonomous.context.prompt.PromptUnknownKind;
@@ -64,6 +65,8 @@ public final class SecurityDecisionFactChecks {
     private static final Pattern UNKNOWN_ID = Pattern.compile("\\[" + PromptUnknownKind.FACT_PREFIX
             + "([0-9]+)] ([A-Za-z][A-Za-z0-9]*)");
     private static final Pattern LABEL = Pattern.compile("[A-Za-z][A-Za-z0-9]*");
+    /** "No MFA verified" states an unverified MFA: the words of a claim of a verified one stand in it. */
+    private static final Pattern NO_MFA_VERIFIED = Pattern.compile("\\b(no|without)( any)? mfa (is |was )?verified\\b");
     private static final Set<String> HIGH_CLASSES = Set.of("SENSITIVE", "CRITICAL");
     private static final Set<String> LOW_CLASSES = Set.of("PUBLIC", "NORMAL");
 
@@ -363,9 +366,14 @@ public final class SecurityDecisionFactChecks {
                     ? facts.policy().satisfied() : null;
         }
 
-        /** A policy the prompt states whose requirement PolicySatisfied does not state as met. */
+        /**
+         * A policy the prompt states whose requirement PolicySatisfied does not state as met. The line that says that no
+         * rule of the company is about the request states no requirement.
+         */
         boolean unmetRequirement() {
-            return prompt.states(PromptBlock.DECISION_FACTS, "Policy") && !Boolean.TRUE.equals(policySatisfied());
+            return prompt.states(PromptBlock.DECISION_FACTS, "Policy") && !Boolean.TRUE.equals(policySatisfied())
+                    && fact("Policy").map(found -> !DecisionFactsResolver.noRuleAbout(found.value()))
+                    .orElse(true);
         }
 
         boolean lowRisk() {
@@ -381,14 +389,16 @@ public final class SecurityDecisionFactChecks {
     }
 
     public static boolean claimsMfaVerified(String reasoning) {
-        return reasoning.contains("mfa is verified")
-                || reasoning.contains("mfa verified")
-                || reasoning.contains("mfaverified=true")
-                || reasoning.contains("mfaverified = true");
+        String claimed = NO_MFA_VERIFIED.matcher(reasoning).replaceAll("");
+        return claimed.contains("mfa is verified")
+                || claimed.contains("mfa verified")
+                || claimed.contains("mfaverified=true")
+                || claimed.contains("mfaverified = true");
     }
 
     public static boolean claimsMfaUnverified(String reasoning) {
-        return reasoning.contains("mfa is not verified")
+        return NO_MFA_VERIFIED.matcher(reasoning).find()
+                || reasoning.contains("mfa is not verified")
                 || reasoning.contains("mfa not verified")
                 || reasoning.contains("mfa unverified")
                 || reasoning.contains("mfaverified=false")

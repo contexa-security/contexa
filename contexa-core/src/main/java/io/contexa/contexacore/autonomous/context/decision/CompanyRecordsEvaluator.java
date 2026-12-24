@@ -339,7 +339,8 @@ public final class CompanyRecordsEvaluator {
 
     /**
      * The items the session exported to the request's target within the record's validity before this request, as
-     * its allowed decisions say; null when the request has no target to count by.
+     * its allowed decisions and the requests its accountable person confirmed say; null when the request has no target to
+     * count by.
      */
     private static Integer usedInSession(Request request, Instant from, Instant until) {
         if (request.target() == null) {
@@ -348,7 +349,7 @@ public final class CompanyRecordsEvaluator {
         int used = 0;
         for (SessionDecisionRecord decision : request.sessionDecisions()) {
             if (decision == null || decision.items() == null || !request.target().equals(decision.target())
-                    || !ALLOW.equalsIgnoreCase(String.valueOf(decision.outcome()))) {
+                    || !ALLOW.equalsIgnoreCase(String.valueOf(decision.outcome())) && !decision.confirmedAndRun()) {
                 continue;
             }
             Instant at = decision.at();

@@ -326,9 +326,66 @@ The format is based on Keep a Changelog and the project follows semantic version
 - The menu "Sealed evidence", its tab and the link to it are shown only where the screen is. Before, an installation with
   `contexa.prompt-inspection.enabled=false` showed them, and they opened a page that was not there.
 - "Quality status" no longer ends in the word "null" where nothing was measured and no decisions were made yet.
+- **An extra check the user passed is told to the model for as long as the challenge it answered.** Before, the passed check
+  was kept for one hour and the session's requests, with the challenge among them, for a day: in a session longer than
+  an hour the prompt said `ChallengeVerified: none` and `MFA not verified` next to the challenge, and the model asked for the
+  check again because the earlier one "was never verified". Both are now kept for a day, and the line says when the check
+  was passed. It is still told only to requests of the same session, network address and browser, and it lets no request on
+  by itself. Measured with Claude Haiku 5.5 on 10 ordinary requests of simulated companies in such sessions, each asked 5
+  times, 4 of 50 answers held the request up instead of 25.
+- The past record of a `CHALLENGE` that was decided after its request had run says that no check was asked for it. Before, it
+  said "not verified" like a check the user had not passed, although a challenge that comes after the request holds the next
+  one and may end before anybody is asked. Records stored before the update keep their words.
+- An answer of the model that says "no MFA verified" of a session without MFA is no longer sent back as a false claim.
+  Before, the response check read the words "MFA verified" in it and asked the model once more, so a right answer took a
+  second call.
+- The decision prompt no longer states the opposite of what the engine knows in eight places. A request to a method with
+  `@Protectable` was missing from the count of protected requests on the evidence line and in the learned work, because
+  the mark was looked for under one name only. `ScopeDenied` said "yes" for a category or an action by itself although
+  denied scopes are compared as pairs of both and this pair is not refused. The burst pattern and the numbers of recent
+  decisions were shown as the application's statement when the engine had counted them. The last MFA of a session that
+  signed in with MFA stayed the time of the sign-in after a later extra check was passed. An agent's delegation said that
+  its objective is not stated while the text of the objective stood further down in the same prompt. An export a decision
+  stopped before it ran was added to the items an agent had exported in its session, on the activity line and in the
+  comparison with the delegation's own limit, so an agent whose person had confirmed an export was counted twice. And the
+  past record of a `CHALLENGE` the person accountable for the agent had confirmed went on saying "not verified"; it now
+  says "confirmed by the accountable person", when the confirmation was asked for the very request the decision stopped.
+  And the line of the company records looked up counted one assignment, one on-call duty and one work history found for a
+  person who has none, next to lines that say "not assigned" and "not on call"; it now says "none found".
+  These hold for every version of the prompt. The line `HostDecisionCounts` is named `RecentDecisionCounts` with it.
 
 ### Changed
 
+- **One allowed request for ordinary data no longer makes a new network or device usual.** Contexa holds back what an
+  allowed request would teach when a value of it is new to an established baseline, until the value is seen on a second day
+  or the person passes an extra check with it. For a person this held for sensitive and critical data only, so one allowed
+  request for ordinary data from a new place was enough to make the place usual, and the next request, for sensitive data,
+  was judged as coming from the usual network and device. Now a new network or device is held from ordinary data on; a new
+  hour or weekday is held from sensitive data on, as before. **What to expect:** on the first day at a new network or device
+  a person may be asked for the extra check more often, once; passing it teaches the place. To go back, set
+  `contexa.security.zerotrust.baseline.promotion.origin-min-resource-class=SENSITIVE`.
+- **The security decision prompt has a new product version, `v1.2.0`, which carries your company rules in your own words.**
+  Before, the prompt had only the parts of a rule from the company records (the approval or ticket it needs and its
+  exceptions), so a condition that only the rule's `statement` states did not reach the model. Now the sentence stands beside
+  the parts, up to 600 characters, and the prompt says how to read a rule and its exceptions. When the company has rules
+  and none is about the request's action and resource category, the prompt says that no approval or ticket is required for
+  it, with the zone of its network, and that no record was looked up because no rule asks for one; before, it called the
+  policy and the connected records not integrated. For sensitive or critical data it also says whether the person is assigned
+  to the target, when the request comes from a network and a device the person has used before. Of an agent's request it says only that none of the rules is about it,
+  since the agent's delegation can ask for an approval. It says what a passed extra check settles, that the check was passed
+  from the address and device of this request, and which request it answered. A request that a challenge already in force
+  stopped, and an agent's request that the person accountable for it confirmed, are no longer counted as one more
+  challenge, and the repeat line says how the earlier requests of the same action ended: a request sent again after its
+  check used to read as an action done over and over. And it says what a `CHALLENGE`
+  and a `BLOCK` do when an agent sends the request: the person accountable for the agent is asked to confirm that one
+  request, and that agent alone is stopped. Before, it described both for a person only. Measured with Claude Haiku 5.5 on 610 requests of simulated
+  companies, each asked twice, a person's ordinary work was held up less often (37.8% to 22.6% of 250 requests); an agent's
+  ordinary work (21.0% to 16.3% of 150) and requests that do harm (a person's 96.2% and 95.4% of 130, an agent's 100% both
+  times of 80) showed no clear difference. **Check before the update:** with `v1.2.0` the `statement` of a rule is sent to your model
+  provider with the requests it applies to, so leave out what the provider must not see. Where no administrator has chosen a
+  version, decisions use the newest product version from the update on. To stay on the version you have, choose it with "Use
+  for decisions" on the version screen before the update, or name it in `contexa.security.tiered.prompt-bundle.active`; you
+  can go back the same way at any time.
 - **Contexa no longer turns virtual threads on.** 0.3.0 gave `spring.threads.virtual.enabled` the default `true` on Java 21 or
   later. The key is Spring Boot's, so with it the application's web server and task executors changed their threads too. Now
   Contexa gives it no value: the application keeps the threads it had without Contexa, and Contexa's own pools run on

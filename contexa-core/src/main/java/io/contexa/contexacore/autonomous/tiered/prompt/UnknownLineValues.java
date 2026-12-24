@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.tiered.prompt;
 import io.contexa.contexacore.autonomous.baseline.BaselineView;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.model.ContextCoverageReport;
+import io.contexa.contexacore.autonomous.context.prompt.PromptDictionaryEntry;
 
 import java.util.List;
 
@@ -66,5 +67,14 @@ public final class UnknownLineValues {
      */
     public static List<String> withoutSource(CanonicalSecurityContext context) {
         return SecurityDecisionPromptValues.withoutSource(context);
+    }
+
+    /**
+     * The entries of a version's dictionary that have no value and are named by no unknown line, because another line
+     * says why, as {@code BLOCK.Entry} keys.
+     */
+    public static List<String> accountedFor(CanonicalSecurityContext context, List<PromptDictionaryEntry> entries) {
+        return SecurityDecisionPromptValues.accountedFor(context, entries).stream()
+                .map(entry -> entry.block().name() + "." + entry.name()).toList();
     }
 }

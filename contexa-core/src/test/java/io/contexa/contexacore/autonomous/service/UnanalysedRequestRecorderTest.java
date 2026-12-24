@@ -17,6 +17,7 @@ package io.contexa.contexacore.autonomous.service;
 
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.security.bridge.AgentConfirmationFacts;
 import io.contexa.contexacore.autonomous.context.collector.ContextObservationRecorder;
 import io.contexa.contexacore.autonomous.context.collector.DefaultProtectableWorkProfileCollector;
 import io.contexa.contexacore.autonomous.context.collector.DefaultSessionNarrativeCollector;
@@ -44,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -221,6 +223,30 @@ class UnanalysedRequestRecorderTest {
         assertThat(store.getRecentSessionProtectableAccesses(SESSION, 10)).containsExactly(EXPORTS, EXPORTS);
     }
 
+    /**
+     * The person let this one request through; the challenge in force stands for the agent's next ones. An asynchronous
+     * request is recorded after it ran, under that challenge; a synchronous one as allowed, before it runs.
+     */
+    @Test
+    @DisplayName("A request its accountable person confirmed is recorded as confirmed and run")
+    void aConfirmedRequestIsRecordedAsConfirmedAndRun() {
+        String confirmed = AgentConfirmationFacts.ID;
+        unanalysed.record(event("request-1", "2026-09-30T03:17:00Z", 480, Map.of(confirmed, "confirmation-1",
+                "methodExecutionOutcome", "COMPLETED")), ZeroTrustAction.CHALLENGE);
+        unanalysed.record(event("request-2", "2026-09-30T03:18:00Z", 480, Map.of(confirmed, "confirmation-2",
+                "methodExecutionOutcome", "NOT_RUN")), ZeroTrustAction.ALLOW);
+        unanalysed.record(event("request-3", "2026-09-30T03:19:00Z", 480, Map.of(confirmed, "confirmation-3",
+                "methodExecutionOutcome", "NOT_RUN")), ZeroTrustAction.CHALLENGE);
+        unanalysed.record(event("request-4", "2026-09-30T03:20:00Z", 480), ZeroTrustAction.CHALLENGE);
+        unanalysed.record(event("request-5", "2026-09-30T03:21:00Z", 480), ZeroTrustAction.ALLOW);
+
+        assertThat(store.getRecentSessionDecisions(SESSION, 10)).extracting(SessionDecisionRecord::decode)
+                .extracting(SessionDecisionRecord::outcome, SessionDecisionRecord::confirmedAndRun,
+                        SessionDecisionRecord::stoppedBeforeItRan)
+                .containsExactly(tuple("CHALLENGE", true, false), tuple("ALLOW", true, false),
+                        tuple("CHALLENGE", false, true), tuple("CHALLENGE", false, false), tuple("ALLOW", false, false));
+    }
+
     @Test
     @DisplayName("No decision in force records nothing since the request is analysed")
     void noDecisionInForceRecordsNothingSinceTheRequestIsAnalysed() {
@@ -274,6 +300,7 @@ class UnanalysedRequestRecorderTest {
         payload.put("requestPath", "/api/customers/CUS-0012");
         payload.put("granted", false);
         payload.put("authorizationCheck", "URL_POLICY");
+        payload.put("methodExecutionOutcome", ZeroTrustEventPublisher.METHOD_NOT_RUN);
         ZeroTrustSpringEvent stopped = ZeroTrustSpringEvent.builder(UnanalysedRequestRecorderTest.class)
                 .category(ZeroTrustEventCategory.AUTHORIZATION)
                 .eventType(ZeroTrustSpringEvent.TYPE_AUTHORIZATION_METHOD)
@@ -294,6 +321,7 @@ class UnanalysedRequestRecorderTest {
             SessionDecisionRecord decision = SessionDecisionRecord.decode(line);
             assertThat(decision.outcome()).isEqualTo("CHALLENGE");
             assertThat(decision.path()).isEqualTo("/api/customers/CUS-0012");
+            assertThat(decision.heldInForce()).as("held by the challenge, not decided").isTrue();
         });
         assertThat(store.getSessionLastRequestTime(SESSION))
                 .isEqualTo(Instant.parse("2026-09-30T03:18:00Z").toEpochMilli());
@@ -355,7 +383,11 @@ class UnanalysedRequestRecorderTest {
     }
 
     private static ZeroTrustSpringEvent event(String requestId, String at, int items) {
-        Map<String, Object> payload = new HashMap<>();
+        return event(requestId, at, items, Map.of());
+    }
+
+    private static ZeroTrustSpringEvent event(String requestId, String at, int items, Map<String, Object> facts) {
+        Map<String, Object> payload = new HashMap<>(facts);
         payload.put("requestId", requestId);
         payload.put("httpMethod", "POST");
         payload.put("requestPath", EXPORTS);

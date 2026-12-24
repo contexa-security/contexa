@@ -30,6 +30,7 @@ import io.contexa.contexacore.autonomous.blocking.BlockingSignalBroadcaster;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.service.IBlockedUserRecorder;
 import io.contexa.contexacore.autonomous.service.UnanalysedRequestRecorder;
+import io.contexa.contexacore.autonomous.service.VerificationLearningService;
 import io.contexa.contexacore.infra.lock.DistributedLockService;
 import io.contexa.contexacore.infra.session.MfaSessionRepository;
 import io.contexa.contexaidentity.security.statemachine.core.service.MfaStateMachineService;
@@ -311,6 +312,7 @@ public class IdentitySecurityCoreAutoConfiguration {
             ObjectProvider<AgentScopeService> agentScopes,
             ObjectProvider<AgentCallGuard> agentCallGuard,
             ObjectProvider<ResourceContextRegistry> resourceContextRegistry,
+            ObjectProvider<VerificationLearningService> verificationLearning,
             ObjectProvider<BridgeProperties> bridgeProperties,
             ObjectProvider<SandboxStepUp> sandboxStepUp) {
 
@@ -338,6 +340,8 @@ public class IdentitySecurityCoreAutoConfiguration {
             gate.setCallGuard(agentCallGuard.getIfAvailable());
             // Controller @Protectable(actions = ...) declarations are read when enforcing narrowed scopes.
             gate.setResourceContextRegistry(resourceContextRegistry.getIfAvailable());
+            // The record of the decision a person's confirmation answered says so.
+            gate.setVerificationLearning(verificationLearning.getIfAvailable());
             // In the report-only mode the gate records and lets the request on.
             gate.setEnforcing(securityZeroTrustProperties::isEnforcementEnabled);
             filter.setAgentConfirmationGate(gate);

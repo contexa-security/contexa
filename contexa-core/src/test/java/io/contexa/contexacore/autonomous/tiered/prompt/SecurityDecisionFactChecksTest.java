@@ -151,6 +151,16 @@ class SecurityDecisionFactChecksTest {
                 + "[F2] Policy: EXPORT_APPROVAL requires a covering approval\n[F3] PolicySatisfied: no — no approval\n",
                 null)), "CHALLENGE")).isNull();
 
+        // A line that says that none of the company's rules is about the request states no requirement.
+        String rules = "none of the company's 6 rules is about READ of PROJECT_LIST";
+        for (String noRule : List.of("no approval or ticket is required for this request; " + rules, rules)) {
+            CanonicalSecurityContext free = context(0, 3, "NORMAL", new DecisionFacts(List.of(fact("Policy", noRule, "")),
+                    List.of(), PolicySatisfaction.UNKNOWN, List.of()));
+            assertThat(SecurityDecisionFactChecks.boundaryViolation(free, free.getDecisionFacts(), DrawnPrompt.of(prompt(0,
+                    3, "NORMAL", allow + "[F2] Policy: " + noRule + "\n", null)), "CHALLENGE")).as(noRule)
+                    .isEqualTo(SecurityDecisionFactChecks.REQUIRED_LOW_RISK);
+        }
+
         CanonicalSecurityContext failed = context(1, 3, "NORMAL", facts(List.of()));
         assertThat(SecurityDecisionFactChecks.boundaryViolation(failed, failed.getDecisionFacts(), DrawnPrompt.of(prompt(1, 3, "NORMAL", allow, null)),
                 "CHALLENGE")).isNull();
@@ -274,6 +284,27 @@ class SecurityDecisionFactChecksTest {
                 "Fresh verification is not required for this request.")).isNull();
         assertThat(SecurityDecisionFactChecks.claimViolation(context, drawn,
                 "Authorization allows the normal request; MFA is verified.")).isNull();
+    }
+
+    /** "No MFA verified" says what the line MFA not verified says; read as a claim of a verified MFA, it sent a right answer back. */
+    @Test
+    @DisplayName("No MFA verified is read as a statement of an unverified MFA")
+    void noMfaVerifiedIsReadAsAStatementOfAnUnverifiedMfa() {
+        CanonicalSecurityContext context = context(0, 3, "CRITICAL", facts(List.of()));
+        DrawnPrompt unverified = DrawnPrompt.of(prompt(0, 3, "CRITICAL", "[F1] AuthorizationEffect: ALLOW\n", null));
+
+        for (String right : List.of("A password-only session with no MFA verified reads a new target.",
+                "No MFA is verified and the hour is unusual.", "A password login without any MFA verified.")) {
+            assertThat(SecurityDecisionFactChecks.claimViolation(context, unverified, right)).as(right).isNull();
+        }
+        assertThat(SecurityDecisionFactChecks.claimViolation(context, unverified,
+                "No approval covers it, but MFA verified the owner.")).isEqualTo("FALSE_MFA_VERIFIED_CLAIM");
+
+        context.getSession().setMfaVerified(true);
+        DrawnPrompt verified = DrawnPrompt.of(prompt(0, 3, "CRITICAL", "[F1] AuthorizationEffect: ALLOW\n", null)
+                .replace("LoginMethod: PASSWORD, MFA not verified", "LoginMethod: PASSWORD, MFA verified"));
+        assertThat(SecurityDecisionFactChecks.claimViolation(context, verified, "A session with no MFA verified."))
+                .isEqualTo("FALSE_MFA_UNVERIFIED_CLAIM");
     }
 
     private static String prompt(int failed, int recent, String resourceClass, String facts, String unknown) {

@@ -148,6 +148,12 @@ public class CanonicalSecurityContext {
         private String lastMfaUsedAt;
         /** When this session passed a Zero Trust challenge (ISO-8601); a login MFA is not a challenge. */
         private String challengeVerifiedAt;
+        /**
+         * When a challenge was passed in this session from the network address and client of this request (ISO-8601), as
+         * the engine keeps it; null when it keeps none, whatever the sign-in says of a passed challenge.
+         */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private String challengeVerifiedInContextAt;
         /** When the user last completed MFA in some session while this session has none of its own (ISO-8601). */
         private String recentMfaElsewhereAt;
         private Integer failedLoginAttempts;
@@ -400,6 +406,22 @@ public class CanonicalSecurityContext {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class SessionNarrativeProfile {
+        /** The metadata key of {@link #countedFacts}. */
+        public static final String COUNTED_FACTS_KEY = "sessionCountedFacts";
+        public static final String BURST_PATTERN = "burstPattern";
+        public static final String RECENT_CHALLENGE_COUNT = "recentChallengeCount";
+        public static final String RECENT_BLOCK_COUNT = "recentBlockCount";
+        public static final String RECENT_ESCALATION_COUNT = "recentEscalationCount";
+        /** The facts of a session the host may state and the engine counts itself when the host does not. */
+        public static final List<String> COUNTED_FACTS = List.of(BURST_PATTERN, RECENT_CHALLENGE_COUNT,
+                RECENT_BLOCK_COUNT, RECENT_ESCALATION_COUNT);
+
+        /**
+         * Which of {@link #COUNTED_FACTS} the engine counted in this session because the host stated none; a fact that
+         * is not named here is the host's.
+         */
+        @Builder.Default
+        private List<String> countedFacts = new ArrayList<>();
         private String summary;
         private Integer sessionAgeMinutes;
         /** What the session age counts from: LOGIN, SESSION_CREATED or FIRST_ANALYSED_REQUEST. */

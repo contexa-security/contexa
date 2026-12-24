@@ -986,6 +986,10 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
                 : stated;
     }
 
+    /**
+     * Whether the request called a protected method: as it is declared, which the event publisher states as
+     * {@code protectableDeclared}, and only without a declaration as the request's other facts suggest.
+     */
     private ResolvedBoolean resolveProtectable(Map<String, Object> metadata) {
         if (metadata == null || metadata.isEmpty()) {
             return new ResolvedBoolean(null, null, false);
@@ -994,7 +998,8 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
         Boolean explicitFlag = resolveBoolean(
                 metadata.get("isProtectable"),
                 metadata.get("protectable"),
-                metadata.get("protectableRequest"));
+                metadata.get("protectableRequest"),
+                metadata.get("protectableDeclared"));
         if (explicitFlag != null) {
             return new ResolvedBoolean(explicitFlag, "isProtectable", false);
         }

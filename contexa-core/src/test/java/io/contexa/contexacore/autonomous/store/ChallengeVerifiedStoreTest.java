@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A passed step-up is a fact of the context it was passed in (the session, its address and its client),
- * kept for an hour, as the user's MFA mark is. Both stores answer alike: every scenario runs in memory and on a real
+ * kept for a day, as the session's decisions are. Both stores answer alike: every scenario runs in memory and on a real
  * Redis (set CONTEXA_BACKLOG_REDIS_PORT), under keys of its own.
  */
 class ChallengeVerifiedStoreTest {
@@ -163,15 +163,23 @@ class ChallengeVerifiedStoreTest {
     }
 
     @Test
-    @DisplayName("In memory: it lasts the time of the users MFA mark")
-    void inMemoryItLastsTheTimeOfTheUsersMfaMark() {
+    @DisplayName("In memory: it lasts as long as the challenge it answered, past the users MFA mark")
+    void inMemoryItLastsAsLongAsTheChallengeItAnswered() {
         AdjustableClock clock = new AdjustableClock();
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore(Duration.ofHours(1),
                 Duration.ofHours(1), Duration.ofHours(1), clock);
         String user = user();
+        store.addSessionDecision("session-a", "decision");
+        store.markMfaVerified(user, PASSED_AT);
         store.markChallengeVerified(user, "context-a", PASSED_AT);
 
-        clock.advance(Duration.ofMinutes(59));
+        clock.advance(Duration.ofMinutes(61));
+        assertThat(store.getLastMfaVerifiedAt(user)).as("the users mark has ended").isNull();
+        assertThat(store.getChallengeVerifiedAt(user, "context-a")).isEqualTo(PASSED_AT);
+
+        clock.advance(Duration.ofHours(24).minusMinutes(62));
+        assertThat(store.getRecentSessionDecisions("session-a", 5)).as("the sessions decisions are still told")
+                .containsExactly("decision");
         assertThat(store.getChallengeVerifiedAt(user, "context-a")).isEqualTo(PASSED_AT);
 
         clock.advance(Duration.ofMinutes(2));
@@ -179,20 +187,20 @@ class ChallengeVerifiedStoreTest {
     }
 
     @Test
-    @DisplayName("Redis: it lasts the time of the users MFA mark")
+    @DisplayName("Redis: it lasts as long as the challenge it answered, past the users MFA mark")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
-    void redisItLastsTheTimeOfTheUsersMfaMark() {
+    void redisItLastsAsLongAsTheChallengeItAnswered() {
         SecurityContextDataStore store = redis();
         String user = user();
         store.markChallengeVerified(user, "context-a", PASSED_AT);
 
         Long left = redisTemplate.getExpire(ZeroTrustRedisKeys.authenticationChallengeVerified(user), TimeUnit.SECONDS);
 
-        assertThat(left).isBetween(Duration.ofMinutes(59).toSeconds(), Duration.ofHours(1).toSeconds());
+        assertThat(left).isBetween(Duration.ofHours(24).minusMinutes(1).toSeconds(), Duration.ofHours(24).toSeconds());
         store.deleteUserData(user);
     }
 
-    /** A context marked long ago is past its hour although another context of the user keeps the key alive. */
+    /** A context marked long ago is past its time although another context of the user keeps the key alive. */
     @Test
     @DisplayName("Redis: a context past its time is gone while another keeps the key")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")

@@ -55,7 +55,9 @@ public final class SecurityDecisionPromptDocument {
      * precedence sentence, saying what a block an organization added to the user prompt is; v1.1.0 is
      * 2026.11.18 without the precedence sentence and organization-blocks, so that no version draws them: its product
      * version draws the prompts of 2026.11.18's, and an organization's version on it draws no sentence its base does
-     * not draw.
+     * not draw; v1.2.0 is v1.1.0 with the parts passed-check-reading and policy-reading, which also turn on the request
+     * a passed check answered and the company's own words of a rule in the user prompt, and with two sentences that name
+     * what PAST RECORDS holds and what H5 is.
      *
      * <p>From v1.1.0 on a release is named vX.Y.Z, with its date in the head of its document. X goes up when the make-up
      * of the prompt changes (the order of the blocks, the answer form, the response check, several parts written
@@ -66,7 +68,7 @@ public final class SecurityDecisionPromptDocument {
      * new Z is checked to draw the same prompts. The two dated releases keep their names, as installations registered
      * them by name.</p>
      */
-    public static final List<String> RELEASES = List.of("2026.11.16", "2026.11.18", "v1.1.0");
+    public static final List<String> RELEASES = List.of("2026.11.16", "2026.11.18", "v1.1.0", "v1.2.0");
     /** The condition of the parts drawn when the host enforces the minimum action floors. */
     public static final String MINIMUM_ACTION_ENFORCE = "minimum-action-enforce";
     /** The condition of the texts an agent's request is drawn with. */

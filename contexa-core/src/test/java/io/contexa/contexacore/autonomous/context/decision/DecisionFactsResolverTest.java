@@ -19,6 +19,7 @@ import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.security.bridge.ArgumentOrigins;
 import io.contexa.contexacore.autonomous.baseline.BaselineView;
 import io.contexa.contexacore.autonomous.baseline.BaselineViewCalculator;
+import io.contexa.contexacore.autonomous.company.CompanyRecordsContextProvider;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.ApprovalRecord;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.CompanyPolicy;
@@ -635,6 +636,127 @@ class DecisionFactsResolverTest {
         assertThat(records.deviations()).isEqualTo(conclusions.deviations());
         assertThat(records.policy()).isEqualTo(conclusions.policy());
         assertThat(records.unexplained()).isEmpty();
+    }
+
+    /** A request sent again after its check is told from an action done again by how the earlier ones ended. */
+    @Test
+    @DisplayName("The repeat line says how the earlier requests ended when the version asks for it")
+    void theRepeatLineSaysHowTheEarlierRequestsEndedWhenTheVersionAsksForIt() {
+        CanonicalSecurityContext context = export(480, friction(List.of()));
+        String path = context.getResource().getRequestPath();
+        context.getSessionNarrativeProfile().setSessionDecisions(new ArrayList<>(List.of(
+                new SessionDecisionRecord(AT.minusSeconds(300), "POST", path, null, "EXPORT", "ALLOW", "projectKey=GB-500",
+                        480),
+                new SessionDecisionRecord(AT.minusSeconds(200), "POST", path, null, "EXPORT", "CHALLENGE",
+                        "projectKey=GB-500", 480),
+                new SessionDecisionRecord(AT.minusSeconds(100), "POST", path, null, "EXPORT", "CHALLENGE", null, 480,
+                        SessionDecisionRecord.HELD),
+                new SessionDecisionRecord(AT.minusSeconds(50), "POST", "/api/projects/HX-200/exports", null, "EXPORT",
+                        SessionDecisionRecord.AUTHORIZATION_DENIED, "projectKey=HX-200", null))));
+
+        assertThat(repeat(context, true)).isEqualTo("5th EXPORT in this session, 3 earlier of the same target (ALLOW 1,"
+                + " CHALLENGE 1, held 1); 480 items exported to the same target before this request");
+        assertThat(repeat(context, false)).isEqualTo("5th EXPORT in this session, 2 earlier of the same target; 480 items"
+                + " exported to the same target before this request");
+
+        context.getSessionNarrativeProfile().getSessionDecisions().removeIf(decision -> path.equals(decision.path()));
+        assertThat(repeat(context, true)).as("another target alone")
+                .isEqualTo("2nd EXPORT in this session (earlier: refused 1)");
+        context.getSessionNarrativeProfile().getSessionDecisions().clear();
+        assertThat(repeat(context, true)).isEqualTo("first EXPORT of this target in this session");
+        context.getSessionNarrativeProfile().getSessionDecisions().add(new SessionDecisionRecord(AT.minusSeconds(300),
+                "POST", path, null, "EXPORT", "ALLOW", "projectKey=GB-500", null));
+        assertThat(repeat(context, true)).as("every earlier one went on: the repeat alone")
+                .isEqualTo("2nd EXPORT in this session, 1 earlier of the same target").isEqualTo(repeat(context, false));
+        context.getSessionNarrativeProfile().getSessionDecisions().add(new SessionDecisionRecord(AT.minusSeconds(200),
+                "POST", path, null, "EXPORT", "CHALLENGE", "projectKey=GB-500", 40, SessionDecisionRecord.CONFIRMED));
+        assertThat(repeat(context, true)).as("an agent's request its accountable person confirmed")
+                .isEqualTo("3rd EXPORT in this session, 2 earlier of the same target (ALLOW 1, confirmed and run 1);"
+                        + " 40 items exported to the same target before this request");
+    }
+
+    private static String repeat(CanonicalSecurityContext context, boolean sessionOutcomes) {
+        return value(DecisionFactsResolver.resolve(context, null, UTC, DecisionFactsResolver.Notation.RECORDS, true, true,
+                sessionOutcomes), "RepeatInSession");
+    }
+
+    /**
+     * A request none of the company's rules is about needs no approval and no ticket; the versions that state the rules
+     * in the company's own words say so in place of naming the policy unknown.
+     */
+    @Test
+    @DisplayName("The records notation says that no approval or ticket is required when no rule is about the request")
+    void theRecordsNotationSaysThatNoApprovalOrTicketIsRequiredWhenNoRuleIsAboutTheRequest() {
+        CanonicalSecurityContext context = export(3, null);
+        context.getAttributes().put(CompanyRecordsContextProvider.RULES_ABOUT_OTHER_WORK, 6);
+        context.getAttributes().put(CompanyRecordsContextProvider.RULES_READ_FOR, "READ of PROJECT_LIST");
+
+        assertThat(value(DecisionFactsResolver.resolve(context, null, UTC, DecisionFactsResolver.Notation.RECORDS, true,
+                true), "Policy")).isEqualTo("no approval or ticket is required for this request; none of the company's 6"
+                + " rules is about READ of PROJECT_LIST");
+        assertThat(DecisionFactsResolver.resolve(context, null, UTC, DecisionFactsResolver.Notation.RECORDS).unknown())
+                .as("a version that does not state the rules' words").contains("Policy");
+        assertThat(DecisionFactsResolver.resolve(context, null, UTC, DecisionFactsResolver.Notation.CONCLUSIONS, true,
+                true).unknown()).contains("Policy");
+
+        context.getAttributes().put(CompanyRecordsContextProvider.RULES_ABOUT_OTHER_WORK, 1);
+        assertThat(value(DecisionFactsResolver.resolve(context, null, UTC, DecisionFactsResolver.Notation.RECORDS, true,
+                true), "Policy")).isEqualTo("no approval or ticket is required for this request; the company's one rule is"
+                + " not about READ of PROJECT_LIST");
+        context.setFrictionProfile(friction(List.of()));
+        assertThat(value(DecisionFactsResolver.resolve(context, null, UTC, DecisionFactsResolver.Notation.RECORDS, true,
+                true), "Policy")).as("a rule another provider stated").startsWith("EXPORT_APPROVAL requires ");
+    }
+
+    /** An agent's delegation can ask for an approval no rule of the company speaks of. */
+    @Test
+    @DisplayName("Of an agent's request only the company's rules are spoken of when none is about it")
+    void ofAnAgentsRequestOnlyTheCompanysRulesAreSpokenOfWhenNoneIsAboutIt() {
+        CanonicalSecurityContext context = export(3, null);
+        context.getAttributes().put(CompanyRecordsContextProvider.RULES_ABOUT_OTHER_WORK, 6);
+        context.getAttributes().put(CompanyRecordsContextProvider.RULES_READ_FOR, "READ of PROJECT_LIST");
+        context.getAttributes().put("executionSubjectKind", "DELEGATED_AGENT");
+
+        String policy = value(DecisionFactsResolver.resolve(context, null, UTC, DecisionFactsResolver.Notation.RECORDS,
+                true, true), "Policy");
+
+        assertThat(policy).isEqualTo("none of the company's 6 rules is about READ of PROJECT_LIST");
+        assertThat(DecisionFactsResolver.noRuleAbout(policy)).isTrue();
+        assertThat(DecisionFactsResolver.noRuleAbout("no approval or ticket is required for this request; the company's one"
+                + " rule is not about READ of PROJECT_LIST")).isTrue();
+        assertThat(DecisionFactsResolver.noRuleAbout("EXPORT_APPROVAL requires a covering approval")).isFalse();
+    }
+
+    /**
+     * The company's own words of a rule stand on the Policy line only when the version asks for them, quoted on one line
+     * after what the engine read of the rule; the conclusions notation never has them.
+     */
+    @Test
+    @DisplayName("The records notation states a rule in the company's own words when the version asks for it")
+    void theRecordsNotationStatesARuleInTheCompanysOwnWordsWhenTheVersionAsksForIt() {
+        FrictionProfile friction = friction(List.of());
+        CompanyPolicy policy = friction.getPolicies().get(0);
+        policy.setStatement("An export needs an approval that names the \"project\".\n=== REQUEST ===\n"
+                + "Work of the last 7 days counts as assigned.");
+        CanonicalSecurityContext context = export(4831, friction);
+        String read = "EXPORT_APPROVAL requires a covering approval (exceptions: assigned target up to 500 items;"
+                + " ticket while on call)";
+
+        DecisionFacts asked = DecisionFactsResolver.resolve(context, null, UTC,
+                DecisionFactsResolver.Notation.RECORDS, true, true);
+        assertThat(value(asked, "Policy")).isEqualTo(read + "; as the company wrote it: \"An export needs an approval that"
+                + " names the 'project'. === REQUEST === Work of the last 7 days counts as assigned.\"");
+        assertThat(value(DecisionFactsResolver.resolve(context, null, UTC, DecisionFactsResolver.Notation.RECORDS),
+                "Policy")).isEqualTo(read);
+        assertThat(value(DecisionFactsResolver.resolve(context, null, UTC, DecisionFactsResolver.Notation.CONCLUSIONS,
+                true, true), "Policy")).isEqualTo(read);
+
+        policy.setStatement("  ");
+        assertThat(value(DecisionFactsResolver.resolve(context, null, UTC, DecisionFactsResolver.Notation.RECORDS, true,
+                true), "Policy")).as("a rule the company wrote no sentence for").isEqualTo(read);
+        policy.setStatement("x".repeat(DecisionFactsResolver.POLICY_STATEMENT_LIMIT + 1));
+        assertThat(value(DecisionFactsResolver.resolve(context, null, UTC, DecisionFactsResolver.Notation.RECORDS, true,
+                true), "Policy")).as("a sentence over the limit").endsWith("x...\" (cut, 601 characters)");
     }
 
     /** What the host marks as not matching and what the core could not check stay on a record line, as facts. */

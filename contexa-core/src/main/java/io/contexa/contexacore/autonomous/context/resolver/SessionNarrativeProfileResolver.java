@@ -62,6 +62,7 @@ public class SessionNarrativeProfileResolver extends AbstractProfileResolver<Ses
                         metadata.get("burstPattern"),
                         metadata.get("requestBurstPattern"),
                         metadata.get("burstDetected")))
+                .countedFacts(new ArrayList<>(sequence(metadata.get(SessionNarrativeProfile.COUNTED_FACTS_KEY))))
                 .sessionDeviceChange(text(metadata.get("sessionDeviceChange")))
                 .sessionNetworkChange(text(metadata.get("sessionNetworkChange")))
                 .build();

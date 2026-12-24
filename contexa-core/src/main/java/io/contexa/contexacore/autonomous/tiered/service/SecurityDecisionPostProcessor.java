@@ -27,6 +27,7 @@ import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.autonomous.context.support.ActionFamilyResolver;
 import io.contexa.contexacore.autonomous.context.support.LearnedBy;
 import io.contexa.contexacore.autonomous.context.support.SecuritySemanticNormalizer;
+import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.autonomous.tiered.SecurityDecision;
@@ -489,6 +490,12 @@ public class SecurityDecisionPostProcessor {
         }
     }
 
+    /** Whether the method of the event's request had run, and returned or failed, before the decision on it. */
+    private static boolean ranBeforeDecision(SecurityEvent event) {
+        Object outcome = event.getMetadata() != null ? event.getMetadata().get("methodExecutionOutcome") : null;
+        return ZeroTrustEventPublisher.METHOD_COMPLETED.equals(outcome) || ZeroTrustEventPublisher.METHOD_FAILED.equals(outcome);
+    }
+
     private Map<String, Object> buildEnrichedMetadata(SecurityEvent event, SecurityDecision decision, String documentType) {
         Map<String, Object> metadata = new HashMap<>();
 
@@ -558,6 +565,9 @@ public class SecurityDecisionPostProcessor {
         if (autonomousAction != null) {
             metadata.put("action", autonomousAction.name());
             metadata.put("autonomousAction", autonomousAction.name());
+            if (autonomousAction == ZeroTrustAction.CHALLENGE && ranBeforeDecision(event)) {
+                metadata.put(PastDeniedDecisions.RAN_BEFORE_DECISION_KEY, true);
+            }
         }
         Double effectiveRiskScore = resolveEffectiveRiskScore(decision);
         Double auditRiskScore = decision.resolveAuditRiskScore();

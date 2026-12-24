@@ -373,6 +373,11 @@ public class SecurityZeroTrustProperties {
         public static class PromotionSettings {
             private boolean enabled = true;
             private String minResourceClass = "SENSITIVE";
+            /**
+             * The lowest resource class at which a new network or device alone is held back. With {@code SENSITIVE} one
+             * allowed request for ordinary data makes a network or device usual at once.
+             */
+            private String originMinResourceClass = LearningPromotionPolicy.Settings.ORIGIN_MIN_RESOURCE_CLASS;
             private int minObservations = 2;
             private int minDistinctDays = 2;
             private boolean verifiedPromotes = true;
@@ -383,7 +388,8 @@ public class SecurityZeroTrustProperties {
             /** The policy settings these keys give (contexa.security.zerotrust.baseline.promotion.*). */
             public LearningPromotionPolicy.Settings toPolicy() {
                 return new LearningPromotionPolicy.Settings(enabled, minResourceClass, minObservations,
-                        minDistinctDays, verifiedPromotes, agent == null || agent.isEnabled());
+                        minDistinctDays, verifiedPromotes, agent == null || agent.isEnabled(),
+                        originMinResourceClass);
             }
         }
 

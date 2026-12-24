@@ -316,6 +316,26 @@ class DefaultProtectableWorkProfileCollectorTest {
         assertThat(snapshot.getBaselineView().workProfileEvidenceState()).isEqualTo("PROVISIONAL");
     }
 
+    /** The publisher states a call of a protected method as {@code protectableDeclared}; that is no inference. */
+    @Test
+    @DisplayName("A call the publisher declares protectable is read as declared and not as inferred from its names")
+    void collect_readsTheDeclarationThePublisherStates() {
+        Optional<ProtectableWorkProfileSnapshot> last = Optional.empty();
+        for (int index = 0; index < 13; index++) {
+            SecurityEvent read = event("alice", "tenant-acme", LocalDateTime.of(2026, 3, 24, 9, index),
+                    "/api/documents/D-" + index, "GET", "READ", "REPORT", "HIGH", true, true, null);
+            read.getMetadata().remove("isProtectable");
+            read.addMetadata("protectableDeclared", true);
+            last = collect(read);
+        }
+
+        ProtectableWorkProfileSnapshot snapshot = last.orElseThrow();
+        assertThat(snapshot.getBaselineView().observations()).isEqualTo(12);
+        assertThat(snapshot.getBaselineView().evidenceCauses())
+                .noneMatch(cause -> cause.contains("className+methodName"));
+        assertThat(snapshot.getTrustProfile().getProvenanceSummary()).doesNotContain("className+methodName");
+    }
+
     @Test
     @DisplayName("Collect widens the window when the last week is too thin")
     void collect_widensTheWindowWhenTheLastWeekIsTooThin() {

@@ -518,6 +518,8 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
             return;
         }
         sessionNarrativeCollector.collect(event).ifPresent(snapshot -> {
+            List<String> notStated = CanonicalSecurityContext.SessionNarrativeProfile.COUNTED_FACTS.stream()
+                    .filter(fact -> metadata.get(fact) == null).toList();
             backfillMetadata(metadata, "sessionNarrativeSummary", snapshot.getSummary());
             backfillMetadata(metadata, "sessionAgeMinutes", snapshot.getSessionAgeMinutes());
             backfillMetadata(metadata, "sessionAgeBasis", snapshot.getSessionAgeBasis());
@@ -531,6 +533,7 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
             backfillMetadata(metadata, "recentChallengeCount", snapshot.getRecentChallengeCount());
             backfillMetadata(metadata, "recentBlockCount", snapshot.getRecentBlockCount());
             backfillMetadata(metadata, "recentEscalationCount", snapshot.getRecentEscalationCount());
+            rememberCountedFacts(metadata, notStated);
             backfillMetadata(metadata, "sessionDeviceChange", snapshot.getSessionDeviceChange());
             backfillMetadata(metadata, "sessionNetworkChange", snapshot.getSessionNetworkChange());
             if (snapshot.getSessionDecisionHistory() != null && !snapshot.getSessionDecisionHistory().isEmpty()) {
@@ -541,6 +544,20 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
             }
             backfillMetadata(metadata, "userRequestsLastHour", snapshot.getUserRequestsLastHour());
         });
+    }
+
+    /**
+     * Keeps which of the session's facts the engine counted because the host stated none, so that the prompt names the
+     * source each has. The metadata stays on the event, so a context resolved again from it finds the values of the first
+     * time and keeps what was remembered then.
+     */
+    private static void rememberCountedFacts(Map<String, Object> metadata, List<String> notStated) {
+        Set<String> counted = new LinkedHashSet<>(normalizeSequence(
+                metadata.get(CanonicalSecurityContext.SessionNarrativeProfile.COUNTED_FACTS_KEY)));
+        notStated.stream().filter(fact -> metadata.get(fact) != null).forEach(counted::add);
+        if (!counted.isEmpty()) {
+            metadata.put(CanonicalSecurityContext.SessionNarrativeProfile.COUNTED_FACTS_KEY, List.copyOf(counted));
+        }
     }
 
     private void enrichProtectableWorkProfileMetadata(SecurityEvent event, Map<String, Object> metadata) {
@@ -675,6 +692,7 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
                 .recentMfaFailureCount(resolveInteger(metadata.get("recentMfaFailureCount"), metadata.get("recent_mfa_failure_count"), metadata.get("mfaFailureCount"), metadata.get("mfa_failure_count")))
                 .lastMfaUsedAt(firstText(metadata.get("lastMfaUsedAt"), metadata.get("last_mfa_used_at"), metadata.get("lastUsedMfaAt")))
                 .challengeVerifiedAt(firstText(metadata.get("challengeVerifiedAt")))
+                .challengeVerifiedInContextAt(firstText(metadata.get("challengeVerifiedInContextAt")))
                 .recentMfaElsewhereAt(firstText(metadata.get("recentMfaElsewhereAt")))
                 .failedLoginAttempts(resolveInteger(metadata.get("failedLoginAttempts"), metadata.get("failed_login_attempts"), metadata.get("recentLoginFailures")))
                 .failedLoginWindowMinutes(resolveInteger(metadata.get("failedLoginWindowMinutes")))

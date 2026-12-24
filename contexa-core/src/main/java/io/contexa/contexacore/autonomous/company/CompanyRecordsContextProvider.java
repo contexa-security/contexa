@@ -37,11 +37,14 @@ import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.OnCall
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.PolicyException;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.TicketRecord;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.TravelRecord;
+import io.contexa.contexacore.autonomous.context.decision.DeviationDimension;
+import io.contexa.contexacore.autonomous.context.decision.LearningPromotionPolicy;
 import io.contexa.contexacore.autonomous.context.enricher.FrictionContextProvider;
 import io.contexa.contexacore.autonomous.context.enricher.RecordsHolder;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.autonomous.context.support.ActionFamilyResolver;
 import io.contexa.contexacore.autonomous.context.support.NetworkBlocks;
+import io.contexa.contexacore.autonomous.context.support.SecuritySemanticNormalizer;
 import org.springframework.lang.Nullable;
 
 import java.time.Duration;
@@ -51,6 +54,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -79,6 +83,11 @@ import java.util.stream.Stream;
  * the company does not integrate is not looked up, so it stays not known rather than none found. What the records mean
  * for the request is the decision's to weigh; this provider states facts and the company's own check only.
  * <p>
+ * For a request none of the company's rules is about, it keeps how many rules were read, for what, the zone of the
+ * request's network and whether the person is assigned to the target in the context's attributes
+ * ({@link #RULES_ABOUT_OTHER_WORK}, {@link #RULES_READ_FOR}, {@link #NETWORK_ZONE}, {@link #TARGET_ASSIGNMENT}), for the
+ * versions of the prompt that state them; no other record is looked up.
+ * <p>
  * An application's own {@code FrictionContextProvider} runs beside it and adds its records to the same context.
  */
 public class CompanyRecordsContextProvider implements FrictionContextProvider {
@@ -89,6 +98,14 @@ public class CompanyRecordsContextProvider implements FrictionContextProvider {
     public static final String EXTERNAL_ZONE = "EXTERNAL";
     /** The event metadata key of a record the requester names in the request (a ticket key it claims covers it). */
     public static final String CLAIMED_RECORD = "claimedRecord";
+    /** The context attribute with how many company rules were read when none of them is about the request. */
+    public static final String RULES_ABOUT_OTHER_WORK = "companyRulesAboutOtherWork";
+    /** The context attribute with what those rules were read for: {@code READ of PROJECT_LIST}. */
+    public static final String RULES_READ_FOR = "companyRulesReadFor";
+    /** The context attribute with the zone of the network of a request none of the company's rules is about. */
+    public static final String NETWORK_ZONE = "companyNetworkZone";
+    /** The context attribute with whether the person is assigned to the target of such a request. */
+    public static final String TARGET_ASSIGNMENT = "companyTargetAssignment";
 
     static final Set<String> APPROVED_STATES = Set.of("APPROVED", "GRANTED", "COMPLETED");
     static final Set<String> ACTIVE_TICKET_STATES = Set.of("OPEN", "APPROVED", "ACTIVE", "IN_PROGRESS");
@@ -105,6 +122,8 @@ public class CompanyRecordsContextProvider implements FrictionContextProvider {
     static final String STATUS = "STATUS";
     static final String NO_TICKET = "NO_TICKET";
 
+    /** The classes of data whose requests the person's assignment is stated for when no rule asks for it. */
+    private static final Set<String> SENSITIVE_CLASSES = Set.of("SENSITIVE", "CRITICAL");
     /** The order the looked-up kinds are stated in. */
     private static final List<CompanyRecordKind> CHECK_ORDER = List.of(CompanyRecordKind.ASSIGNMENT,
             CompanyRecordKind.APPROVAL, CompanyRecordKind.TICKET, CompanyRecordKind.ON_CALL,
@@ -132,7 +151,10 @@ public class CompanyRecordsContextProvider implements FrictionContextProvider {
         CompanyRecordSet company = company(tenant);
         Request request = Request.of(event, context);
         List<Policy> applying = company.policies().stream().filter(policy -> applies(policy, request)).toList();
-        if (applying.isEmpty()) {
+        // A rule about its category cannot be ruled out for a request that names none.
+        boolean aboutOtherWork = applying.isEmpty() && !company.policies().isEmpty() && request.action() != null
+                && request.category() != null;
+        if (applying.isEmpty() && !aboutOtherWork) {
             return;
         }
         CompanyRecordSet person = store.ofSubject(tenant, holder.id());
@@ -142,14 +164,100 @@ public class CompanyRecordsContextProvider implements FrictionContextProvider {
         if (person.people().isEmpty()) {
             return;
         }
+        Set<CompanyRecordKind> integrated = new LinkedHashSet<>(company.integratedKinds());
+        integrated.addAll(person.integratedKinds());
+        if (aboutOtherWork) {
+            Map<String, Object> attributes = new LinkedHashMap<>(
+                    context.getAttributes() != null ? context.getAttributes() : Map.of());
+            attributes.put(RULES_ABOUT_OTHER_WORK, company.policies().size());
+            attributes.put(RULES_READ_FOR, request.action() + " of " + request.category());
+            if (request.at() != null) {
+                Evaluation evaluation = new Evaluation(holder.id(), person, company, integrated, applying, request);
+                String zone = evaluation.networkZone();
+                if (zone != null) {
+                    attributes.put(NETWORK_ZONE, zone);
+                }
+                AssignmentRecord assignment = evaluation.targetAssignment();
+                if (assignment != null) {
+                    Map<String, Object> kept = new LinkedHashMap<>();
+                    kept.put("target", assignment.getTarget());
+                    kept.put("assigned", assignment.getAssigned());
+                    if (assignment.getResponsibility() != null) {
+                        kept.put("responsibility", assignment.getResponsibility());
+                    }
+                    attributes.put(TARGET_ASSIGNMENT, kept);
+                }
+            }
+            context.setAttributes(attributes);
+            return;
+        }
         if (request.at() == null) {
             profile(context).setSummary(NOT_LOOKED_UP);
             return;
         }
-        Set<CompanyRecordKind> integrated = new LinkedHashSet<>(company.integratedKinds());
-        integrated.addAll(person.integratedKinds());
         new Evaluation(holder.id(), person, company, integrated, applying, request).applyTo(context);
         holder.stateOn(context);
+    }
+
+    /**
+     * States the zone of the network of a request none of the company's rules is about on its location, for a version of
+     * the prompt that also says that no rule is. A zone the host or a rule's records state stays.
+     */
+    public static void stateNetworkZone(CanonicalSecurityContext context) {
+        String zone = context.getAttributes() != null ? text(context.getAttributes().get(NETWORK_ZONE)) : null;
+        if (zone == null) {
+            return;
+        }
+        if (context.getLocation() == null) {
+            context.setLocation(new CanonicalSecurityContext.Location());
+        }
+        if (text(context.getLocation().getNetworkZone()) == null) {
+            context.getLocation().setNetworkZone(zone);
+        }
+    }
+
+    /**
+     * States whether the person is assigned to the target of a request for sensitive data none of the company's rules is
+     * about, for a version of the prompt that also says that no rule is. The records of the account owner stay the same
+     * whoever holds the account, so they are stated where the question is what the work is: on a request from the usual
+     * network and device, in a session that kept both. An assignment the host states stays. An agent has no assignment of
+     * its own, and its delegation says what it was handed.
+     */
+    public static void stateAssignment(CanonicalSecurityContext context) {
+        if (context.getAttributes() == null || LearningPromotionPolicy.agentRequest(context)
+                || !(context.getAttributes().get(TARGET_ASSIGNMENT) instanceof Map<?, ?> kept)
+                || !(kept.get("assigned") instanceof Boolean assigned)
+                || context.getResource() == null || !SENSITIVE_CLASSES.contains(String.valueOf(
+                SecuritySemanticNormalizer.normalizeResourceClass(context.getResource().getResourceClass())))
+                || !fromTheUsualOrigin(context)
+                || (context.getFrictionProfile() != null && context.getFrictionProfile().getAssignment() != null)) {
+            return;
+        }
+        FrictionProfile profile = profile(context);
+        profile.setAssignment(AssignmentRecord.builder()
+                .target(text(kept.get("target")))
+                .assigned(assigned)
+                .responsibility(text(kept.get("responsibility")))
+                .build());
+        profile.setCheckedRecordKinds(appended(profile.getCheckedRecordKinds(),
+                List.of(CompanyRecordKind.ASSIGNMENT.name())));
+    }
+
+    /**
+     * Whether the network and the device are the person's usual ones, each seen on more than one day (on every day of a
+     * baseline of one day), and the session changed neither.
+     */
+    private static boolean fromTheUsualOrigin(CanonicalSecurityContext context) {
+        CanonicalSecurityContext.SessionNarrativeProfile session = context.getSessionNarrativeProfile();
+        if (context.getDecisionFacts() == null || (session != null
+                && (text(session.getSessionDeviceChange()) != null || text(session.getSessionNetworkChange()) != null))) {
+            return false;
+        }
+        return Stream.of(DeviationDimension.NETWORK, DeviationDimension.DEVICE)
+                .allMatch(dimension -> context.getDecisionFacts().deviations().stream()
+                        .anyMatch(compared -> compared.dimension() == dimension && compared.compared()
+                                && !compared.different() && compared.observed() != null
+                                && compared.observed().days() >= Math.min(2, compared.observed().ofDays())));
     }
 
     /** The tenant's rules and networks, else the deployment's own; the kinds both integrate. */
@@ -297,6 +405,20 @@ public class CompanyRecordsContextProvider implements FrictionContextProvider {
             }
             List<CompanyPolicy> policies = applying.stream().map(this::policy).toList();
             apply(context, policies);
+        }
+
+        /** The zone of the request's network alone, or null when the company states none. */
+        @Nullable
+        String networkZone() {
+            network();
+            return zone;
+        }
+
+        /** The assignment to the request's target alone, or null without a target or the company's assignments. */
+        @Nullable
+        AssignmentRecord targetAssignment() {
+            return request.target() != null && integrated.contains(CompanyRecordKind.ASSIGNMENT)
+                    ? assignment(request.target()) : null;
         }
 
         private boolean looksUp(Set<CompanyRecordKind> consulted, CompanyRecordKind kind) {

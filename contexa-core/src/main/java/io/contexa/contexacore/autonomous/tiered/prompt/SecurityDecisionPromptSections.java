@@ -16,6 +16,7 @@
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
 import io.contexa.contexacommon.cache.ContexaCaffeine;
+import io.contexa.contexacore.autonomous.company.CompanyRecordsContextProvider;
 import io.contexa.contexacore.autonomous.context.support.PastDeniedDecisions;
 import io.contexa.contexacore.autonomous.context.support.PastRecordCounts;
 import io.contexa.contexacommon.domain.TruthValues;
@@ -413,7 +414,8 @@ public class SecurityDecisionPromptSections {
             canonical.setConclusionFacts(canonical.getDecisionFacts());
         }
         // The prompt states the decision facts as records and comparisons; the sealed context keeps them.
-        restateDecisionFactsAsRecords(buildContext, !isArgumentOriginExcerptIsolated());
+        restateDecisionFactsAsRecords(buildContext, !isArgumentOriginExcerptIsolated(),
+                kit.features());
         PromptGovernanceDescriptorResolution governanceResolution =
                 resolvePromptGovernanceDescriptor(selected.bundle().descriptor(), runtimeResolutionContext);
         long governanceDescriptorMicros = elapsedMicros(descriptorStartedNanos);
@@ -1380,17 +1382,25 @@ public class SecurityDecisionPromptSections {
     /**
      * The decision facts of a v21 prompt, computed again in the records notation from the same context and
      * evidence. The comparisons and record checks are the same as before; only their lines leave the core's
-     * conclusions out, so the sealed context keeps the facts the v21 prompt stated.
+     * conclusions out, so the sealed context keeps the facts the v21 prompt stated. A version that reads the company's
+     * own words of a rule has them on its Policy line, and when no rule is about the request, that none is, the zone of
+     * the request's network and, for sensitive data from the usual network and device, the person's assignment. The facts
+     * the core computed before say whether the network and the device are the usual ones.
      */
     private static void restateDecisionFactsAsRecords(SecurityPromptBuildContext buildContext,
-                                                      boolean inlineArgumentOriginExcerpt) {
+                                                      boolean inlineArgumentOriginExcerpt,
+                                                      SecurityDecisionVersionFeatures features) {
         CanonicalSecurityContext canonical = buildContext != null ? buildContext.getCanonicalSecurityContext() : null;
         if (canonical == null) {
             return;
         }
+        if (features.policyStatements()) {
+            CompanyRecordsContextProvider.stateNetworkZone(canonical);
+            CompanyRecordsContextProvider.stateAssignment(canonical);
+        }
         canonical.setDecisionFacts(DecisionFactsResolver.resolve(canonical, buildContext.getLearningContextEvidence(),
                 EventTimeZone.of(buildContext.getEvent()), DecisionFactsResolver.Notation.RECORDS,
-                inlineArgumentOriginExcerpt));
+                inlineArgumentOriginExcerpt, features.policyStatements(), features.sessionOutcomes()));
     }
 
     boolean isArgumentOriginExcerptIsolated() {
@@ -1417,11 +1427,14 @@ public class SecurityDecisionPromptSections {
         PromptDictionaryRenderer renderer = kit.renderer();
         List<PromptDictionaryEntry> entries = kit.entries();
         PromptEntryValues values = SecurityDecisionPromptValues.of(this, context, renderer.values(),
-                EventTimeZone.of(context.getEvent()));
+                EventTimeZone.of(context.getEvent()), kit.features());
         // The blocks the version's organization added stand at their places in every drawing, the
         // ones the budget counts as well; they are no entries, so the budget takes none of them out.
         Map<PromptBlock, List<String>> organizationBlocks = kit.firstPassOrganizationBlocks();
-        Set<PromptDictionaryEntry> withheld = new LinkedHashSet<>();
+        // A fact another line accounts for is no unknown fact; it is no entry the budget takes out either.
+        Set<PromptDictionaryEntry> accountedFor = SecurityDecisionPromptValues.accountedFor(
+                context.getCanonicalSecurityContext(), entries);
+        Set<PromptDictionaryEntry> withheld = new LinkedHashSet<>(accountedFor);
         PromptDictionaryRendering rendering = renderer.render(values, withheld, organizationBlocks);
         List<PromptOmissionRecord> trimmed = new ArrayList<>();
         Integer trimmedTotal = null;
@@ -1434,8 +1447,8 @@ public class SecurityDecisionPromptSections {
             List<PromptDictionaryEntry> taken = PromptBudgetTrim.withhold(
                     PromptBudgetTrim.order(entries, drawnEntries(full, entries)),
                     candidate -> estimator.estimate(modelHint, systemText,
-                            renderer.render(values, candidate, organizationBlocks).text(), budgetProfile)
-                            .budgetExceeded());
+                            renderer.render(values, union(candidate, accountedFor), organizationBlocks).text(),
+                            budgetProfile).budgetExceeded());
             PromptTokenEstimate estimate = estimator.estimate(modelHint, systemText, full.text(), budgetProfile);
             for (PromptDictionaryEntry entry : taken) {
                 withheld.add(entry);
@@ -1545,6 +1558,12 @@ public class SecurityDecisionPromptSections {
                     ? new SecondPass(firstUserPrompt, firstVerdict, firstPastRecordsState)
                     : null;
         }
+    }
+
+    private static Set<PromptDictionaryEntry> union(Set<PromptDictionaryEntry> first, Set<PromptDictionaryEntry> second) {
+        Set<PromptDictionaryEntry> both = new LinkedHashSet<>(first);
+        both.addAll(second);
+        return both;
     }
 
     /** The dictionary entries a rendering drew, by the labels of its lines. */
@@ -1969,11 +1988,13 @@ public class SecurityDecisionPromptSections {
                     (template, context) -> template.buildDecisionSectionV1(context)));
 
     /**
-     * The dictionary a version draws its user prompt with: its renderer, entries, slot plans and layout name, and the
-     * blocks the version's organization added, drawn, by the block of the engine they follow.
+     * The dictionary a version draws its user prompt with: its renderer, entries, slot plans and layout name, what the
+     * version asks its lines to state, and the blocks the version's organization added, drawn, by the block of the
+     * engine they follow.
      */
     record DictionaryKit(PromptDictionaryRenderer renderer, List<PromptDictionaryEntry> entries,
                          PromptDictionarySlotPlanProvider slotPlans, String layoutName,
+                         SecurityDecisionVersionFeatures features,
                          Map<PromptBlock, List<String>> organizationBlocks) {
 
         /**
@@ -1999,11 +2020,12 @@ public class SecurityDecisionPromptSections {
     /** The dictionary of the bundle; a v1.0 version with the decision rules states their conclusion lines. */
     private DictionaryKit dictionaryKit(AssembledPrompt version) {
         Map<PromptBlock, List<String>> organizationBlocks = SecurityDecisionPromptDocument.organizationBlocks(version);
-        return SecurityDecisionVersionFeatures.of(version).conclusionLines()
+        SecurityDecisionVersionFeatures features = SecurityDecisionVersionFeatures.of(version);
+        return features.conclusionLines()
                 ? new DictionaryKit(v1RulesDictionaryRenderer, SecurityDecisionPromptDictionary.V1_RULES_ENTRIES,
-                v1RulesDictionarySlotPlans, USER_PROMPT_LAYOUT_V1, organizationBlocks)
+                v1RulesDictionarySlotPlans, USER_PROMPT_LAYOUT_V1, features, organizationBlocks)
                 : new DictionaryKit(v1DictionaryRenderer, SecurityDecisionPromptDictionary.V1_ENTRIES,
-                v1DictionarySlotPlans, USER_PROMPT_LAYOUT_V1, organizationBlocks);
+                v1DictionarySlotPlans, USER_PROMPT_LAYOUT_V1, features, organizationBlocks);
     }
 
     String buildUserProfileNarrative(SecurityEvent event, DetectedPatterns patterns,

@@ -90,6 +90,8 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
      * Redis on the class path, which a standalone deployment may not have.
      */
     private static final Duration SESSION_RECORDS_TTL = Duration.ofHours(24);
+    /** A passed step-up is told for as long as the challenge it answered: the session's decisions hold that one. */
+    private static final Duration CHALLENGE_VERIFIED_TTL = SESSION_RECORDS_TTL;
     private static final Duration SESSION_ACTIVITY_TTL = Duration.ofMinutes(10);
     private static final Duration SESSION_RISK_TTL = Duration.ofHours(1);
     private static final Duration USER_ACTIVITY_TTL = Duration.ofMinutes(10);
@@ -157,7 +159,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
         this.loginFailures = ExpiringKeySpace.<ConcurrentSkipListSet<Long>>builder(clock)
                 .bound(LoginFailureRecording.MAX_KEYS).evictWith(this::evictLoginFailures).build();
         this.mfaVerifiedAt = ExpiringKeySpace.<Long>builder(clock).ttl(MFA_VERIFIED_TTL).bound(MAX_SESSION_ENTRIES).build();
-        this.challengeVerifiedAt = ExpiringKeySpace.<Long>builder(clock).ttl(MFA_VERIFIED_TTL).bound(MAX_SESSION_ENTRIES).build();
+        this.challengeVerifiedAt = ExpiringKeySpace.<Long>builder(clock).ttl(CHALLENGE_VERIFIED_TTL).bound(MAX_SESSION_ENTRIES).build();
         this.accountDeletions = ExpiringKeySpace.<Instant>builder(clock).bound(MAX_SESSION_ENTRIES).build();
         this.userSessions = ExpiringKeySpace.<Set<String>>builder(clock).ttl(userSessionsTtl)
                 .bound(MAX_SESSION_ENTRIES).build();

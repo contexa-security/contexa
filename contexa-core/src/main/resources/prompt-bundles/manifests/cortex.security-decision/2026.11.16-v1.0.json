@@ -1,21 +1,21 @@
 {
   "promptKey" : "cortex.security-decision",
   "bundleVersion" : "2026.11.16-v1.0",
-  "bundleHash" : "8a821c6c39a20fa7636f661300e527ef85e3756a87835bea21577478a26a88af",
+  "bundleHash" : "ad247f7e8abcde5b4eb93bfaa43203dd64ee95e293f25c5e24ce57004a225f29",
   "elements" : [ {
     "id" : "B1",
     "state" : "PRESENT",
-    "hash" : "ef2ba0d7b16a0daca30f796d21c5f9e33470992d44e60e9afa962f44e17ec5a0",
+    "hash" : "176a0a21a071f576f2ee9d1b8404b356cf10555bd1b65f03633c69723b96f471",
     "detail" : "rendered system text of the L1 and L2 budget profiles"
   }, {
     "id" : "B2",
     "state" : "PRESENT",
-    "hash" : "828464acb4b9d15419beed8c8a3d69dd2e8b3df6d901fbdf0ae46fcf28aa3d47",
+    "hash" : "5dd4d11d3ec4a96242260181d749a9de58ab731013faa8e97bffec3dc56d3b4c",
     "detail" : "prompt dictionary v1.0: every entry with all its fields, the block header labels and the block titles"
   }, {
     "id" : "B3",
     "state" : "PRESENT",
-    "hash" : "e77c493ddfe63c87f195b6160680d8a68aa5c8305a1fc05656af9a0b587e0be1",
+    "hash" : "322f9b4881bb523b738975d8af992b8e2ac85346057c54896e130d77983c1180",
     "detail" : "golden render digest: 27 cases x L1/L2 and 24 second passes, inputs 165fcd4d2f5dded94f8af9073cbd76b72774b20999b8c96e42b0cd9a0821a89e"
   }, {
     "id" : "B4",
@@ -30,7 +30,7 @@
   }, {
     "id" : "B6",
     "state" : "PRESENT",
-    "hash" : "204025f7950a326a5b48e20be51329ccbe63e91db2636825d8efed438e93a8b9",
+    "hash" : "791cc074095c04e2077caa237a95fffc531694ace77b42b1d58ed31ae7a5a11b",
     "detail" : "v1.0 response check sources: the v21 check, the past record claim, the boundaries and the floors, and the fallback actions, read through the short answer's adapter"
   }, {
     "id" : "B7",

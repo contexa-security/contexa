@@ -58,6 +58,7 @@ import java.time.ZoneId;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -69,6 +70,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Fills the v20 dictionary entries of one request from the prompt's build context. Each entry gets the facts the
@@ -98,18 +100,30 @@ final class SecurityDecisionPromptValues {
     private static final Pattern CATEGORY_TOKEN = Pattern.compile(CATEGORY_TOKEN_FORM);
     /** A time of the event clock ({@code 03:17}) or a compared hour ({@code time 03 }) in a decision fact. */
     private static final Pattern ON_THE_CLOCK = Pattern.compile("\\b\\d{2}:\\d{2}\\b|\\btime \\d{2} ");
+    /** The outcome of a session's decision that asked for an extra check. */
+    private static final String CHALLENGED = "CHALLENGE";
+    /** How an agent's request ended that ran under the challenge in force. */
+    private static final String CONFIRMED_AND_RUN = "run, confirmed by the accountable person";
+    /** The facts of the company's records a rule can ask for. */
+    private static final Set<String> RECORD_ENTRIES = Set.of(DecisionFactsResolver.APPROVAL,
+            DecisionFactsResolver.ASSIGNMENT, DecisionFactsResolver.TICKET, DecisionFactsResolver.ON_CALL,
+            DecisionFactsResolver.TRAVEL);
 
     private SecurityDecisionPromptValues() {
     }
 
+    /**
+     * @param features what the version the prompt is drawn with asks its lines to state
+     */
     static PromptEntryValues of(SecurityDecisionPromptSections sections, SecurityPromptBuildContext context,
-                                PromptEntryValues.Builder values, ZoneId zone) {
+                                PromptEntryValues.Builder values, ZoneId zone,
+                                SecurityDecisionVersionFeatures features) {
         CanonicalSecurityContext canonical = context.getCanonicalSecurityContext();
         LearningContextEvidence evidence = context.getLearningContextEvidence();
         Instant at = requestTime(context.getEvent(), canonical);
         values.timeZone(zone);
         userBaseline(sections, context, canonical, evidence, at, zone, values);
-        session(context, canonical, at, zone, values);
+        session(context, canonical, at, zone, values, features);
         request(context, canonical, evidence, at, zone, values);
         decisionFacts(sections, context, canonical, at, values);
         pastRecords(sections, context, evidence, values);
@@ -121,6 +135,21 @@ final class SecurityDecisionPromptValues {
             values.unknown(PromptBlock.valueOf(key.substring(0, dot)), key.substring(dot + 1));
         }
         return values.build();
+    }
+
+    /**
+     * The entries that have no value and are no unknown fact, because another line says why: the company records no rule
+     * asked for, which the records looked up line names (shared with the inspector). The assignment has a value when the
+     * version states it all the same.
+     */
+    static Set<PromptDictionaryEntry> accountedFor(CanonicalSecurityContext canonical,
+                                                   List<PromptDictionaryEntry> entries) {
+        if (!V1LineValues.noRecordAskedFor(canonical)) {
+            return Set.of();
+        }
+        return entries.stream().filter(entry -> entry.block() == FACTS && RECORD_ENTRIES.contains(entry.name())
+                        && canonical.getDecisionFacts().fact(entry.name()).isEmpty())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     private static void userBaseline(SecurityDecisionPromptSections sections, SecurityPromptBuildContext context,
@@ -171,7 +200,8 @@ final class SecurityDecisionPromptValues {
     }
 
     private static void session(SecurityPromptBuildContext context, CanonicalSecurityContext canonical, Instant at,
-                                ZoneId zone, PromptEntryValues.Builder values) {
+                                ZoneId zone, PromptEntryValues.Builder values,
+                                SecurityDecisionVersionFeatures features) {
         CanonicalSecurityContext.Session session = canonical != null ? canonical.getSession() : null;
         CanonicalSecurityContext.SessionNarrativeProfile narrative =
                 canonical != null ? canonical.getSessionNarrativeProfile() : null;
@@ -184,7 +214,8 @@ final class SecurityDecisionPromptValues {
         if (session != null) {
             Instant verified = parseInstant(session.getChallengeVerifiedAt());
             if (verified != null) {
-                clockedValue(values, SESSION, "ChallengeVerified", challengeVerified(verified, at, zone));
+                clockedValue(values, SESSION, "ChallengeVerified", features.checkedRequest()
+                        ? passedCheck(canonical, at, zone) : challengeVerified(verified, at, zone));
             }
             values.value(SESSION, "RecentMfaElsewhere",
                     mfaElsewhere(parseInstant(session.getRecentMfaElsewhereAt()), at));
@@ -199,19 +230,20 @@ final class SecurityDecisionPromptValues {
         if (v1(values) && (session == null || session.getFailedLoginAttempts() == null)) {
             values.value(SESSION, "FailedLogins", V1LineValues.hostFailureCount(context.getEvent()));
         }
-        // v1.0: whether the host saw the session's requests come in a burst.
+        // v1.0: whether the session's requests came in a burst.
         if (values.has(SESSION, "BurstPattern")) {
             values.value(SESSION, "BurstPattern", V1LineValues.burstPattern(narrative));
         }
-        // v1.0: the host's own counts of the user's recent challenges, blocks and escalations.
-        if (values.has(SESSION, "HostDecisionCounts")) {
-            values.value(SESSION, "HostDecisionCounts",
-                    V1LineValues.hostDecisionCounts(session, canonical != null ? canonical.getFrictionProfile() : null));
+        // v1.0: the recent challenges, blocks and escalations of the user, with who counted them.
+        if (values.has(SESSION, "RecentDecisionCounts")) {
+            values.value(SESSION, "RecentDecisionCounts", V1LineValues.recentDecisionCounts(session, narrative,
+                    canonical != null ? canonical.getFrictionProfile() : null, features.sessionOutcomes()));
         }
         // Without the session's decision history its requests are named unknown by withoutSource.
         if (narrative != null && narrative.getSessionDecisions() != null) {
-            values.value(SESSION, "RequestsInSession",
-                    requestsInSession(narrative.getSessionDecisions(), currentTarget(canonical), at, zone));
+            values.value(SESSION, "RequestsInSession", features.sessionOutcomes()
+                    ? requestsWithOutcomes(canonical, at, zone)
+                    : requestsInSession(narrative.getSessionDecisions(), currentTarget(canonical), at, zone));
             // What an agent did so far in its session; a v21 entry only, a person's request has no line.
             if (values.has(SESSION, "DelegationActivity")) {
                 values.value(SESSION, "DelegationActivity", AgentLineValues.delegationActivity(canonical, at));
@@ -345,7 +377,7 @@ final class SecurityDecisionPromptValues {
         if (!v1(values) || canonical == null) {
             return;
         }
-        values.value(FACTS, "RecordsLookedUp", V1LineValues.recordsLookedUp(canonical.getFrictionProfile()));
+        values.value(FACTS, "RecordsLookedUp", V1LineValues.recordsLookedUpFor(canonical));
         values.value(FACTS, "ScopeDenied", V1LineValues.scopeDenied(canonical.getRoleScopeProfile()));
         values.value(FACTS, "ScopeHabits", V1LineValues.scopeHabits(canonical.getRoleScopeProfile()));
         CanonicalSecurityContext.Delegation delegation = canonical.getDelegation();
@@ -1205,6 +1237,44 @@ final class SecurityDecisionPromptValues {
     }
 
     /**
+     * {@code at 14:23 (1 min before this request), passed in this session from the network address and device of this
+     * request; the check the READ of this target at 14:22 (2 min before this request) asked for}: the passed check with
+     * what the engine knows of it. That it was passed from here is said only of the check the engine keeps for this
+     * session, address and client, at its time; the request is the last one challenged before it, and is left out when the
+     * session holds none (shared with the inspector). Null without a passed check.
+     */
+    static String passedCheck(CanonicalSecurityContext canonical, Instant at, ZoneId zone) {
+        CanonicalSecurityContext.Session session = canonical != null ? canonical.getSession() : null;
+        Instant stated = session != null ? parseInstant(session.getChallengeVerifiedAt()) : null;
+        if (stated == null) {
+            return null;
+        }
+        Instant here = parseInstant(session.getChallengeVerifiedInContextAt());
+        Instant passed = here != null ? here : stated;
+        return challengeVerified(passed, at, zone) + (here != null
+                ? ", passed in this session from the network address and device of this request" : "")
+                + sessionDecisions(canonical).stream()
+                .filter(decision -> decision.at() != null && !decision.at().isAfter(passed)
+                        && CHALLENGED.equalsIgnoreCase(decision.outcome()))
+                .max(Comparator.comparing(SessionDecisionRecord::at))
+                .map(decision -> "; the check the " + firstText(decision.actionFamily(), decision.method(), "request")
+                        + (decision.target() != null ? " of " + whichTarget(decision, canonical) : "")
+                        + " at " + clock(decision.at(), zone) + relative(decision.at(), at) + " asked for")
+                .orElse("");
+    }
+
+    /** The session's earlier requests, each with its target when its path is known to have one. */
+    private static List<SessionDecisionRecord> sessionDecisions(CanonicalSecurityContext canonical) {
+        CanonicalSecurityContext.SessionNarrativeProfile narrative = canonical.getSessionNarrativeProfile();
+        return SessionDecisionRecord.withTargets(narrative != null ? narrative.getSessionDecisions() : null,
+                canonical.getResource() != null ? canonical.getResource().getRequestPath() : null, currentTarget(canonical));
+    }
+
+    private static String whichTarget(SessionDecisionRecord decision, CanonicalSecurityContext canonical) {
+        return decision.target().equals(currentTarget(canonical)) ? "this target" : "another target";
+    }
+
+    /**
      * {@code MFA completed in another session 2 h before this request}; null without both times (shared with the
      * inspector).
      */
@@ -1284,6 +1354,21 @@ final class SecurityDecisionPromptValues {
 
     static String requestsInSession(List<SessionDecisionRecord> decisions, String currentTarget, Instant at,
                                     ZoneId zone) {
+        return requestsInSession(decisions, currentTarget, at, zone, false);
+    }
+
+    /**
+     * The list of {@link #requestsInSession(List, String, Instant, ZoneId)} with each request no decision was made on
+     * told from one that was decided: {@code 14:22 (2 min before this request) READ this target -> held by the CHALLENGE
+     * in force}, and {@code -> run, confirmed by the accountable person} for an agent's request that ran under it. The
+     * target of a held one is that of another request of the same path (shared with the inspector).
+     */
+    static String requestsWithOutcomes(CanonicalSecurityContext canonical, Instant at, ZoneId zone) {
+        return requestsInSession(sessionDecisions(canonical), currentTarget(canonical), at, zone, true);
+    }
+
+    private static String requestsInSession(List<SessionDecisionRecord> decisions, String currentTarget, Instant at,
+                                            ZoneId zone, boolean outcomes) {
         List<PromptListItem> items = new ArrayList<>();
         for (SessionDecisionRecord decision : decisions) {
             if (decision == null) {
@@ -1302,7 +1387,10 @@ final class SecurityDecisionPromptValues {
             if (decision.items() != null) {
                 parts.add(number(decision.items()) + " items");
             }
-            String text = String.join(" ", parts) + " -> " + firstText(decision.outcome(), "UNKNOWN");
+            String text = String.join(" ", parts) + " -> "
+                    + (outcomes && decision.heldInForce() ? "held by the " + decision.outcome() + " in force"
+                    : outcomes && decision.confirmedAndRun() ? CONFIRMED_AND_RUN
+                    : firstText(decision.outcome(), "UNKNOWN"));
             items.add(PromptListItem.ranked(text, decision.at() != null ? decision.at().toEpochMilli() : 0L));
         }
         if (items.isEmpty()) {

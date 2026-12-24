@@ -53,7 +53,9 @@ public class VerificationLearningService {
     public static final String VERIFIED_BY = "verifiedBy";
     /** The metadata of a learned request that gives the weight it is learned at. */
     public static final String VERIFICATION_WEIGHT = "verificationWeight";
-    static final String STEP_UP_REASONING = "Allowed after the user passed the step-up verification the decision "
+    /** Before the confirmation id a stopped request's facts are kept by while its accountable person is asked. */
+    private static final String CONFIRMATION_PREFIX = "confirmation:";
+    static final String STEP_UP_REASONING ="Allowed after the user passed the step-up verification the decision "
             + "asked for; the request is learned at a reduced weight";
     private static final double DEFAULT_WEIGHT = 0.5;
     private static final Set<ZeroTrustAction> HELD = EnumSet.of(
@@ -119,7 +121,10 @@ public class VerificationLearningService {
     public Optional<SecurityEvent> take(String userId, String requestId, Verification verification) {
         Optional<SecurityEvent> held = takeHeld(userId, requestId);
         held.ifPresent(event -> {
-            recordOutcome(event, verification);
+            if (verification != null) {
+                recordOutcome(event, verification == Verification.STEP_UP
+                        ? PastDeniedDecisions.VERIFIED_BY_STEP_UP : PastDeniedDecisions.RELEASED_BY_ADMINISTRATOR);
+            }
             event.addMetadata(VERIFIED_BY, verification != null ? verification.name() : null);
             event.addMetadata(VERIFICATION_WEIGHT, weight());
         });
@@ -127,17 +132,48 @@ public class VerificationLearningService {
     }
 
     /**
-     * Writes how the decision that stopped the request ended on its record: verified by the step-up or released
-     * by an administrator. The record is the one of the request's own event, whatever kind it was stored as. The
-     * outcome is first kept by the event, so a record stored after this still takes it when it is stored.
+     * An agent's request a CHALLENGE decided on it stopped, and its accountable person is asked to confirm that very
+     * request: the facts kept for it are kept by the confirmation from now on. A confirmation of a request the challenge
+     * in force stopped later says nothing about the decision, so nothing is kept for one.
+     *
+     * @param requestId the server's own id of the stopped request, never one the caller sent
      */
-    private void recordOutcome(SecurityEvent event, Verification verification) {
-        Object heldEventId = event.getMetadata() != null ? event.getMetadata().get(HeldRequestRecords.HELD_EVENT_ID) : null;
-        if (verification == null || heldEventId == null) {
+    public void awaitConfirmation(String userId, String requestId, String confirmationId) {
+        if (dataStore == null || !StringUtils.hasText(userId) || !StringUtils.hasText(requestId)
+                || !StringUtils.hasText(confirmationId)) {
             return;
         }
-        String outcome = verification == Verification.STEP_UP
-                ? PastDeniedDecisions.VERIFIED_BY_STEP_UP : PastDeniedDecisions.RELEASED_BY_ADMINISTRATOR;
+        try {
+            String record = dataStore.takeVerificationLearning(userId.trim(), requestId);
+            if (record != null) {
+                dataStore.holdVerificationLearning(userId.trim(), CONFIRMATION_PREFIX + confirmationId, record);
+            }
+        } catch (Exception e) {
+            log.error("Failed to keep a stopped request by its confirmation: userId={}", userId, e);
+        }
+    }
+
+    /**
+     * The accountable person confirmed the request and it is let through: the record of the decision that stopped it says
+     * so. It is not learned: the person let one request through and did not vouch for the agent's usual behaviour.
+     */
+    public void confirmed(String userId, String confirmationId) {
+        if (StringUtils.hasText(confirmationId)) {
+            takeHeld(userId, CONFIRMATION_PREFIX + confirmationId).ifPresent(event ->
+                    recordOutcome(event, PastDeniedDecisions.CONFIRMED_BY_ACCOUNTABLE_PERSON));
+        }
+    }
+
+    /**
+     * Writes how the decision that stopped the request ended on its record ({@link PastDeniedDecisions#OUTCOME_KEY}).
+     * The record is the one of the request's own event, whatever kind it was stored as. The outcome is first kept by the
+     * event, so a record stored after this still takes it when it is stored.
+     */
+    private void recordOutcome(SecurityEvent event, String outcome) {
+        Object heldEventId = event.getMetadata() != null ? event.getMetadata().get(HeldRequestRecords.HELD_EVENT_ID) : null;
+        if (heldEventId == null) {
+            return;
+        }
         if (dataStore != null) {
             try {
                 dataStore.recordVerificationOutcome(heldEventId.toString(), outcome);

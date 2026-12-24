@@ -79,13 +79,14 @@ class SecurityZeroTrustPropertiesTest {
         SecurityZeroTrustProperties bound = new Binder(new MapConfigurationPropertySource(Map.of(
                 "contexa.security.zerotrust.baseline.promotion.enabled", "false",
                 "contexa.security.zerotrust.baseline.promotion.min-resource-class", "CRITICAL",
+                "contexa.security.zerotrust.baseline.promotion.origin-min-resource-class", "SENSITIVE",
                 "contexa.security.zerotrust.baseline.promotion.min-observations", "3",
                 "contexa.security.zerotrust.baseline.promotion.min-distinct-days", "4",
                 "contexa.security.zerotrust.baseline.promotion.verified-promotes", "false")))
                 .bind("contexa.security.zerotrust", SecurityZeroTrustProperties.class).get();
 
         assertThat(bound.getBaseline().getPromotion().toPolicy())
-                .isEqualTo(new LearningPromotionPolicy.Settings(false, "CRITICAL", 3, 4, false));
+                .isEqualTo(new LearningPromotionPolicy.Settings(false, "CRITICAL", 3, 4, false, true, "SENSITIVE"));
     }
 
     /** The policy-satisfaction rule's floor binds from its key; a review (ESCALATE) by default. */

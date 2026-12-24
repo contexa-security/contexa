@@ -66,6 +66,8 @@ public final class AgentLineValues {
     private static final String DELEGATED_OBJECTIVE = "Delegated objective";
     /** The kind of executing subject the publisher states (CanonicalExecutionEventMetadataSupport). */
     private static final String SUBJECT_KIND = "executionSubjectKind";
+    /** What the delegation line says of an objective that is only a text: where the text is. */
+    private static final String OBJECTIVE_TEXT_NOTE = "text in UNTRUSTED TEXT";
 
     private AgentLineValues() {
     }
@@ -144,7 +146,8 @@ public final class AgentLineValues {
     /**
      * {@code agent report-agent for alice, chain depth 1, objective REPORTING, allowed READ on HX-310, expires 3 h after
      * this request, proof signed token claim and delegation record, drift no (Current action family is listed ...)}:
-     * the delegation of a delegated request, or null. The objective's free text is not in it.
+     * the delegation of a delegated request, or null. The objective's free text is not in it: an objective that is only a
+     * text reads {@code objective text in UNTRUSTED TEXT}, where the text is drawn.
      */
     @Nullable
     public static String delegation(@Nullable CanonicalSecurityContext context, @Nullable Instant at) {
@@ -168,7 +171,8 @@ public final class AgentLineValues {
         return "agent " + orNotStated(delegation.getAgentId())
                 + " for " + orNotStated(delegator)
                 + ", chain depth " + depth
-                + ", objective " + orNotStated(firstText(delegation.getObjectiveFamily(), delegation.getObjectiveId()))
+                + ", objective " + orNotStated(firstText(delegation.getObjectiveFamily(), delegation.getObjectiveId(),
+                delegationObjective(context) != null ? OBJECTIVE_TEXT_NOTE : null))
                 + ", allowed " + listed(delegation.getAllowedOperations(), "any operation")
                 + " on " + listed(delegation.getAllowedResources(), "any resource")
                 + ", expires " + (expires != null ? expires : "not stated")
@@ -223,7 +227,7 @@ public final class AgentLineValues {
             if (StringUtils.hasText(decision.target())) {
                 targets.add(decision.target().trim());
             }
-            if (!SessionExports.ran(decision)) {
+            if (SessionExports.refused(decision)) {
                 refused++;
             }
             if (decision.at() != null && (first == null || decision.at().isBefore(first))) {

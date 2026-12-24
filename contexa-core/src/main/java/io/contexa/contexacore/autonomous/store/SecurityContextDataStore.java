@@ -400,8 +400,10 @@ public interface SecurityContextDataStore {
 
     /**
      * Keeps that the user passed the step-up of a CHALLENGE in this context (the session, its address and its
-     * client), at the given time on the request clock, for as long as the user's MFA mark lasts. Unlike that mark it is
-     * a fact of the context: only a request of the same context is told it passed.
+     * client), at the given time on the request clock, for as long as the session's decisions are kept: they hold the
+     * challenge it answered, and a challenge told without its answer reads as one never passed. Unlike the user's MFA
+     * mark it is a fact of the context: only a request of the same context is told it passed. It is told to the judge
+     * with its time and lets no request on by itself.
      */
     default void markChallengeVerified(String userId, String contextBindingHash, Instant verifiedAt) {
     }

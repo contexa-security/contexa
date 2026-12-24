@@ -375,6 +375,31 @@ class SecurityDecisionPostProcessorTest {
         }
     }
 
+    /**
+     * An asynchronous request runs while it is judged: the CHALLENGE that comes after it asks nobody for a check of this
+     * request, and its record says that the request had run. A request the decision came before has no such mark.
+     */
+    @Test
+    @DisplayName("The record of a challenge says when its request had run before the decision")
+    void theRecordOfAChallengeSaysWhenItsRequestHadRunBeforeTheDecision() {
+        SecurityDecisionPostProcessor processor = new SecurityDecisionPostProcessor(dataStore, unifiedVectorService);
+        SecurityDecision challenge = SecurityDecision.builder().action(ZeroTrustAction.CHALLENGE).riskScore(0.6)
+                .confidence(0.8).reasoning("A new hour").build();
+        for (String outcome : List.of("COMPLETED", "FAILED", "NOT_RUN")) {
+            SecurityEvent event = SecurityEvent.builder().eventId("event-" + outcome).userId("alice")
+                    .timestamp(LocalDateTime.of(2026, 9, 22, 13, 29).atZone(ZoneId.systemDefault()).toInstant()).build();
+            event.addMetadata("requestPath", "/api/projects/PLM-OPS");
+            event.addMetadata("httpMethod", "GET");
+            event.addMetadata("methodExecutionOutcome", outcome);
+            processor.storeInVectorDatabase(event, challenge);
+        }
+
+        ArgumentCaptor<Document> stored = ArgumentCaptor.forClass(Document.class);
+        verify(unifiedVectorService, times(3)).storeDocument(stored.capture());
+        assertThat(stored.getAllValues()).extracting(document ->
+                document.getMetadata().get(PastDeniedDecisions.RAN_BEFORE_DECISION_KEY)).containsExactly(true, true, null);
+    }
+
     /** The record of an event as the post processor stores it: its document type and its event id. */
     private static Document stored(String type, String eventId) {
         Map<String, Object> metadata = new HashMap<>();
@@ -569,7 +594,7 @@ class SecurityDecisionPostProcessorTest {
         doNothing().when(unifiedVectorService).storeDocument(any(Document.class));
 
         processor.storeInVectorDatabase(decidedEvent("event-held-001", "CRITICAL"), allowed);
-        processor.storeInVectorDatabase(decidedEvent("event-usual-001", "NORMAL"), allowed);
+        processor.storeInVectorDatabase(decidedEvent("event-usual-001", "PUBLIC"), allowed);
         processor.setLearningPromotionSettings(new LearningPromotionPolicy.Settings(false, "SENSITIVE", 2, 2, true));
         processor.storeInVectorDatabase(decidedEvent("event-off-001", "CRITICAL"), allowed);
 
@@ -597,8 +622,8 @@ class SecurityDecisionPostProcessorTest {
         doNothing().when(unifiedVectorService).storeDocument(any(Document.class));
 
         processor.storeInVectorDatabase(asAgent(decidedEvent("event-q-001", "CRITICAL"), "agt-q", null), allowed);
-        processor.storeInVectorDatabase(asAgent(decidedEvent("event-q-002", "NORMAL"), "agt-d", "DLG-Q"), allowed);
-        processor.storeInVectorDatabase(asAgent(decidedEvent("event-q-003", "NORMAL"), "agt-d", "DLG-OK"), allowed);
+        processor.storeInVectorDatabase(asAgent(decidedEvent("event-q-002", "PUBLIC"), "agt-d", "DLG-Q"), allowed);
+        processor.storeInVectorDatabase(asAgent(decidedEvent("event-q-003", "PUBLIC"), "agt-d", "DLG-OK"), allowed);
 
         ArgumentCaptor<Document> documents = ArgumentCaptor.forClass(Document.class);
         verify(unifiedVectorService, times(3)).storeDocument(documents.capture());

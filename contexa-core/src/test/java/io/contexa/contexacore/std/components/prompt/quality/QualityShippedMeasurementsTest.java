@@ -85,8 +85,8 @@ class QualityShippedMeasurementsTest {
     }
 
     /**
-     * The product ships the measurement of release v1.1.0 taken the product's way, on the
-     * default case set this build ships, three runs of every case; it is of the content the build draws for v1.1.0.
+     * The product ships the measurement of release v1.2.0 taken the product's way, on the
+     * default case set this build ships, three runs of every case; it is of the content the build draws for v1.2.0.
      */
     @Test
     @DisplayName("The product ships the measurement of its latest release on the default set")
@@ -96,11 +96,11 @@ class QualityShippedMeasurementsTest {
 
         List<QualityShippedMeasurements.Shipped> shipped = QualityShippedMeasurements.contexa().all();
 
-        assertThat(release.release()).isEqualTo("v1.1.0");
+        assertThat(release.release()).isEqualTo("v1.2.0");
         assertThat(shipped).hasSize(1);
         QualityShippedMeasurements.Shipped measured = shipped.get(0);
         assertThat(measured.prompt()).isEqualTo(SecurityDecisionPromptDocument.PROMPT);
-        assertThat(measured.release()).isEqualTo("v1.1.0");
+        assertThat(measured.release()).isEqualTo("v1.2.0");
         assertThat(measured.versionContentHash()).isEqualTo(release.contentHash());
         assertThat(measured.caseSetVersion()).isEqualTo(defaults.version());
         assertThat(measured.repeats()).isEqualTo(3);

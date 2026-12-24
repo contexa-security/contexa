@@ -33,10 +33,18 @@ import java.util.concurrent.ConcurrentHashMap;
  *                               the rule names, and it is asked again as the rules ask
  * @param similarCases           the similarity search adds its similar cases to the exact past record lookup
  * @param agentVariesSystemText  a part the version draws has its own text for an agent's request
+ * @param policyStatements       the Policy line states each rule in the company's own words beside its requirement, and
+ *                               when no rule is about the request, that none is; the zone of the network and, for
+ *                               sensitive data, the person's assignment are stated with it
+ * @param checkedRequest         the ChallengeVerified line says from where the check was passed and names the request
+ *                               whose decision asked for it
+ * @param sessionOutcomes        the lines of the session's earlier requests say how each ended: decided, or held by an
+ *                               action already in force
  */
 public record SecurityDecisionVersionFeatures(boolean decisionRules, boolean conclusionLines,
                                               boolean fallbackOnViolation, boolean similarCases,
-                                              boolean agentVariesSystemText) {
+                                              boolean agentVariesSystemText, boolean policyStatements,
+                                              boolean checkedRequest, boolean sessionOutcomes) {
 
     /** The effect of the decision rules: the conclusion lines in the user prompt. */
     public static final String CONCLUSION_LINES = "conclusion-lines";
@@ -44,6 +52,12 @@ public record SecurityDecisionVersionFeatures(boolean decisionRules, boolean con
     public static final String FALLBACK_ON_VIOLATION = "fallback-on-violation";
     /** The effect of the similar case reading: the similarity search runs. */
     public static final String SIMILAR_CASES = "similar-cases";
+    /** The effect of the policy reading: the company's own words of a rule on the Policy line. */
+    public static final String POLICY_STATEMENTS = "policy-statements";
+    /** The effect of the passed check reading: where it was passed and what it answered on the ChallengeVerified line. */
+    public static final String CHECKED_REQUEST = "checked-request";
+    /** The effect of the passed check reading: how the session's earlier requests ended on the lines that state them. */
+    public static final String SESSION_OUTCOMES = "session-outcomes";
 
     static final String DECISION_RULES_PART = "decision-rules";
 
@@ -59,7 +73,9 @@ public record SecurityDecisionVersionFeatures(boolean decisionRules, boolean con
                     .anyMatch(part -> part.whenText().containsKey(SecurityDecisionPromptDocument.AGENT_REQUEST));
             boolean rules = version.systemPart(DECISION_RULES_PART).filter(part -> !part.prepared()).isPresent();
             return new SecurityDecisionVersionFeatures(rules, effects.contains(CONCLUSION_LINES),
-                    effects.contains(FALLBACK_ON_VIOLATION), effects.contains(SIMILAR_CASES), agentVaries);
+                    effects.contains(FALLBACK_ON_VIOLATION), effects.contains(SIMILAR_CASES), agentVaries,
+                    effects.contains(POLICY_STATEMENTS), effects.contains(CHECKED_REQUEST),
+                    effects.contains(SESSION_OUTCOMES));
         });
     }
 }

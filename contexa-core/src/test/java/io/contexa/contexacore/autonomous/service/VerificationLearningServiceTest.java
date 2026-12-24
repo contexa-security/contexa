@@ -51,6 +51,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 /**
@@ -276,6 +277,27 @@ class VerificationLearningServiceTest {
         service.take("alice", "request-early", VerificationLearningService.Verification.STEP_UP);
 
         assertThat(store.verificationOutcome("event-request-early")).isEqualTo(PastDeniedDecisions.VERIFIED_BY_STEP_UP);
+    }
+
+    /** The person let one request of the agent through: the decision's record says so, and nothing is learned from it. */
+    @Test
+    @DisplayName("The accountable person's confirmation of a stopped request is the outcome of its decision")
+    void theAccountablePersonsConfirmationOfAStoppedRequestIsTheOutcomeOfItsDecision() {
+        service.hold(event("request-1"), ZeroTrustAction.CHALLENGE);
+        service.hold(event("request-2"), ZeroTrustAction.CHALLENGE);
+        service.awaitConfirmation("alice", "request-1", "confirmation-1");
+        // Asked for a later request the challenge in force stopped: no decision was made on that one.
+        service.awaitConfirmation("alice", "request-3", "confirmation-3");
+        assertThat(store.verificationOutcome("event-request-1")).as("asked, not confirmed yet").isNull();
+
+        service.confirmed("alice", "confirmation-1");
+        service.confirmed("alice", "confirmation-3");
+        service.confirmed("alice", null);
+
+        assertThat(store.verificationOutcome("event-request-1"))
+                .isEqualTo(PastDeniedDecisions.CONFIRMED_BY_ACCOUNTABLE_PERSON);
+        assertThat(store.verificationOutcome("event-request-2")).as("another request stays unverified").isNull();
+        verifyNoInteractions(learning);
     }
 
     @Test

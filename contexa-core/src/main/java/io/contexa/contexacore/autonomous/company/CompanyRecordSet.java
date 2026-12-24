@@ -177,7 +177,9 @@ public record CompanyRecordSet(List<Person> people, List<String> sources, List<A
     /**
      * A company rule.
      *
-     * @param requirement        what covers a request under the rule: APPROVAL, or TICKET
+     * @param statement          the rule in the company's own words. The decision prompt carries it beside the parts
+     *                           below, up to 600 characters, from its product version v1.2.0 on
+     * @param requirement       what covers a request under the rule: APPROVAL, or TICKET
      * @param requiredTicketKind the ticket kind the rule needs (CHANGE); null for any
      * @param actions            the actions it covers; empty for every action
      * @param categories         the resource categories it covers ({@code @Protectable(category = ...)}); empty for

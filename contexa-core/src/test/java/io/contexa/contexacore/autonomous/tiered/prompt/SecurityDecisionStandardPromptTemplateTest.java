@@ -1662,7 +1662,7 @@ class SecurityDecisionStandardPromptTemplateTest {
         assertThat(value(userPrompt, "Coverage")).endsWith("; bridge AUTHORIZATION_CONTEXT");
         assertThat(userPrompt).doesNotContain("AuthorizationEffectStageNote");
         // The challenge the session passed is the host's count of the user's recent challenges.
-        assertThat(value(userPrompt, "HostDecisionCounts"))
+        assertThat(value(userPrompt, "RecentDecisionCounts"))
                 .isEqualTo("host counts: challenges 1, blocks not stated, escalations not stated");
         assertThat(value(userPrompt, "PastRecord1")).contains(" / same target: yes / ");
     }

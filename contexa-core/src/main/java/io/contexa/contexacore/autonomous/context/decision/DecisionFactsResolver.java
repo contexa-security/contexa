@@ -17,6 +17,7 @@ package io.contexa.contexacore.autonomous.context.decision;
 
 import io.contexa.contexacore.autonomous.baseline.BaselineView;
 import io.contexa.contexacore.autonomous.baseline.BaselineViewCalculator;
+import io.contexa.contexacore.autonomous.company.CompanyRecordsContextProvider;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.AccessHistoryRecord;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.ApprovalRecord;
@@ -69,6 +70,13 @@ public final class DecisionFactsResolver {
     public static final String DEVIATIONS_FROM_BASELINE = "DeviationsFromBaseline";
     public static final String SAME_AS_BASELINE = "SameAsBaseline";
     public static final String POLICY = "Policy";
+    /** What the Policy line says first of a person's request when none of the company's rules is about it. */
+    public static final String NO_REQUIREMENT = "no approval or ticket is required for this request; ";
+    private static final String NONE_OF_THE_RULES = "none of the company's ";
+    private static final String NOT_THE_ONE_RULE = "the company's one rule is not about ";
+    /** What a Policy line that says that no rule is about the request looks like. */
+    public static final String NO_RULE_FORMAT = "(" + NO_REQUIREMENT + ")?(" + NONE_OF_THE_RULES + "[\\d,]+ rules is about |"
+            + NOT_THE_ONE_RULE + ").+";
     public static final String POLICY_SATISFIED = "PolicySatisfied";
     public static final String APPROVAL = "Approval";
     public static final String ASSIGNMENT = "Assignment";
@@ -88,6 +96,15 @@ public final class DecisionFactsResolver {
     private static final long HOUR_MS = 60L * 60L * 1_000L;
     private static final String EXPORT = "EXPORT";
     private static final String ALLOW = "ALLOW";
+    private static final String HELD = "held";
+    private static final String CONFIRMED_AND_RUN = "confirmed and run";
+    private static final String REFUSED = "refused";
+    private static final String NOT_DECIDED = "not decided";
+    /** How the earlier requests of a session ended, in the order the repeat line counts them. */
+    private static final List<String> OUTCOMES = List.of(ALLOW, "CHALLENGE", "ESCALATE", "BLOCK", HELD,
+            CONFIRMED_AND_RUN, REFUSED, NOT_DECIDED);
+    /** The most characters of a rule's own words the Policy line states. */
+    static final int POLICY_STATEMENT_LIMIT = 600;
 
     private DecisionFactsResolver() {
     }
@@ -120,6 +137,28 @@ public final class DecisionFactsResolver {
 
     public static DecisionFacts resolve(CanonicalSecurityContext context, LearningContextEvidence evidence,
                                         ZoneId zone, Notation notation, boolean inlineArgumentOriginExcerpt) {
+        return resolve(context, evidence, zone, notation, inlineArgumentOriginExcerpt, false);
+    }
+
+    /**
+     * As above, with whether the records notation states each company rule in the company's own words beside what the
+     * engine read of it (a version of the prompt that reads them asks for it).
+     */
+    public static DecisionFacts resolve(CanonicalSecurityContext context, LearningContextEvidence evidence,
+                                        ZoneId zone, Notation notation, boolean inlineArgumentOriginExcerpt,
+                                        boolean policyStatements) {
+        return resolve(context, evidence, zone, notation, inlineArgumentOriginExcerpt, policyStatements, false);
+    }
+
+    /**
+     * As above, with whether the repeat line says how the earlier requests ended when not all of them went on: how many
+     * were allowed, challenged or blocked, and how many an action in force held without a decision on them. A request sent
+     * again after its check is then told from an action done again (a version of the prompt that reads a passed check asks
+     * for it).
+     */
+    public static DecisionFacts resolve(CanonicalSecurityContext context, LearningContextEvidence evidence,
+                                        ZoneId zone, Notation notation, boolean inlineArgumentOriginExcerpt,
+                                        boolean policyStatements, boolean sessionOutcomes) {
         if (context == null) {
             return DecisionFacts.NONE;
         }
@@ -135,9 +174,9 @@ public final class DecisionFactsResolver {
         boolean asRecords = notation == Notation.RECORDS;
         Facts facts = new Facts();
         deviationFacts(facts, deviations, evidence, request.at(), clock, asRecords);
-        policyFacts(facts, friction, records, asRecords);
+        policyFacts(facts, context, friction, records, asRecords, policyStatements);
         recordFacts(facts, context, friction, request, records, clock, asRecords);
-        String repeat = repeat(context, request);
+        String repeat = repeat(context, request, sessionOutcomes);
         facts.add(REPEAT_IN_SESSION, repeat, repeat != null && !repeat.startsWith("first ")
                 ? List.of("REPEAT_IN_SESSION") : List.of(), List.of(), DecisionFact.COMPUTED);
         roleScope(facts, context, asRecords);
@@ -453,12 +492,15 @@ public final class DecisionFactsResolver {
 
     // ---- company policy and records
 
-    private static void policyFacts(Facts facts, FrictionProfile friction,
-                                    CompanyRecordsEvaluator.Evaluation records, boolean asRecords) {
+    private static void policyFacts(Facts facts, CanonicalSecurityContext context, FrictionProfile friction,
+                                    CompanyRecordsEvaluator.Evaluation records, boolean asRecords,
+                                    boolean policyStatements) {
         List<CompanyPolicy> policies = friction != null && friction.getPolicies() != null
                 ? friction.getPolicies().stream().filter(policy -> policy != null).toList() : List.of();
-        facts.add(POLICY, policies.isEmpty() ? null
-                : policies.stream().map(DecisionFactsResolver::describePolicy).collect(Collectors.joining("; ")),
+        facts.add(POLICY, policies.isEmpty() ? asRecords && policyStatements ? noRequirement(context, friction) : null
+                : policies.stream().map(policy -> describePolicy(policy)
+                        + (asRecords && policyStatements ? policyStatement(policy) : ""))
+                        .collect(Collectors.joining("; ")),
                 DecisionFact.HOST);
         // Whether the policy is met at the request time is the model's to judge from the policy and the records (v21).
         if (asRecords) {
@@ -469,6 +511,35 @@ public final class DecisionFactsResolver {
         List<String> codes = satisfaction.satisfied() == null ? List.of()
                 : satisfaction.satisfied() ? List.of("POLICY_SATISFIED") : List.of(satisfaction.reason().code());
         facts.add(POLICY_SATISFIED, value, codes, satisfaction.recordIds(), DecisionFact.COMPUTED);
+    }
+
+    /**
+     * {@code no approval or ticket is required for this request; none of the company's 6 rules is about READ of
+     * PROJECT_LIST}: the company's rules were read and none is about the request. An agent's request may need an approval
+     * by its delegation, so of it only the rules are spoken of. Null when that is not known, and when the application
+     * itself says that the request needs an approval.
+     */
+    private static String noRequirement(CanonicalSecurityContext context, FrictionProfile friction) {
+        if (friction != null && (Boolean.TRUE.equals(friction.getApprovalRequired())
+                || Boolean.TRUE.equals(friction.getApprovalMissing()))) {
+            return null;
+        }
+        Map<String, Object> attributes = context.getAttributes() != null ? context.getAttributes() : Map.of();
+        if (!(attributes.get(CompanyRecordsContextProvider.RULES_ABOUT_OTHER_WORK) instanceof Number rules)
+                || !(attributes.get(CompanyRecordsContextProvider.RULES_READ_FOR) instanceof String work)
+                || !StringUtils.hasText(work)) {
+            return null;
+        }
+        return (LearningPromotionPolicy.agentRequest(context) ? "" : NO_REQUIREMENT)
+                + (rules.intValue() == 1 ? NOT_THE_ONE_RULE
+                : NONE_OF_THE_RULES + CompanyRecordsEvaluator.number(rules.intValue()) + " rules is about ")
+                + work.replaceAll("[\\s\\p{Cntrl}]+", " ").trim();
+    }
+
+    /** Whether the Policy line says that none of the company's rules is about the request. */
+    public static boolean noRuleAbout(String policy) {
+        String rules = policy.startsWith(NO_REQUIREMENT) ? policy.substring(NO_REQUIREMENT.length()) : policy;
+        return rules.startsWith(NONE_OF_THE_RULES) || rules.startsWith(NOT_THE_ONE_RULE);
     }
 
     static String describePolicy(CompanyPolicy policy) {
@@ -500,6 +571,24 @@ public final class DecisionFactsResolver {
         }
         return (StringUtils.hasText(policy.getPolicyId()) ? policy.getPolicyId() : "company policy") + " requires "
                 + needs + (exceptions.isEmpty() ? "" : " (exceptions: " + String.join("; ", exceptions) + ")");
+    }
+
+    /**
+     * {@code ; as the company wrote it: "Only the assigned engineer may ..."}: the rule in the words of the company's
+     * record, or nothing when the record has none. What the engine reads of a rule is its requirement and the kinds of its
+     * exceptions; a condition only the sentence has reaches the model by it. It is quoted on one line, so that no part of
+     * it reads as a line of the prompt, and a sentence over the limit is cut and says so.
+     */
+    static String policyStatement(CompanyPolicy policy) {
+        if (!StringUtils.hasText(policy.getStatement())) {
+            return "";
+        }
+        String statement = policy.getStatement().replaceAll("[\\s\\p{Cntrl}]+", " ").trim().replace('"', '\'');
+        int length = statement.codePointCount(0, statement.length());
+        boolean cut = length > POLICY_STATEMENT_LIMIT;
+        return "; as the company wrote it: \""
+                + (cut ? statement.substring(0, statement.offsetByCodePoints(0, POLICY_STATEMENT_LIMIT)).trim() + "..."
+                : statement) + "\"" + (cut ? " (cut, " + CompanyRecordsEvaluator.number(length) + " characters)" : "");
     }
 
     private static void recordFacts(Facts facts, CanonicalSecurityContext context, FrictionProfile friction,
@@ -739,15 +828,19 @@ public final class DecisionFactsResolver {
 
     // ---- the session, the scope group, conflicts and the cohort
 
-    private static String repeat(CanonicalSecurityContext context, CompanyRecordsEvaluator.Request request) {
+    private static String repeat(CanonicalSecurityContext context, CompanyRecordsEvaluator.Request request,
+                                 boolean sessionOutcomes) {
         if (context.getSessionNarrativeProfile() == null) {
             return null;
         }
         String action = action(context, null);
         String what = action != null ? action : "request";
+        List<SessionDecisionRecord> decisions = sessionOutcomes ? SessionDecisionRecord.withTargets(
+                request.sessionDecisions(), context.getResource() != null ? context.getResource().getRequestPath() : null,
+                request.target()) : request.sessionDecisions();
         // The same action is repeated whatever its target (six downloads of six drawings); what was done to the same
         // target, and the items exported to it, are said apart.
-        List<SessionDecisionRecord> sameAction = request.sessionDecisions().stream()
+        List<SessionDecisionRecord> sameAction = decisions.stream()
                 .filter(decision -> decision != null && action != null && action.equals(decision.actionFamily()))
                 .toList();
         if (sameAction.isEmpty()) {
@@ -756,22 +849,52 @@ public final class DecisionFactsResolver {
         }
         StringBuilder text = new StringBuilder(ordinal(sameAction.size() + 1)).append(' ').append(what)
                 .append(" in this session");
-        if (request.target() != null) {
-            List<SessionDecisionRecord> sameTarget = sameAction.stream()
-                    .filter(decision -> request.target().equals(decision.target())).toList();
-            if (!sameTarget.isEmpty()) {
-                text.append(", ").append(sameTarget.size()).append(" earlier of the same target");
-                int exported = sameTarget.stream()
-                        .filter(decision -> decision.items() != null
-                                && ALLOW.equalsIgnoreCase(String.valueOf(decision.outcome())))
-                        .mapToInt(SessionDecisionRecord::items).sum();
-                if (exported > 0) {
-                    text.append("; ").append(CompanyRecordsEvaluator.number(exported))
-                            .append(" items exported to the same target before this request");
-                }
-            }
+        List<SessionDecisionRecord> sameTarget = request.target() == null ? List.of() : sameAction.stream()
+                .filter(decision -> request.target().equals(decision.target())).toList();
+        if (sameTarget.isEmpty()) {
+            return sessionOutcomes && notAllAllowed(sameAction)
+                    ? text.append(" (earlier: ").append(outcomes(sameAction)).append(')').toString() : text.toString();
+        }
+        text.append(", ").append(sameTarget.size()).append(" earlier of the same target");
+        if (sessionOutcomes && notAllAllowed(sameTarget)) {
+            text.append(" (").append(outcomes(sameTarget)).append(')');
+        }
+        int exported = sameTarget.stream()
+                .filter(decision -> decision.items() != null
+                        && (ALLOW.equalsIgnoreCase(String.valueOf(decision.outcome())) || decision.confirmedAndRun()))
+                .mapToInt(SessionDecisionRecord::items).sum();
+        if (exported > 0) {
+            text.append("; ").append(CompanyRecordsEvaluator.number(exported))
+                    .append(" items exported to the same target before this request");
         }
         return text.toString();
+    }
+
+    /**
+     * Whether some of the requests were not simply allowed. Requests that were all allowed are what a repeat is read as;
+     * said aloud, the allowances of a session read as a reason to allow once more.
+     */
+    private static boolean notAllAllowed(List<SessionDecisionRecord> decisions) {
+        return decisions.stream().anyMatch(decision -> !ALLOW.equals(decision.outcome()) || decision.confirmedAndRun());
+    }
+
+    /**
+     * {@code ALLOW 2, CHALLENGE 5, held 1}: how the requests ended, in that order. No decision was made on one an action
+     * in force held, nor on an agent's request that ran because its accountable person confirmed it.
+     */
+    private static String outcomes(List<SessionDecisionRecord> decisions) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        OUTCOMES.forEach(outcome -> counts.put(outcome, 0));
+        for (SessionDecisionRecord decision : decisions) {
+            String outcome = decision.outcome() == null ? NOT_DECIDED
+                    : decision.heldInForce() ? HELD
+                    : decision.confirmedAndRun() ? CONFIRMED_AND_RUN
+                    : SessionDecisionRecord.AUTHORIZATION_DENIED.equals(decision.outcome()) ? REFUSED
+                    : decision.outcome();
+            counts.merge(outcome, 1, Integer::sum);
+        }
+        return counts.entrySet().stream().filter(count -> count.getValue() > 0)
+                .map(count -> count.getKey() + " " + count.getValue()).collect(Collectors.joining(", "));
     }
 
     private static void roleScope(Facts facts, CanonicalSecurityContext context, boolean asRecords) {

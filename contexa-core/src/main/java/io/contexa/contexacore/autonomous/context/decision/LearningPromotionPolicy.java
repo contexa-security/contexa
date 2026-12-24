@@ -33,12 +33,17 @@ import java.util.Set;
  * that no record explains is held: it is learned once the same value is held again on another day, or once the user
  * passes a verification on a request with that value. The identity dimensions and the class order are the ones the
  * minimum action rule P1 counts (a test holds them in agreement; the rule source is part of the prompt bundle).
+ * <p>
+ * A new network or device is held from a lower class on: one allowed request for ordinary data would make it usual, and
+ * the next request, for sensitive data, would read as the same as the baseline.
  */
 public final class LearningPromotionPolicy {
 
     /** The identity dimensions, as the minimum action rule P1 counts them; the device is one dimension. */
     private static final Set<DeviationDimension> IDENTITY = Set.of(
             DeviationDimension.TIME, DeviationDimension.DAY, DeviationDimension.NETWORK, DeviationDimension.DEVICE);
+    /** Where a request comes from: held from the origin class on, which is lower than the class of the other two. */
+    private static final Set<DeviationDimension> ORIGIN = Set.of(DeviationDimension.NETWORK, DeviationDimension.DEVICE);
     /** The normalised resource classes from the least to the most sensitive (SecuritySemanticNormalizer). */
     private static final List<String> CLASS_ORDER = List.of("PUBLIC", "NORMAL", "SENSITIVE", "CRITICAL");
 
@@ -55,14 +60,24 @@ public final class LearningPromotionPolicy {
 
     /**
      * The promotion switch and limits (contexa.security.zerotrust.baseline.promotion.*); {@code agentHold} is the
-     * agent rule's switch ({@code promotion.agent.enabled}).
+     * agent rule's switch ({@code promotion.agent.enabled}), {@code originMinResourceClass} the lowest class at which a
+     * person's new network or device is held.
      */
     public record Settings(boolean enabled, String minResourceClass, int minObservations, int minDistinctDays,
-                           boolean verifiedPromotes, boolean agentHold) {
+                           boolean verifiedPromotes, boolean agentHold, String originMinResourceClass) {
 
-        public static final Settings DEFAULTS = new Settings(true, "SENSITIVE", 2, 2, true, true);
+        /** The lowest class at which a new network or device is held, unless the host sets another. */
+        public static final String ORIGIN_MIN_RESOURCE_CLASS = "NORMAL";
+        public static final Settings DEFAULTS = new Settings(true, "SENSITIVE", 2, 2, true);
 
-        /** The settings with the agent rule on. */
+        /** The settings with the origin class at its default. */
+        public Settings(boolean enabled, String minResourceClass, int minObservations, int minDistinctDays,
+                        boolean verifiedPromotes, boolean agentHold) {
+            this(enabled, minResourceClass, minObservations, minDistinctDays, verifiedPromotes, agentHold,
+                    ORIGIN_MIN_RESOURCE_CLASS);
+        }
+
+        /** The settings with the agent rule on and the origin class at its default. */
         public Settings(boolean enabled, String minResourceClass, int minObservations, int minDistinctDays,
                         boolean verifiedPromotes) {
             this(enabled, minResourceClass, minObservations, minDistinctDays, verifiedPromotes, true);
@@ -78,18 +93,20 @@ public final class LearningPromotionPolicy {
         if (!rules.enabled() || context == null || context.getDecisionFacts() == null) {
             return List.of();
         }
-        // An agent's first value is held back at any resource class; a person's rule stays as it was.
+        // An agent's first value is held back at any resource class; a person's by the classes of the settings.
         if (rules.agentHold() && agentRequest(context)) {
             return context.getDecisionFacts().unexplained().stream()
                     .filter(deviation -> AGENT.contains(deviation.dimension()) && deviation.current() != null)
                     .toList();
         }
         CanonicalSecurityContext.Resource resource = context.getResource();
-        if (!atLeast(resource != null ? resource.getResourceClass() : null, rules.minResourceClass())) {
-            return List.of();
-        }
+        String resourceClass = resource != null ? resource.getResourceClass() : null;
+        boolean identity = atLeast(resourceClass, rules.minResourceClass());
+        boolean origin = identity || atLeast(resourceClass, rules.originMinResourceClass());
         return context.getDecisionFacts().unexplained().stream()
-                .filter(deviation -> IDENTITY.contains(deviation.dimension()) && deviation.current() != null)
+                .filter(deviation -> deviation.current() != null
+                        && (identity && IDENTITY.contains(deviation.dimension())
+                        || origin && ORIGIN.contains(deviation.dimension())))
                 .toList();
     }
 
@@ -194,7 +211,7 @@ public final class LearningPromotionPolicy {
     }
 
     /** Whether an agent sends the request, for a person or on its own (the publisher's subject kind or the subject). */
-    private static boolean agentRequest(CanonicalSecurityContext context) {
+    public static boolean agentRequest(CanonicalSecurityContext context) {
         Object kind = context.getAttributes() != null ? context.getAttributes().get("executionSubjectKind") : null;
         if (SubjectKind.DELEGATED_AGENT.name().equals(String.valueOf(kind))
                 || SubjectKind.AUTONOMOUS_AGENT.name().equals(String.valueOf(kind))) {

@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
+import io.contexa.contexacore.autonomous.context.decision.DecisionFactsResolver;
 import io.contexa.contexacore.autonomous.context.prompt.PromptBlock;
 import io.contexa.contexacore.autonomous.context.prompt.PromptDictionaryEntry;
 import io.contexa.contexacore.autonomous.context.prompt.PromptDictionarySlotPlanProvider;
@@ -1002,8 +1003,11 @@ public final class SecurityDecisionPromptDictionary {
     private static final PromptDictionaryEntry RECORDS_LOOKED_UP = entry(PromptBlock.DECISION_FACTS, "RecordsLookedUp",
             "Which kinds of company record the host looked up for this request and how many of each it found",
             "frictionProfile.checkedRecordKinds and the company records",
-            RECORDS_LOOKED_UP_PART + "(; " + RECORDS_LOOKED_UP_PART + ")*",
-            List.of("approvals looked up, none found; tickets looked up, 1 found; assignment not looked up"),
+            RECORDS_LOOKED_UP_PART + "(; " + RECORDS_LOOKED_UP_PART + ")*|" + V1LineValues.NO_RECORD_ASKED_FOR
+                    + "|" + V1LineValues.ONLY_ASSIGNMENT_FORMAT,
+            List.of("approvals looked up, none found; tickets looked up, 1 found; assignment not looked up",
+                    V1LineValues.NO_RECORD_ASKED_FOR,
+                    "assignment looked up, 1 found" + V1LineValues.NO_OTHER_RECORD_ASKED_FOR),
             PromptMissingNotation.LINE_OMITTED, null,
             Set.of(PromptSourceGrade.HOST),
             "whether a missing approval or ticket was looked up; NO_COVERING_RECORD, POLICY_NOT_KNOWN",
@@ -1106,26 +1110,36 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_REQUIRED, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v1.0 (from v19 SESSION NARRATIVE): whether the host saw a burst of requests in the session. */
+    /** v1.0 (from v19 SESSION NARRATIVE): whether the session's requests came in a burst, and who says so. */
     private static final PromptDictionaryEntry BURST_PATTERN = entry(PromptBlock.SESSION, "BurstPattern",
-            "Whether the host saw the session's requests come in a burst",
-            "sessionNarrative.burstPattern",
-            "(burst observed|no burst) \\(host\\)",
-            List.of("burst observed (host)"),
+            "Whether the session's requests came in a burst, counted by the engine or stated by the host",
+            "sessionNarrative.burstPattern, sessionNarrative.countedFacts",
+            "(burst observed|no burst) \\((counted by the engine|host)\\)",
+            List.of("no burst (counted by the engine)", "burst observed (host)"),
             PromptMissingNotation.LINE_OMITTED, null,
-            Set.of(PromptSourceGrade.HOST),
+            Set.of(PromptSourceGrade.HOST, PromptSourceGrade.COMPUTED),
             "automation context (H4)",
             true, PromptDictionaryEntry.PRIORITY_HIGH_VALUE, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v1.0 (from v19 FRICTION): the host's counts of recent challenges, blocks and escalations of the user. */
-    private static final PromptDictionaryEntry HOST_DECISION_COUNTS = entry(PromptBlock.SESSION, "HostDecisionCounts",
-            "The host's counts of the user's recent challenges, blocks and escalations",
-            "session or frictionProfile (recent challenge, block and escalation counts)",
-            "host counts: challenges (\\d+|not stated), blocks (\\d+|not stated), escalations (\\d+|not stated)",
-            List.of("host counts: challenges 2, blocks 0, escalations not stated"),
+    /**
+     * v1.0 (from v19 FRICTION): the recent challenges, blocks and escalations of the user, counted by the engine in the
+     * session or stated by the host.
+     */
+    private static final PromptDictionaryEntry RECENT_DECISION_COUNTS = entry(PromptBlock.SESSION,
+            "RecentDecisionCounts",
+            "The user's recent challenges, blocks and escalations, counted by the engine in this session or stated by"
+                    + " the host",
+            "session or frictionProfile (recent challenge, block and escalation counts), sessionNarrative.countedFacts",
+            "(decisions of this session|host counts|counts): challenges (\\d+|not stated), blocks (\\d+|not stated),"
+                    + " escalations (\\d+|not stated)"
+                    + "(; \\d+ requests? held by (a challenge|a block|an escalation|a decision) in force)?",
+            List.of("decisions of this session: challenges 1, blocks 0, escalations 0",
+                    "decisions of this session: challenges 1, blocks 0, escalations 0; 2 requests held by a challenge in"
+                            + " force",
+                    "host counts: challenges 2, blocks 0, escalations not stated"),
             PromptMissingNotation.LINE_OMITTED, null,
-            Set.of(PromptSourceGrade.HOST),
+            Set.of(PromptSourceGrade.HOST, PromptSourceGrade.COMPUTED),
             "friction context",
             true, PromptDictionaryEntry.PRIORITY_HIGH_VALUE, null, PromptListOrder.NONE, false,
             List.of());
@@ -1261,17 +1275,63 @@ public final class SecurityDecisionPromptDictionary {
                 .orElseThrow(() -> new IllegalStateException("No base entry " + block + "." + name));
     }
 
+    /**
+     * A v21 entry whose line a version may ask to state more: where a check was passed and the request it answered, how
+     * the session's earlier requests ended, a rule in the company's own words. The entry's form holds the line with it
+     * and without it.
+     */
+    private static PromptDictionaryEntry withVersionValues(PromptDictionaryEntry entry) {
+        return switch (entry.block().name() + "." + entry.name()) {
+            case "SESSION.ChallengeVerified" -> with(entry, entry.meaning(),
+                    "none|at \\d{2}:\\d{2} \\(\\d+ (min|h|days) before this request\\)"
+                            + "(, passed in this session from the network address and device of this request)?"
+                            + "(; the check the [A-Za-z_]+( of (this|another) target)? at \\d{2}:\\d{2} \\(\\d+"
+                            + " (min|h|days) before this request\\) asked for)?",
+                    List.of("none", "at 14:23 (1 min before this request)",
+                            "at 14:23 (1 min before this request), passed in this session from the network address and"
+                                    + " device of this request; the check the READ of this target at 14:22 (2 min before"
+                                    + " this request) asked for"),
+                    entry.decisionUse());
+            case "SESSION.RequestsInSession" -> with(entry, entry.meaning()
+                            + "; a request an action already in force stopped is held, not decided, and an agent's request"
+                            + " that the person accountable for it confirmed is run, not decided",
+                    entry.formatPattern(),
+                    plus(entry.formatExamples(), "2 so far: 14:20 (3 min before this request) READ another target ->"
+                            + " CHALLENGE; 14:22 (1 min before this request) READ this target -> held by the CHALLENGE in"
+                            + " force", "2 so far: 14:20 (3 min before this request) READ another target -> CHALLENGE;"
+                            + " 14:22 (1 min before this request) READ another target -> run, confirmed by the"
+                            + " accountable person"),
+                    entry.decisionUse());
+            case "DECISION_FACTS.RepeatInSession" -> with(entry, entry.meaning()
+                            + "; how the earlier requests ended when not all of them were allowed (held: a decision in"
+                            + " force stopped it; confirmed and run: the person accountable for the agent let it run)",
+                    entry.formatPattern(),
+                    plus(entry.formatExamples(), "3rd EXPORT in this session, 2 earlier of the same target (CHALLENGE 1,"
+                            + " held 1)", "3rd READ in this session (earlier: ALLOW 1, CHALLENGE 1)"),
+                    entry.decisionUse());
+            case "DECISION_FACTS.Policy" -> with(entry, entry.meaning(), entry.formatPattern()
+                            + "|" + DecisionFactsResolver.NO_RULE_FORMAT,
+                    List.of("EXPORT_APPROVAL requires a covering approval (exceptions: assigned target up to 500 items;"
+                            + " ticket while on call); as the company wrote it: \"An export of project documents needs"
+                            + " an approval that names the project.\"", DecisionFactsResolver.NO_REQUIREMENT
+                            + "none of the company's 6 rules is about READ of PROJECT_LIST",
+                            "none of the company's 6 rules is about READ of PROJECT_LIST"),
+                    entry.decisionUse());
+            default -> entry;
+        };
+    }
+
     /** The v21 entries with each v1.0 entry after the entry its fact belongs with. */
     private static List<PromptDictionaryEntry> v1Entries() {
         List<PromptDictionaryEntry> entries = new ArrayList<>();
         for (PromptDictionaryEntry entry : V21_ENTRIES) {
-            entries.add(entry);
+            entries.add(withVersionValues(entry));
             String key = entry.block().name() + "." + entry.name();
             switch (key) {
                 case "REQUEST.TargetScope" -> entries.add(TARGET_TYPE);
                 case "REQUEST.Network" -> entries.add(NETWORK_ZONE);
                 case "SESSION.RecentRequests" -> entries.add(BURST_PATTERN);
-                case "SESSION.RequestsInSession" -> entries.add(HOST_DECISION_COUNTS);
+                case "SESSION.RequestsInSession" -> entries.add(RECENT_DECISION_COUNTS);
                 case "DECISION_FACTS.SameAsBaseline" -> entries.add(SEEN_COMBINATION);
                 case "DECISION_FACTS.Policy" -> entries.add(RECORDS_LOOKED_UP);
                 case "DECISION_FACTS.RoleScope" -> {

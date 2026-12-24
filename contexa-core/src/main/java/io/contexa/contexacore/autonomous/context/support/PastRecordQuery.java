@@ -61,8 +61,8 @@ public interface PastRecordQuery {
     }
 
     /**
-     * Writes how a decision that did not allow ended (verified by step-up, released by an administrator) on its record;
-     * false when the store cannot or the record is not there.
+     * Writes how a decision that did not allow ended (verified by step-up, released by an administrator, confirmed by
+     * the accountable person) on its record; false when the store cannot or the record is not there.
      */
     default boolean recordOutcome(String documentId, String outcome) {
         return false;

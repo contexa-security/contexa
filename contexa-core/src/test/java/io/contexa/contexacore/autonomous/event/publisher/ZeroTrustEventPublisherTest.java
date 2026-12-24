@@ -957,8 +957,41 @@ class ZeroTrustEventPublisherTest {
         assertThat(event.getPayload())
                 .containsEntry("mfaVerified", true)
                 .containsEntry("challengeVerifiedAt", "2026-11-05T10:15:30Z")
+                .containsEntry("challengeVerifiedInContextAt", "2026-11-05T10:15:30Z")
                 .containsEntry("lastMfaUsedAt", "2026-11-05T10:15:30Z")
                 .doesNotContainKey("recentMfaElsewhereAt");
+    }
+
+    @Test
+    @DisplayName("a step-up passed after a sign-in with MFA is the session's last MFA, and a later sign-in stays it")
+    void theLaterOfTheStepUpAndTheMfaSignInIsTheSessionsLastMfa() throws Exception {
+        Instant passed = Instant.parse("2026-11-05T10:15:30Z");
+
+        assertThat(eventAfterAStepUp(passed, Instant.parse("2026-11-05T09:00:00Z")).getPayload())
+                .containsEntry("mfaVerified", true)
+                .containsEntry("challengeVerifiedAt", "2026-11-05T10:15:30Z")
+                .containsEntry("lastMfaUsedAt", "2026-11-05T10:15:30Z");
+        assertThat(eventAfterAStepUp(passed, Instant.parse("2026-11-05T10:20:00Z")).getPayload())
+                .containsEntry("challengeVerifiedAt", "2026-11-05T10:15:30Z")
+                .containsEntry("lastMfaUsedAt", "2026-11-05T10:20:00Z");
+    }
+
+    /** The same request of a person the application signed in with MFA at the given time. */
+    private ZeroTrustSpringEvent eventAfterAStepUp(Instant passedInThisContext, Instant signedInAt) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/reports/export");
+        request.setRemoteAddr("203.0.113.15");
+        request.setAttribute(BridgeRequestAttributes.RESOLUTION_RESULT, bridgeResultWith(new AuthenticationStamp(
+                "alice", "Alice", "HUMAN_USER", true, "PASSWORD", "SECURITY_CONTEXT", "AAL2", true, signedInAt,
+                "session-z", List.of("ROLE_USER"), Map.of())));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        MethodInvocation invocation = mock(MethodInvocation.class);
+        when(invocation.getMethod()).thenReturn(SampleService.class.getDeclaredMethod("protectableApprove"));
+        SecurityContextDataStore dataStore = mock(SecurityContextDataStore.class);
+        when(dataStore.getChallengeVerifiedAt("alice", SessionFingerprintUtil.generateContextBindingHash(request)))
+                .thenReturn(passedInThisContext);
+        return new ZeroTrustEventPublisher(mock(ApplicationEventPublisher.class), new TieredStrategyProperties(),
+                dataStore, new SecurityPlaneProperties()).buildMethodAuthorizationEvent(invocation,
+                new UsernamePasswordAuthenticationToken("alice", "n/a"), true, null);
     }
 
     @Test
@@ -970,6 +1003,37 @@ class ZeroTrustEventPublisherTest {
         assertThat(event.getPayload())
                 .containsEntry("recentMfaElsewhereAt", "2026-11-05T10:15:30Z")
                 .doesNotContainKey("challengeVerifiedAt");
+    }
+
+    /** The sign-in keeps the time a challenge was passed at, wherever the session was used from then. */
+    @Test
+    @DisplayName("only a step-up kept for this address and client is said to be passed in this context")
+    void onlyAStepUpKeptForThisContextIsSaidToBePassedInIt() throws Exception {
+        assertThat(eventOfAPassedSignIn(null).getPayload())
+                .containsEntry("challengeVerifiedAt", "2026-11-05T10:20:00Z")
+                .doesNotContainKey("challengeVerifiedInContextAt");
+        assertThat(eventOfAPassedSignIn(Instant.parse("2026-11-05T10:15:30Z")).getPayload())
+                .as("each time as it is kept").containsEntry("challengeVerifiedAt", "2026-11-05T10:20:00Z")
+                .containsEntry("challengeVerifiedInContextAt", "2026-11-05T10:15:30Z");
+    }
+
+    /** A request of a sign-in that passed a challenge at 10:20, with the step-up the store keeps for its context. */
+    private ZeroTrustSpringEvent eventOfAPassedSignIn(Instant passedInThisContext) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/reports/export");
+        request.setRemoteAddr("203.0.113.15");
+        request.setAttribute(BridgeRequestAttributes.RESOLUTION_RESULT, bridgeResultWith(new AuthenticationStamp(
+                "alice", "Alice", "HUMAN_USER", true, "PASSWORD", "SECURITY_CONTEXT", "AAL2", true,
+                Instant.parse("2026-11-05T09:00:00Z"), "session-z", List.of("ROLE_USER"),
+                Map.of("challengeVerifiedAt", "2026-11-05T10:20:00Z"))));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        MethodInvocation invocation = mock(MethodInvocation.class);
+        when(invocation.getMethod()).thenReturn(SampleService.class.getDeclaredMethod("protectableApprove"));
+        SecurityContextDataStore dataStore = mock(SecurityContextDataStore.class);
+        when(dataStore.getChallengeVerifiedAt("alice", SessionFingerprintUtil.generateContextBindingHash(request)))
+                .thenReturn(passedInThisContext);
+        return new ZeroTrustEventPublisher(mock(ApplicationEventPublisher.class), new TieredStrategyProperties(),
+                dataStore, new SecurityPlaneProperties()).buildMethodAuthorizationEvent(invocation,
+                new UsernamePasswordAuthenticationToken("alice", "n/a"), true, null);
     }
 
     @Test

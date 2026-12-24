@@ -16,6 +16,7 @@
 package io.contexa.contexacore.autonomous.company;
 
 import io.contexa.contexacommon.domain.SecurityEvent;
+import io.contexa.contexacore.autonomous.baseline.BaselineView;
 import io.contexa.contexacore.autonomous.company.CompanyRecordSet.AccessDay;
 import io.contexa.contexacore.autonomous.company.CompanyRecordSet.Approval;
 import io.contexa.contexacore.autonomous.company.CompanyRecordSet.Assignment;
@@ -28,6 +29,10 @@ import io.contexa.contexacore.autonomous.company.CompanyRecordSet.Travel;
 import io.contexa.contexacore.autonomous.company.CompanyRecordSet.Usage;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.FrictionProfile;
+import io.contexa.contexacore.autonomous.context.decision.DecisionFacts;
+import io.contexa.contexacore.autonomous.context.decision.Deviation;
+import io.contexa.contexacore.autonomous.context.decision.DeviationDimension;
+import io.contexa.contexacore.autonomous.context.decision.PolicySatisfaction;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -275,6 +280,117 @@ class CompanyRecordsContextProviderTest {
         assertThat(profile.getRecordsHolderId()).isEqualTo(ALICE);
         assertThat(profile.getRecordsHolderRelation()).isEqualTo("DELEGATOR");
         assertThat(profile.getAssignment().getAssigned()).isTrue();
+    }
+
+    /**
+     * The company's rules were read and none is about the request: that, and the zone of its network, stay in the
+     * context's attributes for the versions of the prompt that state them. No record is looked up for it, and nothing is
+     * said for a person the company does not know, by a company without rules or of a request that names no category,
+     * which a rule about its category cannot be ruled out for.
+     */
+    @Test
+    @DisplayName("A request none of the rules is about says how many rules were read for what and its network's zone")
+    void aRequestNoneOfTheRulesIsAboutSaysHowManyRulesWereReadForWhatAndItsNetworksZone() {
+        Map<String, Object> list = Map.of("protectableActionFamily", "READ", "protectableResourceCategory",
+                "PROJECT_LIST");
+        assertThat(enrich(event(ALICE, list, OFFICE_IP)).getAttributes()).as("a person not known").isEmpty();
+        person(new CompanyRecordSet(List.of(new Person(ALICE, null, null)), null, null, null, null, null,
+                List.of(new Travel("TR-1", ALICE, "Busan", "KR", "198.51.100.0/24", AT.minus(Duration.ofDays(1)),
+                        AT.plus(Duration.ofDays(1)))), null, null, null, null));
+
+        CanonicalSecurityContext context = enrich(event(ALICE, list, OFFICE_IP));
+
+        assertThat(context.getFrictionProfile()).as("no record is looked up").isNull();
+        assertThat(context.getAttributes()).containsOnly(
+                Map.entry(CompanyRecordsContextProvider.RULES_ABOUT_OTHER_WORK, 4),
+                Map.entry(CompanyRecordsContextProvider.RULES_READ_FOR, "READ of PROJECT_LIST"),
+                Map.entry(CompanyRecordsContextProvider.NETWORK_ZONE, "CORPORATE"));
+        assertThat(enrich(event(ALICE, list, TRIP_IP)).getAttributes())
+                .containsEntry(CompanyRecordsContextProvider.NETWORK_ZONE, CompanyRecordsContextProvider.TRAVEL_ZONE);
+        assertThat(enrich(event(ALICE, list, OUTSIDE_IP)).getAttributes())
+                .containsEntry(CompanyRecordsContextProvider.NETWORK_ZONE, CompanyRecordsContextProvider.EXTERNAL_ZONE);
+        assertThat(enrich(event(ALICE, Map.of("protectableActionFamily", "READ"), OFFICE_IP)).getAttributes())
+                .as("no category named").isEmpty();
+
+        InMemoryCompanyRecordStore withoutRules = new InMemoryCompanyRecordStore();
+        withoutRules.put(null, new CompanyRecordSet(List.of(new Person(ALICE, null, null)), null, null, null, null, null,
+                null, null, null, null, null), "integration", AT.minusSeconds(60));
+        CanonicalSecurityContext ruleless = new CanonicalSecurityContext();
+        new CompanyRecordsContextProvider(withoutRules).enrich(event(ALICE, list, OFFICE_IP), ruleless);
+        assertThat(ruleless.getAttributes()).as("a company without rules").isEmpty();
+    }
+
+    /**
+     * The person's records are read with the rules, so whether the person is assigned to the target stays in the context's
+     * attributes. It becomes a record of the request only for sensitive data, from the usual network and device: the
+     * account owner's records say nothing about who is acting, and an agent has no assignment of its own.
+     */
+    @Test
+    @DisplayName("The assignment to the target of a request none of the rules is about is stated from the usual origin only")
+    void theAssignmentToTheTargetOfARequestNoneOfTheRulesIsAboutIsStatedFromTheUsualOriginOnly() {
+        person(new CompanyRecordSet(List.of(new Person(ALICE, null, null)), null,
+                List.of(new Assignment(ALICE, "HX-310", "DESIGN", null, null)), null, null, null, null, null, null, null,
+                null));
+        CanonicalSecurityContext assigned = review("HX-310");
+        CanonicalSecurityContext other = review("GB-500");
+
+        assertThat(assigned.getFrictionProfile()).as("no record of the request yet").isNull();
+        assertThat(assigned.getAttributes()).containsEntry(CompanyRecordsContextProvider.TARGET_ASSIGNMENT,
+                Map.of("target", "HX-310", "assigned", true, "responsibility", "DESIGN"));
+        assertThat(other.getAttributes()).containsEntry(CompanyRecordsContextProvider.TARGET_ASSIGNMENT,
+                Map.of("target", "GB-500", "assigned", false));
+
+        CompanyRecordsContextProvider.stateAssignment(from(assigned, "SENSITIVE", 3, 3));
+        assertThat(assigned.getFrictionProfile().getAssignment()).satisfies(record -> {
+            assertThat(record.getTarget()).isEqualTo("HX-310");
+            assertThat(record.getAssigned()).isTrue();
+            assertThat(record.getResponsibility()).isEqualTo("DESIGN");
+        });
+        assertThat(assigned.getFrictionProfile().getCheckedRecordKinds()).containsExactly("ASSIGNMENT");
+        CompanyRecordsContextProvider.stateAssignment(assigned);
+        assertThat(assigned.getFrictionProfile().getCheckedRecordKinds()).as("stated once").hasSize(1);
+        CompanyRecordsContextProvider.stateAssignment(from(other, "CRITICAL", 2, 5));
+        assertThat(other.getFrictionProfile().getAssignment().getAssigned()).isFalse();
+
+        assertThat(stated(from(review("HX-310"), "NORMAL", 3, 3))).as("ordinary data").isFalse();
+        assertThat(stated(from(review("HX-310"), "SENSITIVE", 0, 3))).as("a new network").isFalse();
+        assertThat(stated(from(review("HX-310"), "SENSITIVE", 3, 1))).as("a device seen on one day of five").isFalse();
+        CanonicalSecurityContext moved = from(review("HX-310"), "SENSITIVE", 3, 3);
+        moved.setSessionNarrativeProfile(new CanonicalSecurityContext.SessionNarrativeProfile());
+        moved.getSessionNarrativeProfile().setSessionNetworkChange("10.40.12.0/24 -> 203.0.113.0/24");
+        assertThat(stated(moved)).as("the session changed its network").isFalse();
+        CanonicalSecurityContext agent = from(review("HX-310"), "SENSITIVE", 3, 3);
+        agent.getAttributes().put("executionSubjectKind", "DELEGATED_AGENT");
+        assertThat(stated(agent)).as("an agent's request").isFalse();
+    }
+
+    private static boolean stated(CanonicalSecurityContext context) {
+        CompanyRecordsContextProvider.stateAssignment(context);
+        return context.getFrictionProfile() != null;
+    }
+
+    /** A request for a design review, which no rule of the company is about. */
+    private CanonicalSecurityContext review(String project) {
+        return enrich(event(ALICE, Map.of("protectableActionFamily", "READ", "protectableResourceCategory",
+                "DESIGN_REVIEW", "resourceScope", "projectKey=" + project, "requestPath",
+                "/api/projects/" + project + "/reviews", "pathFamily", "/api/projects/{projectKey}/reviews"), OFFICE_IP));
+    }
+
+    /** The context with the class of the data and on how many days of five its network and device were seen. */
+    private static CanonicalSecurityContext from(CanonicalSecurityContext context, String resourceClass, int networkDays,
+                                                 int deviceDays) {
+        context.getResource().setResourceClass(resourceClass);
+        context.setDecisionFacts(new DecisionFacts(List.of(), List.of(
+                seen(DeviationDimension.NETWORK, "10.40.12.0/24", networkDays),
+                seen(DeviationDimension.DEVICE, "Chrome/140 on WINDOWS", deviceDays)), PolicySatisfaction.UNKNOWN,
+                List.of()));
+        return context;
+    }
+
+    private static Deviation seen(DeviationDimension dimension, String value, int days) {
+        return new Deviation(dimension, value, true, days == 0, days, 5, null,
+                days == 0 ? Deviation.Explanation.UNEXPLAINED : null, null,
+                new BaselineView.Seen(value, days, 5, days, 5, null, null, null), null);
     }
 
     @Test

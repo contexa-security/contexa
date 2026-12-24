@@ -43,6 +43,19 @@ public final class SessionLineValues {
         return SecurityDecisionPromptValues.challengeVerified(verified, at, zone);
     }
 
+    /**
+     * The line of a version that reads a passed check: when it was passed, from where when the engine knows, and the
+     * request that asked for it; null without a passed check.
+     */
+    public static String passedCheck(CanonicalSecurityContext context, Instant at, ZoneId zone) {
+        return SecurityDecisionPromptValues.passedCheck(context, at, zone);
+    }
+
+    /** The request list of a version that tells a request an action in force held from a decided one. */
+    public static String requestsWithOutcomes(CanonicalSecurityContext context, Instant at, ZoneId zone) {
+        return SecurityDecisionPromptValues.requestsWithOutcomes(context, at, zone);
+    }
+
     /** {@code 2 so far: 07:05 (10 min before this request) READ this target -> ALLOW; ...} in the request list order. */
     public static String requestsInSession(List<SessionDecisionRecord> decisions, String currentTarget, Instant at,
                                            ZoneId zone) {

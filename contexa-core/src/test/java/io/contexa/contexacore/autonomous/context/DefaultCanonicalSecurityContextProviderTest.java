@@ -99,6 +99,7 @@ class DefaultCanonicalSecurityContextProviderTest {
         event.addMetadata("authenticationAssurance", "HIGH");
         event.addMetadata("authenticationTime", "2026-03-23T13:52:00Z");
         event.addMetadata("challengeVerifiedAt", "2026-03-23T13:58:00Z");
+        event.addMetadata("challengeVerifiedInContextAt", "2026-03-23T13:57:00Z");
         event.addMetadata("methodExecutionOutcome", "FAILED");
         event.addMetadata("methodExecutionFailure", "BusinessNotFoundException");
         event.addMetadata("recentMfaElsewhereAt", "2026-03-23T13:40:00Z");
@@ -219,6 +220,7 @@ class DefaultCanonicalSecurityContextProviderTest {
         assertThat(context.getSession().getAuthenticationAssurance()).isEqualTo("HIGH");
         assertThat(context.getSession().getAuthenticationTime()).isEqualTo("2026-03-23T13:52:00Z");
         assertThat(context.getSession().getChallengeVerifiedAt()).isEqualTo("2026-03-23T13:58:00Z");
+        assertThat(context.getSession().getChallengeVerifiedInContextAt()).isEqualTo("2026-03-23T13:57:00Z");
         assertThat(context.getAuthorization().getMethodExecutionOutcome()).isEqualTo("FAILED");
         assertThat(context.getActor().getAccountCreatedAt()).isEqualTo("2025-04-01T09:30:00Z");
         assertThat(context.getAuthorization().getMethodExecutionFailure()).isEqualTo("BusinessNotFoundException");
@@ -814,6 +816,36 @@ class DefaultCanonicalSecurityContextProviderTest {
                 "sessionActionSequence",
                 "sessionProtectableSequence",
                 "burstPattern");
+    }
+
+    /**
+     * The host's value of a fact stands before the engine's own count of it, so the context says which of them the engine
+     * counted; the event keeps it, as a second analysis resolves the context again from the enriched event.
+     */
+    @Test
+    @DisplayName("Resolve should name the session facts the engine counted because the host stated none")
+    void resolveShouldNameTheSessionFactsTheEngineCounted() {
+        DefaultCanonicalSecurityContextProvider provider =
+                new DefaultCanonicalSecurityContextProvider(
+                        new InMemoryResourceContextRegistry(),
+                        new ContextCoverageEvaluator(),
+                        new DefaultSessionNarrativeCollector(new InMemorySecurityContextDataStore()));
+        SecurityEvent silent = protectedExport("2026-09-30T03:17:00Z", "request-silent-host");
+        SecurityEvent stating = protectedExport("2026-09-30T03:18:00Z", "request-stating-host");
+        stating.addMetadata("burstPattern", true);
+        stating.addMetadata("recentChallengeCount", 2);
+
+        CanonicalSecurityContext counted = provider.resolve(silent).orElseThrow();
+        CanonicalSecurityContext mixed = provider.resolve(stating).orElseThrow();
+
+        assertThat(counted.getSessionNarrativeProfile().getCountedFacts()).containsExactly("burstPattern",
+                "recentChallengeCount", "recentBlockCount", "recentEscalationCount");
+        assertThat(provider.resolve(silent).orElseThrow().getSessionNarrativeProfile().getCountedFacts())
+                .as("the same event again").isEqualTo(counted.getSessionNarrativeProfile().getCountedFacts());
+        assertThat(mixed.getSessionNarrativeProfile().getBurstPattern()).isTrue();
+        assertThat(mixed.getSession().getRecentChallengeCount()).isEqualTo(2);
+        assertThat(mixed.getSessionNarrativeProfile().getCountedFacts())
+                .containsExactly("recentBlockCount", "recentEscalationCount");
     }
 
     @Test

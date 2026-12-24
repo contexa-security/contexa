@@ -18,13 +18,16 @@ package io.contexa.contexacore.autonomous.tiered.prompt;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.prompt.PromptBlock;
 import io.contexa.contexacore.autonomous.context.prompt.PromptDictionaryEntry;
+import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
 import io.contexa.contexacore.std.components.prompt.PromptExecutionMetadata;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +48,7 @@ class SecurityDecisionV1BundleTest {
             Map.entry("REQUEST.TargetType", "REQUEST.TargetScope"),
             Map.entry("REQUEST.NetworkZone", "REQUEST.Network"),
             Map.entry("SESSION.BurstPattern", "SESSION.RecentRequests"),
-            Map.entry("SESSION.HostDecisionCounts", "SESSION.RequestsInSession"),
+            Map.entry("SESSION.RecentDecisionCounts", "SESSION.RequestsInSession"),
             Map.entry("DECISION_FACTS.SeenCombination", "DECISION_FACTS.SameAsBaseline"),
             Map.entry("DECISION_FACTS.RecordsLookedUp", "DECISION_FACTS.Policy"),
             Map.entry("DECISION_FACTS.ScopeDenied", "DECISION_FACTS.RoleScope"),
@@ -96,6 +99,29 @@ class SecurityDecisionV1BundleTest {
     }
 
     @Test
+    @DisplayName("An answer that the person has no assignment, duty or work history is not counted as a record found")
+    void anAnswerThatThePersonHasNoneIsNotCountedAsARecordFound() {
+        CanonicalSecurityContext.FrictionProfile friction = new CanonicalSecurityContext.FrictionProfile();
+        friction.setCheckedRecordKinds(List.of("ASSIGNMENT", "ON_CALL"));
+        friction.setAssignment(CanonicalSecurityContext.AssignmentRecord.builder().target("HX-310").assigned(false).build());
+        friction.setOnCall(CanonicalSecurityContext.OnCallRecord.builder().onCall(false).build());
+        // A host that states an answer without naming the kind as looked up did look it up.
+        friction.setAccessHistory(CanonicalSecurityContext.AccessHistoryRecord.builder().target("HX-310").days(0)
+                .windowDays(30).build());
+
+        assertThat(V1LineValues.recordsLookedUp(friction)).isEqualTo("approvals not looked up; tickets not looked up;"
+                + " assignment looked up, none found; on-call looked up, none found; travel not looked up;"
+                + " access history looked up, none found");
+
+        friction.getAssignment().setAssigned(true);
+        friction.getOnCall().setOnCall(true);
+        friction.getAccessHistory().setDays(4);
+        assertThat(V1LineValues.recordsLookedUp(friction)).isEqualTo("approvals not looked up; tickets not looked up;"
+                + " assignment looked up, 1 found; on-call looked up, 1 found; travel not looked up;"
+                + " access history looked up, 1 found");
+    }
+
+    @Test
     void theAddedDecisionFactsStateTheHostsFieldsInTheirForms() {
         CanonicalSecurityContext.RoleScopeProfile scope = new CanonicalSecurityContext.RoleScopeProfile();
         scope.setForbiddenResourceFamilies(List.of("PAYROLL", "BILLING"));
@@ -125,6 +151,41 @@ class SecurityDecisionV1BundleTest {
         assertFits("DECISION_FACTS", "TenantMatch", tenantMatch);
     }
 
+    /**
+     * A refusal is of a category with an action. The collector compared by refused pairs, so its answer stands: an
+     * action refused on another category is in the list and yet not refused here, and the line says so.
+     */
+    @Test
+    @DisplayName("The denied scope line follows the comparison by refused pairs and not the lists apart")
+    void theDeniedScopeLineFollowsTheComparisonByRefusedPairs() {
+        CanonicalSecurityContext.RoleScopeProfile scope = new CanonicalSecurityContext.RoleScopeProfile();
+        scope.setForbiddenResourceFamilies(List.of("PAYROLL"));
+        scope.setForbiddenActionFamilies(List.of("EXPORT", "READ"));
+        scope.setCurrentResourceFamily("INVENTORY");
+        scope.setCurrentActionFamily("READ");
+        scope.setDeniedScopeComparedByPair(true);
+        scope.setCurrentResourceFamilyInDeniedScope(false);
+        scope.setCurrentActionFamilyInDeniedScope(false);
+
+        assertThat(V1LineValues.scopeDenied(scope)).isEqualTo("denied categories PAYROLL; category INVENTORY in denied:"
+                + " no; denied actions EXPORT, READ; action READ in denied: no (not refused with this category)");
+
+        scope.setCurrentResourceFamily("PAYROLL");
+        assertThat(V1LineValues.scopeDenied(scope)).contains(
+                "category PAYROLL in denied: no (not refused with this action)");
+
+        scope.setCurrentResourceFamilyInDeniedScope(true);
+        scope.setCurrentActionFamilyInDeniedScope(true);
+        assertThat(V1LineValues.scopeDenied(scope)).isEqualTo("denied categories PAYROLL; category PAYROLL in denied:"
+                + " yes; denied actions EXPORT, READ; action READ in denied: yes");
+
+        scope.setCurrentResourceFamilyInDeniedScope(null);
+        scope.setCurrentActionFamilyInDeniedScope(null);
+        String unknown = V1LineValues.scopeDenied(scope);
+        assertThat(unknown).contains("category PAYROLL in denied: not known", "action READ in denied: not known");
+        assertFits("DECISION_FACTS", "ScopeDenied", unknown);
+    }
+
     @Test
     void aVerifiedSignalIsOnlyTheOneTheServerIssued() {
         CanonicalSecurityContext.Intent server = CanonicalSecurityContext.Intent.builder()
@@ -145,15 +206,16 @@ class SecurityDecisionV1BundleTest {
     void theAddedSessionRequestAndPastRecordLinesFitTheirForms() {
         CanonicalSecurityContext.SessionNarrativeProfile narrative = new CanonicalSecurityContext.SessionNarrativeProfile();
         narrative.setBurstPattern(true);
+        assertThat(V1LineValues.burstPattern(narrative)).isEqualTo("burst observed (host)");
         assertFits("SESSION", "BurstPattern", V1LineValues.burstPattern(narrative));
 
         CanonicalSecurityContext.Session session = new CanonicalSecurityContext.Session();
         session.setRecentChallengeCount(2);
         session.setRecentBlockCount(0);
-        String counts = V1LineValues.hostDecisionCounts(session, null);
+        String counts = V1LineValues.recentDecisionCounts(session, narrative, null);
         assertThat(counts).isEqualTo("host counts: challenges 2, blocks 0, escalations not stated");
-        assertFits("SESSION", "HostDecisionCounts", counts);
-        assertThat(V1LineValues.hostDecisionCounts(null, null)).isNull();
+        assertFits("SESSION", "RecentDecisionCounts", counts);
+        assertThat(V1LineValues.recentDecisionCounts(null, null, null)).isNull();
 
         CanonicalSecurityContext.Resource resource = new CanonicalSecurityContext.Resource();
         resource.setResourceType("CUSTOMER_RECORD");
@@ -162,6 +224,76 @@ class SecurityDecisionV1BundleTest {
         CanonicalSecurityContext.Location location = new CanonicalSecurityContext.Location();
         location.setNetworkZone("CORPORATE");
         assertFits("REQUEST", "NetworkZone", V1LineValues.networkZone(location));
+    }
+
+    /** The system prompt tells what the host stated from what the core counted, so the lines name who counted. */
+    @Test
+    @DisplayName("The burst and the decision counts name the engine as their source when the engine counted them")
+    void theBurstAndTheDecisionCountsNameTheEngineWhenItCountedThem() {
+        CanonicalSecurityContext.SessionNarrativeProfile narrative = new CanonicalSecurityContext.SessionNarrativeProfile();
+        narrative.setBurstPattern(false);
+        CanonicalSecurityContext.Session session = new CanonicalSecurityContext.Session();
+        session.setRecentChallengeCount(1);
+        session.setRecentBlockCount(0);
+        session.setRecentEscalationCount(0);
+
+        narrative.setCountedFacts(CanonicalSecurityContext.SessionNarrativeProfile.COUNTED_FACTS);
+        String burst = V1LineValues.burstPattern(narrative);
+        String counts = V1LineValues.recentDecisionCounts(session, narrative, null);
+        assertThat(burst).isEqualTo("no burst (counted by the engine)");
+        assertThat(counts).isEqualTo("decisions of this session: challenges 1, blocks 0, escalations 0");
+        assertFits("SESSION", "BurstPattern", burst);
+        assertFits("SESSION", "RecentDecisionCounts", counts);
+
+        // The host stated the challenges and the engine counted the rest: the line claims neither for all of them.
+        narrative.setCountedFacts(List.of("recentBlockCount", "recentEscalationCount"));
+        String mixed = V1LineValues.recentDecisionCounts(session, narrative, null);
+        assertThat(mixed).isEqualTo("counts: challenges 1, blocks 0, escalations 0");
+        assertFits("SESSION", "RecentDecisionCounts", mixed);
+        assertThat(V1LineValues.burstPattern(narrative)).isEqualTo("no burst (host)");
+    }
+
+    /** One challenge stops every request until it is passed: the stopped requests are no challenges of their own. */
+    @Test
+    @DisplayName("The decision counts keep the requests a decision in force held apart when the version asks for it")
+    void theDecisionCountsKeepTheHeldRequestsApart() {
+        CanonicalSecurityContext.SessionNarrativeProfile narrative = new CanonicalSecurityContext.SessionNarrativeProfile();
+        narrative.setCountedFacts(CanonicalSecurityContext.SessionNarrativeProfile.COUNTED_FACTS);
+        CanonicalSecurityContext.Session session = new CanonicalSecurityContext.Session();
+        session.setRecentChallengeCount(3);
+        session.setRecentBlockCount(0);
+        session.setRecentEscalationCount(0);
+        narrative.setSessionDecisions(List.of(decision("CHALLENGE", null), decision("CHALLENGE", SessionDecisionRecord.HELD),
+                decision("CHALLENGE", SessionDecisionRecord.HELD), decision("ALLOW", null)));
+
+        String held = V1LineValues.recentDecisionCounts(session, narrative, null, true);
+
+        assertThat(held).isEqualTo("decisions of this session: challenges 1, blocks 0, escalations 0; 2 requests held by a"
+                + " challenge in force");
+        assertFits("SESSION", "RecentDecisionCounts", held);
+        assertThat(V1LineValues.recentDecisionCounts(session, narrative, null, false))
+                .isEqualTo("decisions of this session: challenges 3, blocks 0, escalations 0");
+
+        narrative.setSessionDecisions(List.of(decision("CHALLENGE", SessionDecisionRecord.HELD), decision("ESCALATE", SessionDecisionRecord.HELD)));
+        String mixed = V1LineValues.recentDecisionCounts(session, narrative, null, true);
+        assertThat(mixed).endsWith("; 2 requests held by a decision in force");
+        assertFits("SESSION", "RecentDecisionCounts", mixed);
+        narrative.setSessionDecisions(List.of(decision("CHALLENGE", null), decision("CHALLENGE",
+                SessionDecisionRecord.CONFIRMED)));
+        assertThat(V1LineValues.recentDecisionCounts(session, narrative, null, true)).as("a confirmed one is no challenge")
+                .isEqualTo("decisions of this session: challenges 1, blocks 0, escalations 0");
+        narrative.setSessionDecisions(List.of(decision("CHALLENGE", null)));
+        assertThat(V1LineValues.recentDecisionCounts(session, narrative, null, true)).as("none held")
+                .isEqualTo("decisions of this session: challenges 3, blocks 0, escalations 0");
+        narrative.setSessionDecisions(List.of(decision("CHALLENGE", SessionDecisionRecord.HELD)));
+        narrative.setCountedFacts(List.of());
+        assertThat(V1LineValues.recentDecisionCounts(session, narrative, null, true)).as("the host's counts stay the host's")
+                .isEqualTo("host counts: challenges 3, blocks 0, escalations 0");
+    }
+
+    private static SessionDecisionRecord decision(String outcome, String inForce) {
+        return new SessionDecisionRecord(Instant.parse("2026-09-30T03:17:00Z"), "GET", "/api/x", null, "READ", outcome,
+                null, null, inForce);
     }
 
     @Test

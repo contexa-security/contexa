@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.context.support;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;
 
@@ -54,6 +55,30 @@ class PastDeniedDecisionsTest {
 
         assertThat(PastDeniedDecisions.of(records).entries()).hasSize(PastDeniedDecisions.LIMIT)
                 .extracting(PastDeniedDecisions.Entry::decidedAction).containsExactly("CHALLENGE", "CHALLENGE", "BLOCK");
+    }
+
+    /**
+     * A decision made after the request had run holds the next request, so nobody was asked for a check of this one: its
+     * CHALLENGE does not read as a check that failed. One the user passed later, and a BLOCK, say what they said.
+     */
+    @Test
+    @DisplayName("A challenge decided after its request had run says that no check was asked for it")
+    void aChallengeDecidedAfterItsRequestHadRunSaysThatNoCheckWasAskedForIt() {
+        Document ran = record("1", "2026-10-12T03:17:00", "CHALLENGE", null);
+        ran.getMetadata().put(PastDeniedDecisions.RAN_BEFORE_DECISION_KEY, true);
+        Document passed = record("2", "2026-10-11T03:17:00", "CHALLENGE", PastDeniedDecisions.VERIFIED_BY_STEP_UP);
+        passed.getMetadata().put(PastDeniedDecisions.RAN_BEFORE_DECISION_KEY, true);
+        Document stopped = record("3", "2026-10-10T03:17:00", "CHALLENGE", null);
+
+        PastDeniedDecisions decisions = PastDeniedDecisions.of(List.of(ran, passed, stopped));
+
+        assertThat(decisions.entries()).extracting(PastDeniedDecisions.Entry::outcome).containsExactly(
+                PastDeniedDecisions.NOT_ASKED, PastDeniedDecisions.VERIFIED_BY_STEP_UP, PastDeniedDecisions.NOT_VERIFIED);
+        assertThat(PastDeniedDecisions.fromMetadata(decisions.toMetadata())).isEqualTo(decisions);
+        Document blocked = record("4", "2026-10-09T03:17:00", "BLOCK", null);
+        blocked.getMetadata().put(PastDeniedDecisions.RAN_BEFORE_DECISION_KEY, true);
+        assertThat(PastDeniedDecisions.of(List.of(blocked)).entries().get(0).outcome())
+                .isEqualTo(PastDeniedDecisions.NOT_VERIFIED);
     }
 
     private static Document record(String id, String timestamp, String action, String outcome) {

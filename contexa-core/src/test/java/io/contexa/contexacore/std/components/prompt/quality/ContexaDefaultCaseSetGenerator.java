@@ -25,6 +25,7 @@ import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.prompt.PromptContextComposer;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionContext;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptBundles;
+import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptSections;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionResponse;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionStandardPromptTemplate;
@@ -32,6 +33,8 @@ import io.contexa.contexacore.autonomous.tiered.util.SecurityEventEnricher;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptExecutionMetadata;
+import io.contexa.contexacore.std.components.prompt.version.AssembledPrompt;
+import io.contexa.contexacore.std.components.prompt.version.PromptAssembler;
 import io.contexa.contexacore.std.llm.client.StructuredOutputCapabilityRegistry;
 import io.contexa.contexacore.std.pipeline.PipelineConfiguration;
 import io.contexa.contexacore.std.pipeline.PipelineOrchestrator;
@@ -90,6 +93,15 @@ final class ContexaDefaultCaseSetGenerator {
 
     /** The golden inputs were sealed on an engine in UTC, and the local measurement drew them in the same zone. */
     static final String TIME_ZONE = "UTC";
+
+    /**
+     * The release whose notation the variants' sealed facts are written in, the one the set was made with. A later
+     * release may state a fact in more words, as the company's own words of a rule; a replay draws the facts again for the
+     * version it runs. The set therefore stays the same for every release, and measurements of two releases on it can be
+     * compared.
+     */
+    private static final AssembledPrompt MADE_WITH = new PromptAssembler().product(
+            SecurityDecisionPromptDocument.productDocument("v1.1.0"));
 
     private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
@@ -367,14 +379,15 @@ final class ContexaDefaultCaseSetGenerator {
 
     /**
      * The decision facts the engine computes from the case's input when a replay of the case draws its prompt:
-     * the sealed form of the case, its baselines, the product version and the time zone the cases fix, through the
-     * engine's template and the replay service, the model not asked.
+     * the sealed form of the case, its baselines, the release the set was made with and the time zone the cases fix,
+     * through the engine's template and the replay service, the model not asked.
      */
     static JsonNode drawnDecisionFacts(String key, QualityCaseInput input) {
         TieredStrategyProperties properties = new TieredStrategyProperties();
-        SecurityDecisionStandardPromptTemplate template = new SecurityDecisionStandardPromptTemplate(
-                new SecurityDecisionPromptSections(new SecurityEventEnricher(), properties, event -> Optional.empty(),
-                        new PromptContextComposer(), null, null, null));
+        SecurityDecisionPromptSections sections = new SecurityDecisionPromptSections(new SecurityEventEnricher(),
+                properties, event -> Optional.empty(), new PromptContextComposer(), null, null, null);
+        sections.setPromptVersionStore((prompt, version) -> Optional.of(MADE_WITH));
+        SecurityDecisionStandardPromptTemplate template = new SecurityDecisionStandardPromptTemplate(sections);
         AtomicReference<CanonicalSecurityContext> drawn = new AtomicReference<>();
         PipelineOrchestrator pipeline = new PipelineOrchestrator(List.of()) {
             @Override

@@ -30,6 +30,8 @@ import io.contexa.contexacore.autonomous.agent.InMemoryDelegationRegistry;
 import io.contexa.contexacore.autonomous.agent.SignedAgentConfirmationAuthorizer;
 import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
+import io.contexa.contexacore.autonomous.service.VerificationLearningService;
+import io.contexa.contexacore.autonomous.utils.RequestInfoExtractor;
 import io.contexa.contexacore.verification.evidence.HmacEvidenceSigner;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import io.contexa.contexacommon.domain.SecurityEvent;
@@ -86,7 +88,11 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -351,6 +357,34 @@ class AgentConfirmationGateTest {
         assertThat(ran.went()).isTrue();
         assertThat(ran.body()).isEqualTo(BODY);
         assertThat(ran.confirmation()).isEqualTo(id);
+    }
+
+    /**
+     * The decision that stopped the request reads later that its accountable person confirmed that very request. A request
+     * the challenge in force stopped was not decided, so its confirmation says nothing of a decision; the id the caller
+     * sends with a request names none either.
+     */
+    @Test
+    @DisplayName("The confirmation of a request the decision stopped is told to the record of that decision")
+    void theConfirmationOfARequestTheDecisionStoppedIsToldToTheRecordOfThatDecision() throws Exception {
+        VerificationLearningService verification = mock(VerificationLearningService.class);
+        gate.setVerificationLearning(verification);
+        Recording decided = new Recording();
+        decided.answer = (request, response) -> assertThat(gate.answerDecidedChallenge(request, response, subject))
+                .isTrue();
+        MockHttpServletRequest stopped = request(BODY);
+        stopped.addHeader("X-Request-ID", "an-earlier-request");
+        gate.filter(stopped, new MockHttpServletResponse(), decided, subject, ZeroTrustAction.ALLOW);
+        String id = (String) writer.details.get("confirmationId");
+        verify(verification).awaitConfirmation("alice", RequestInfoExtractor.extractRequestId(stopped), id);
+
+        assertThat(send(request("{}"), ZeroTrustAction.CHALLENGE).went()).isFalse();
+        verify(verification, never()).confirmed(any(), any());
+        confirmations.approve(id, "alice", null);
+        assertThat(send(request(BODY), ZeroTrustAction.CHALLENGE).went()).isTrue();
+
+        verify(verification).confirmed("alice", id);
+        verifyNoMoreInteractions(verification);
     }
 
     /** A body over the bound size reaches the application whole and is not bound; no confirmation asks for it. */

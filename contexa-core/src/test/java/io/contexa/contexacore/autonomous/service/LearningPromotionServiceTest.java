@@ -86,16 +86,17 @@ class LearningPromotionServiceTest {
     }
 
     @Test
-    @DisplayName("A request with an unexplained first seen value on a sensitive resource is marked held")
-    void aRequestWithAnUnexplainedFirstSeenValueOnASensitiveResourceIsMarkedHeld() {
+    @DisplayName("A request with an unexplained new device on a sensitive or an ordinary resource is marked held")
+    void aRequestWithAnUnexplainedNewDeviceOnASensitiveOrAnOrdinaryResourceIsMarkedHeld() {
         SecurityEvent held = event("r-1", "2026-09-29T06:00:00Z", "CRITICAL", device(DEVICE));
-        SecurityEvent normal = event("r-2", "2026-09-29T06:00:00Z", "NORMAL", device(DEVICE));
+        SecurityEvent open = event("r-2", "2026-09-29T06:00:00Z", "PUBLIC", device(DEVICE));
 
         assertThat(service.holds(held)).isTrue();
         assertThat(held.getMetadata()).containsEntry(VectorDocumentMetadata.LEARNING_STATE,
                 VectorDocumentMetadata.LEARNING_STATE_HELD);
-        assertThat(service.holds(normal)).isFalse();
-        assertThat(normal.getMetadata()).doesNotContainKey(VectorDocumentMetadata.LEARNING_STATE);
+        assertThat(service.holds(event("r-4", "2026-09-29T06:00:00Z", "NORMAL", device(DEVICE)))).isTrue();
+        assertThat(service.holds(open)).isFalse();
+        assertThat(open.getMetadata()).doesNotContainKey(VectorDocumentMetadata.LEARNING_STATE);
 
         properties.getBaseline().getPromotion().setEnabled(false);
         assertThat(service.holds(event("r-3", "2026-09-29T06:00:00Z", "CRITICAL", device(DEVICE)))).isFalse();

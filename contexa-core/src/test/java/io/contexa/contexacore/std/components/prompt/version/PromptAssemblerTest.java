@@ -47,19 +47,21 @@ class PromptAssemblerTest {
     @Test
     void theProductVersionIsTheDocumentAsItIs() {
         assertThat(product.prompt()).isEqualTo("cortex.security-decision");
-        assertThat(product.release()).isEqualTo("v1.1.0");
+        assertThat(product.release()).isEqualTo("v1.2.0");
         assertThat(product.organizationParts()).isFalse();
-        // Release v1.1.0 has neither the precedence sentence nor organization-blocks.
+        // Since release v1.1.0 there is neither the precedence sentence nor organization-blocks.
         assertThat(keys(product.drawnParts(AssembledPrompt.JUDGMENT, Set.of()))).containsExactly("mission",
-                "evidence-reading", "more-reading", "similar-case-reading", "similar-case-limits", "how-to-judge",
-                "responses", "honesty", "honesty-more");
+                "evidence-reading", "more-reading", "passed-check-reading", "policy-reading", "similar-case-reading",
+                "similar-case-limits", "how-to-judge", "responses", "honesty", "honesty-more");
         assertThat(product.systemPart("precedence")).isEmpty();
         assertThat(product.systemPart("organization-blocks")).isEmpty();
         assertThat(keys(product.drawnParts("output", Set.of()))).containsExactly("output", "reason-codes",
                 "citation-rules");
         assertThat(product.systemPart("decision-rules").orElseThrow().prepared()).isTrue();
-        // The similar case reading turns the similarity search on.
-        assertThat(product.effects()).containsExactly("similar-cases");
+        // Each of the three readings turns on what it reads: the request a passed check answered, the company's own
+        // words of a rule, the similarity search.
+        assertThat(product.effects()).containsExactly("checked-request", "session-outcomes", "policy-statements",
+                "similar-cases");
         assertThat(keys(product.user())).containsExactly("USER_BASELINE", "SESSION", "REQUEST", "DECISION_FACTS",
                 "PAST_RECORDS", "UNKNOWN", "UNTRUSTED_TEXT", "SECOND_PASS");
         assertThat(product.user()).allMatch(PromptVersionDocument.Part::isLocked);
@@ -79,7 +81,7 @@ class PromptAssemblerTest {
         assertThat(judgment).contains("\nHow to judge:\n1. Weigh our duty roster first.\n")
                 .doesNotContain("Build one story of this request");
         assertThat(version.organizationParts()).isTrue();
-        // Release v1.1.0 has no precedence sentence, so a change alters only the text it changes.
+        // The product release has no precedence sentence, so a change alters only the text it changes.
         assertThat(judgment).doesNotContain("Some parts of this text were written by your organization");
         assertThat(product.draw(AssembledPrompt.JUDGMENT, Set.of(), null))
                 .doesNotContain("Some parts of this text were written by your organization");
@@ -130,10 +132,11 @@ class PromptAssemblerTest {
                       Exports of the finance ledger are monthly.
                 """));
 
-        // Release v1.1.0 draws neither the precedence sentence nor organization-blocks in such a version.
+        // The product release draws neither the precedence sentence nor organization-blocks in such a version.
         assertThat(keys(version.drawnParts(AssembledPrompt.JUDGMENT, Set.of()))).containsExactly("mission",
-                "evidence-reading", "more-reading", "similar-case-reading", "similar-case-limits", "org-context",
-                "org-duty", "how-to-judge", "responses", "honesty", "honesty-more");
+                "evidence-reading", "more-reading", "passed-check-reading", "policy-reading", "similar-case-reading",
+                "similar-case-limits", "org-context", "org-duty", "how-to-judge", "responses", "honesty",
+                "honesty-more");
         assertThat(version.draw(AssembledPrompt.JUDGMENT, Set.of(), null))
                 .contains("\n\nOur organization:\nFinance staff close the books on the last two days of a month.\n"
                         + "\nOur duty:\nOn-call engineers work at night.\n\nHow to judge:\n");
@@ -150,7 +153,8 @@ class PromptAssemblerTest {
                     include: true
                 """));
         assertThat(keys(included.drawnParts(AssembledPrompt.JUDGMENT, Set.of()))).contains("decision-rules");
-        assertThat(included.effects()).containsExactly("similar-cases", "conclusion-lines", "fallback-on-violation");
+        assertThat(included.effects()).containsExactly("checked-request", "session-outcomes", "policy-statements",
+                "similar-cases", "conclusion-lines", "fallback-on-violation");
         assertThat(included.draw(AssembledPrompt.JUDGMENT, Set.of(), null)).contains("\n\nDecision rules (they come");
 
         AssembledPrompt takenOut = assembler.apply(included, organization("""
@@ -160,7 +164,7 @@ class PromptAssemblerTest {
                 """));
         assertThat(keys(takenOut.drawnParts(AssembledPrompt.JUDGMENT, Set.of()))).doesNotContain("decision-rules");
         assertThat(takenOut.systemPart("decision-rules").orElseThrow().prepared()).isTrue();
-        assertThat(takenOut.effects()).containsExactly("similar-cases");
+        assertThat(takenOut.effects()).isEqualTo(product.effects());
         assertThat(takenOut.contentHash()).isEqualTo(product.contentHash());
     }
 

@@ -431,6 +431,7 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
         return ActionFamilyResolver.resolve(event.getMetadata()).family().name();
     }
 
+    /** Whether the request called a protected method, read as the work profile collector reads it. */
     private boolean isProtectableRequest(SecurityEvent event) {
         Map<String, Object> metadata = event.getMetadata();
         if (metadata == null || metadata.isEmpty()) {
@@ -440,7 +441,8 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
         Boolean explicitFlag = resolveBoolean(
                 metadata.get("isProtectable"),
                 metadata.get("protectable"),
-                metadata.get("protectableRequest"));
+                metadata.get("protectableRequest"),
+                metadata.get("protectableDeclared"));
         if (explicitFlag != null) {
             return explicitFlag;
         }

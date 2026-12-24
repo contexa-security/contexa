@@ -70,6 +70,8 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     private static final int MAX_PREVIOUS_SESSION_IDS = 20;
     private static final int MAX_PERMISSION_CHANGE_OBSERVATIONS = 200;
     private static final Duration SESSION_ACTIONS_TTL = Duration.ofHours(24);
+    /** A passed step-up is told for as long as the challenge it answered: the session's decisions hold that one. */
+    private static final Duration CHALLENGE_VERIFIED_TTL = SESSION_ACTIONS_TTL;
     private static final Duration SESSION_RISK_TTL = Duration.ofHours(1);
     private static final Duration ACTIVITY_TTL = Duration.ofMinutes(10);
     private static final Duration SESSION_NARRATIVE_TTL = ACTIVITY_TTL;
@@ -1061,9 +1063,9 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
             String key = ZeroTrustRedisKeys.authenticationChallengeVerified(userId);
             long now = System.currentTimeMillis();
             // Each context ends on its own, as an in-memory entry does: the key lasts as long as the latest of them.
-            redisTemplate.opsForHash().put(key, contextBindingHash, (now + MFA_VERIFIED_TTL.toMillis())
+            redisTemplate.opsForHash().put(key, contextBindingHash, (now + CHALLENGE_VERIFIED_TTL.toMillis())
                     + CHALLENGE_VERIFIED_VALUE_SEPARATOR + (verifiedAt != null ? verifiedAt.toEpochMilli() : now));
-            redisTemplate.expire(key, MFA_VERIFIED_TTL);
+            redisTemplate.expire(key, CHALLENGE_VERIFIED_TTL);
         } catch (Exception e) {
             log.error("[SecurityContextDataStore] Failed to keep a passed step-up: userId={}", userId, e);
         }

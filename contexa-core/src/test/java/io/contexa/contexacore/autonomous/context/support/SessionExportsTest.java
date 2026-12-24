@@ -53,6 +53,25 @@ class SessionExportsTest {
         assertThat(SessionExports.ran(null)).isFalse();
     }
 
+    /** A decision made before the method runs stops it: what was asked for and not given is no exported item. */
+    @Test
+    @DisplayName("An export stopped before it ran moved nothing, and one the accountable person confirmed did")
+    void anExportStoppedBeforeItRanMovedNothing() {
+        SessionDecisionRecord stopped = new SessionDecisionRecord(null, "POST", "/api/x", null, "EXPORT", "CHALLENGE",
+                "T", 51, SessionDecisionRecord.STOPPED);
+        SessionDecisionRecord confirmed = new SessionDecisionRecord(null, "POST", "/api/x", null, "EXPORT", "CHALLENGE",
+                "T", 20, SessionDecisionRecord.CONFIRMED);
+        CanonicalSecurityContext context = CanonicalSecurityContext.builder()
+                .sessionNarrativeProfile(CanonicalSecurityContext.SessionNarrativeProfile.builder()
+                        .sessionDecisions(List.of(record("EXPORT", "ALLOW", 24), stopped, confirmed)).build())
+                .build();
+
+        assertThat(SessionExports.exportedItems(context)).isEqualTo(44);
+        assertThat(SessionExports.ran(stopped)).isFalse();
+        assertThat(SessionExports.refused(stopped)).as("asked to be confirmed, not refused").isFalse();
+        assertThat(SessionExports.refused(record("EXPORT", "BLOCK", 1))).isTrue();
+    }
+
     @Test
     @DisplayName("A context without a session exported nothing")
     void aContextWithoutASessionExportedNothing() {

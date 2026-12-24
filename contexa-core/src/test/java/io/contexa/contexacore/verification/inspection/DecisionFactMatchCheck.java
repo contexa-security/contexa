@@ -48,6 +48,8 @@ public final class DecisionFactMatchCheck implements PromptInspectionCheck {
     private static final String RECOMPUTED = "canonicalContext";
     private static final String LEARNING_EVIDENCE = "learningContextEvidence";
     private static final String NO_FACT = "no fact";
+    /** What stands before the company's own words of a rule on the Policy line. */
+    private static final String POLICY_STATEMENT = "; as the company wrote it: \"";
     private static final PromptBlock BLOCK = PromptBlock.DECISION_FACTS;
     private static final Set<String> LEARNED_BASELINE_FACTS = Set.of(
             DecisionFactsResolver.DEVIATIONS_FROM_BASELINE, DecisionFactsResolver.SAME_AS_BASELINE);
@@ -226,7 +228,15 @@ public final class DecisionFactMatchCheck implements PromptInspectionCheck {
                     .reason("the decision facts cannot be computed again: the event time zone is not sealed").build());
             return;
         }
-        Map<String, String> expected = states(DecisionFactsResolver.resolve(context, null, zone, notation));
+        // A version that reads the company's own words of a rule has them on the Policy line; the sealed fact says
+        // whether it did.
+        boolean policyStatements = sealed.fact(DecisionFactsResolver.POLICY).map(DecisionFact::value)
+                .filter(value -> value.contains(POLICY_STATEMENT)).isPresent();
+        // A version that reads a passed check says how the earlier requests of the repeat ended; so does the sealed fact.
+        boolean sessionOutcomes = sealed.fact(DecisionFactsResolver.REPEAT_IN_SESSION).map(DecisionFact::value)
+                .filter(value -> value.contains(" (")).isPresent();
+        Map<String, String> expected = states(DecisionFactsResolver.resolve(context, null, zone, notation, true,
+                policyStatements, sessionOutcomes));
         Map<String, String> actual = states(sealed);
         Set<String> names = new LinkedHashSet<>(actual.keySet());
         names.addAll(expected.keySet());

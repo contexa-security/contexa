@@ -46,10 +46,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The functions of the measured v1.0 variants are versions of v1.0, so the variant bundles went
  * without a function lost. A version that includes the prepared decision rules states the conclusion lines the fallback
  * variants stated, word for word, every rule they stated, and replaces an answer that still breaks one (their fallback,
- * V1RetryFallbackTest); the record variant is the product version; a version without the similar case reading runs no
- * similarity search, as the exact variants ran none. What the variants drew was recorded before they were deleted
- * ({@code prompt-equivalence/measured-v1-variants.json}): the sha-256 of every golden user prompt, their decision rules
- * and the v20 automation boundary an agent's request left out.
+ * V1RetryFallbackTest); the record variant is release v1.1.0, the product version when they were measured; a version
+ * without the similar case reading runs no similarity search, as the exact variants ran none. What the variants drew was
+ * recorded before they were deleted ({@code prompt-equivalence/measured-v1-variants.json}): the sha-256 of every golden
+ * user prompt, their decision rules and the v20 automation boundary an agent's request left out. A decision that runs
+ * v1.1.0 therefore still gets the user prompt of then, to the letter but for the name of one line and the count of a
+ * company record the person does not have.
  */
 class PreparedPartsEquivalenceTest {
 
@@ -57,9 +59,27 @@ class PreparedPartsEquivalenceTest {
     static final JsonNode MEASURED = measured();
     private final PromptAssembler assembler = new PromptAssembler();
 
+    /** The release the variants were measured beside. */
+    private final AssembledPrompt measuredRelease = assembler.product(
+            SecurityDecisionPromptDocument.productDocument("v1.1.0"));
+
     private AssembledPrompt version(String body) {
-        return assembler.apply(SecurityDecisionPromptDocument.product(), new PromptVersionDocumentReader()
+        return on(SecurityDecisionPromptDocument.product(), body);
+    }
+
+    private AssembledPrompt on(AssembledPrompt base, String body) {
+        return assembler.apply(base, new PromptVersionDocumentReader()
                 .read("prompt: cortex.security-decision\nbasedOn: v1.0\ntitle: Prepared parts\n" + body));
+    }
+
+    /**
+     * The sha-256 of a user prompt with the line RecentDecisionCounts under the name it had when the variants were
+     * recorded: the counts of the golden cases are the host's, so the line's value is the one of then. An assignment, a
+     * duty or a work history that was looked up counted as one found then, also for a person who has none.
+     */
+    private static String recordedDigest(String userPrompt) {
+        return PromptBundleHashes.sha256Hex(userPrompt.replace("\nRecentDecisionCounts: ", "\nHostDecisionCounts: ")
+                .replaceAll("(assignment|on-call|access history) looked up, none found", "$1 looked up, 1 found"));
     }
 
     private static PromptVersionStore storeOf(AssembledPrompt version) {
@@ -75,7 +95,7 @@ class PreparedPartsEquivalenceTest {
     @Test
     void aVersionWithTheDecisionRulesStatesTheConclusionLinesOfTheFallbackVariantWordForWord() {
         SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
-        PromptVersionStore store = storeOf(version(WITH_RULES));
+        PromptVersionStore store = storeOf(on(measuredRelease, WITH_RULES));
         JsonNode variant = MEASURED.path("fallbackSimilarUserPromptSha256");
         int compared = 0;
         for (JsonNode goldenCase : golden.cases()) {
@@ -83,7 +103,7 @@ class PreparedPartsEquivalenceTest {
                 String key = goldenCase.path("caseKey").asText() + "/" + profile.profileKey();
                 String now = golden.renderVersion(goldenCase, profile, new TieredStrategyProperties(), store, V2,
                         Map.of()).userText();
-                assertThat(PromptBundleHashes.sha256Hex(now)).as(key).isEqualTo(variant.path(key).asText());
+                assertThat(recordedDigest(now)).as(key).isEqualTo(variant.path(key).asText());
                 compared++;
             }
         }
@@ -93,15 +113,16 @@ class PreparedPartsEquivalenceTest {
     }
 
     @Test
-    void theRecordVariantsUserPromptIsTheProductVersionsUserPrompt() {
+    void theRecordVariantsUserPromptIsTheUserPromptOfReleaseV110() {
         SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
+        PromptVersionStore store = storeOf(measuredRelease);
         JsonNode variant = MEASURED.path("recordSimilarUserPromptSha256");
         int compared = 0;
         for (JsonNode goldenCase : golden.cases()) {
             for (PromptBudgetProfile profile : SecurityDecisionGoldenRender.PROFILES) {
                 String key = goldenCase.path("caseKey").asText() + "/" + profile.profileKey();
-                assertThat(PromptBundleHashes.sha256Hex(golden.render(goldenCase, profile).userText())).as(key)
-                        .isEqualTo(variant.path(key).asText());
+                assertThat(recordedDigest(golden.renderVersion(goldenCase, profile, new TieredStrategyProperties(),
+                        store, V2, Map.of()).userText())).as(key).isEqualTo(variant.path(key).asText());
                 compared++;
             }
         }
@@ -125,7 +146,10 @@ class PreparedPartsEquivalenceTest {
         assertThat(rules.indexOf("Decision rules (")).isGreaterThan(rules.indexOf("Responses and what they do:"))
                 .isLessThan(rules.indexOf("Honesty:"));
         assertThat(SecurityDecisionVersionFeatures.of(version(WITH_RULES)))
-                .isEqualTo(new SecurityDecisionVersionFeatures(true, true, true, true, true));
+                .isEqualTo(new SecurityDecisionVersionFeatures(true, true, true, true, true, true, true, true));
+        assertThat(SecurityDecisionVersionFeatures.of(on(measuredRelease, WITH_RULES)))
+                .isEqualTo(new SecurityDecisionVersionFeatures(true, true, true, true, true, false, false,
+                        false));
     }
 
     @Test

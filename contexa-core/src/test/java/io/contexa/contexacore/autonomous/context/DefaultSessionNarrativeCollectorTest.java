@@ -179,6 +179,23 @@ class DefaultSessionNarrativeCollectorTest {
         assertThat(snapshot.getSessionProtectableSequence()).containsExactly("/api/admin/role-grants");
     }
 
+    /** The publisher states a call of a protected method as {@code protectableDeclared}. */
+    @Test
+    @DisplayName("a call the publisher declares protectable enters the protectable sequence")
+    void collect_countsACallThePublisherDeclaresAsProtectable() {
+        SecurityEvent read = SecurityEvent.builder()
+                .sessionId("session-declared")
+                .timestamp(LocalDateTime.of(2026, 3, 25, 9, 20, 0).atZone(ZoneId.systemDefault()).toInstant())
+                .description("GET /api/documents/D-1")
+                .build();
+        read.addMetadata("requestPath", "/api/documents/D-1");
+        read.addMetadata("httpMethod", "GET");
+        read.addMetadata("actionFamily", "READ");
+        read.addMetadata("protectableDeclared", true);
+
+        assertThat(collect(read).orElseThrow().getSessionProtectableSequence()).containsExactly("/api/documents/D-1");
+    }
+
     @Test
     @DisplayName("The real protected resource flow should hold when status or evidence requests come between rounds")
     void collect_noiseBetweenRounds_shouldNotRewritePreviousPathOrActionSequence() {

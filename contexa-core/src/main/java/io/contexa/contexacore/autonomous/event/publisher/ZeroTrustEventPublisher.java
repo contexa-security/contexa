@@ -73,6 +73,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.servlet.HandlerMapping;
 
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -1327,7 +1328,13 @@ public class ZeroTrustEventPublisher {
             if (stepUpPassedAt != null) {
                 payload.put("mfaVerified", true);
                 putIfAbsent(payload, "challengeVerifiedAt", stepUpPassedAt.toString());
-                putIfAbsent(payload, "lastMfaUsedAt", stepUpPassedAt.toString());
+                // Kept for this session, address and client: a decision may say the step-up was passed from here.
+                payload.put("challengeVerifiedInContextAt", stepUpPassedAt.toString());
+                // The session's last MFA is the later of the two: a multi-factor sign-in may have stated its time.
+                Object statedMfa = payload.get("lastMfaUsedAt");
+                if (statedMfa == null || isBefore(statedMfa, stepUpPassedAt)) {
+                    payload.put("lastMfaUsedAt", stepUpPassedAt.toString());
+                }
             }
             // The user-level MFA mark is not this session's MFA: another session (or device) may have set it. It
             // is carried as its own fact when this session has no MFA of its own.
@@ -1761,6 +1768,15 @@ public class ZeroTrustEventPublisher {
         putIfAbsent(payload, "agentAccountableId", delegatorId != null ? delegatorId : sponsorId);
         // The confirmation the accountable person gave for this very request, as the gate kept it.
         AgentConfirmationFacts.current().forEach(payload::putIfAbsent);
+    }
+
+    /** Whether a stated time is before the given one; a statement that cannot be read as a time stays as it is. */
+    private static boolean isBefore(Object stated, Instant time) {
+        try {
+            return Instant.parse(stated.toString()).isBefore(time);
+        } catch (DateTimeParseException unreadable) {
+            return false;
+        }
     }
 
     private void putIfAbsent(Map<String, Object> payload, String key, Object value) {

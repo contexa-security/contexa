@@ -132,11 +132,17 @@ public final class UnknownDeclaredCheck implements PromptInspectionCheck {
             }
             drawn.putIfAbsent(line.block().name() + "." + line.entryLine().label(), line);
         }
-        Set<String> omitted = Set.copyOf(subject.budgetOmittedEntries());
+        Set<String> omitted = new HashSet<>(subject.budgetOmittedEntries());
+        omitted.addAll(accountedFor(subject.canonicalContext()));
         Set<String> sealedUnknown = sealedUnknowns(tally, declared, unknownLine);
         drawnButNamedUnknown(tally, declared, drawn);
         drawnAsNotated(tally, declared, drawn, unknownLine, omitted, sealedUnknown);
         pastRecordReasons(tally, declared, drawn, unknownLine);
+    }
+
+    /** The entries another line of the prompt accounts for: they are neither drawn nor named unknown. */
+    private Set<String> accountedFor(CanonicalSecurityContext context) {
+        return Set.copyOf(UnknownLineValues.accountedFor(context, entries));
     }
 
     /** Rule 1: the sealed unknown decision facts are named with their kind; returns their names (empty when unsealed). */
@@ -151,8 +157,13 @@ public final class UnknownDeclaredCheck implements PromptInspectionCheck {
             return Set.of();
         }
         Set<String> names = new HashSet<>();
+        Set<String> accountedFor = accountedFor(context);
         for (String name : facts.unknown()) {
             if (name == null || !isEntry(PromptBlock.DECISION_FACTS, name)) {
+                continue;
+            }
+            if (accountedFor.contains(PromptBlock.DECISION_FACTS.name() + "." + name)) {
+                tally.matched();
                 continue;
             }
             names.add(name);

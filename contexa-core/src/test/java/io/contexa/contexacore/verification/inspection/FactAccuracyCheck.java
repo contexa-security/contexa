@@ -175,9 +175,14 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
     public record NotComparable(String source, String reason) {
     }
 
+    /** How the part of the ChallengeVerified line that names the request the check answered begins. */
+    private static final String CHECKED_REQUEST = "; the check the ";
+    private static final String PASSED_FROM_HERE = ", passed in this session from ";
+    private static final String HELD_IN_FORCE = " held by ";
+
     /** v1.0: the entries v1.0 adds that this check compares with their sealed sources, when drawn. */
     public static final Set<String> COMPARED_V1 = Set.of("REQUEST.TargetType", "REQUEST.NetworkZone",
-            "SESSION.BurstPattern", "SESSION.HostDecisionCounts", "DECISION_FACTS.RecordsLookedUp",
+            "SESSION.BurstPattern", "SESSION.RecentDecisionCounts", "DECISION_FACTS.RecordsLookedUp",
             "DECISION_FACTS.ScopeDenied", "DECISION_FACTS.ScopeHabits", "DECISION_FACTS.DelegationControls",
             "DECISION_FACTS.TenantMatch", "DECISION_FACTS.CohortBands", "DECISION_FACTS.VerifiedSignal",
             "PAST_RECORDS.PastRecordsPermission");
@@ -339,11 +344,12 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
         Map<String, InspectedPrompt.Line> session = lines(prompt, PromptBlock.SESSION);
         expected(tally, session.get("BurstPattern"), V1LineValues.burstPattern(context.getSessionNarrativeProfile()),
                 CONTEXT + "sessionNarrativeProfile.burstPattern", "burst pattern");
-        expected(tally, session.get("HostDecisionCounts"),
-                V1LineValues.hostDecisionCounts(context.getSession(), context.getFrictionProfile()),
-                CONTEXT + "session", "host decision counts");
+        expected(tally, session.get("RecentDecisionCounts"),
+                V1LineValues.recentDecisionCounts(context.getSession(), context.getSessionNarrativeProfile(),
+                        context.getFrictionProfile(), says(session.get("RecentDecisionCounts"), HELD_IN_FORCE)),
+                CONTEXT + "session", "recent decision counts");
         Map<String, InspectedPrompt.Line> facts = lines(prompt, PromptBlock.DECISION_FACTS);
-        expected(tally, facts.get("RecordsLookedUp"), V1LineValues.recordsLookedUp(context.getFrictionProfile()),
+        expected(tally, facts.get("RecordsLookedUp"), V1LineValues.recordsLookedUpFor(context),
                 CONTEXT + "frictionProfile", "records looked up");
         expected(tally, facts.get("ScopeDenied"), V1LineValues.scopeDenied(context.getRoleScopeProfile()),
                 CONTEXT + "roleScopeProfile", "denied scope");
@@ -883,9 +889,12 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
                 unverifiable(tally, challenge, PromptInspectionSubject.EVENT_TIME_ZONE_REF, "the event time zone is not sealed");
             }
             else {
-                expected(tally, challenge, verified != null
-                                ? SessionLineValues.challengeVerified(verified, at, zone)
-                                : missingText(PromptBlock.SESSION, "ChallengeVerified"),
+                // A version that reads a passed check says from where it was passed and names the request it answered; the
+                // sealed line says whether it did.
+                boolean read = says(challenge, CHECKED_REQUEST) || says(challenge, PASSED_FROM_HERE);
+                expected(tally, challenge, verified == null ? missingText(PromptBlock.SESSION, "ChallengeVerified")
+                                : read ? SessionLineValues.passedCheck(context, at, zone)
+                                : SessionLineValues.challengeVerified(verified, at, zone),
                         CONTEXT + "session.challengeVerifiedAt", "challenge verification");
             }
             Instant elsewhere = instant(session.getRecentMfaElsewhereAt());
@@ -928,7 +937,8 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
                 unverifiable(tally, requests, PromptInspectionSubject.EVENT_TIME_ZONE_REF, "the event time zone is not sealed");
             }
             else {
-                String drawn = SessionLineValues.requestsInSession(decisions,
+                String drawn = says(requests, HELD_IN_FORCE) ? SessionLineValues.requestsWithOutcomes(context, at, zone)
+                        : SessionLineValues.requestsInSession(decisions,
                         SessionLineValues.currentTarget(context.getResource()), at, zone);
                 expected(tally, requests, drawn != null ? drawn : missingText(PromptBlock.SESSION, "RequestsInSession"),
                         CONTEXT + "sessionNarrativeProfile.sessionDecisions", "session's requests");
@@ -944,6 +954,10 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
                             ? "sessionNarrativeProfile.sessionDecisions" : "observedScope.recentDeniedAccessCount"),
                     "recent denials");
         }
+    }
+
+    private static boolean says(InspectedPrompt.Line line, String text) {
+        return line != null && line.entryLine().value().contains(text);
     }
 
     private void loginMethod(PromptInspectionTally tally, InspectedPrompt.Line line,

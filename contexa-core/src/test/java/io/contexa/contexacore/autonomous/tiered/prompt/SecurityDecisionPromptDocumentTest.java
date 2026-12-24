@@ -25,6 +25,7 @@ import io.contexa.contexacore.std.components.prompt.version.AssembledPrompt;
 import io.contexa.contexacore.std.components.prompt.version.PromptAssembler;
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionDocument;
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionDocumentReader;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -47,12 +48,13 @@ class SecurityDecisionPromptDocumentTest {
             + " pre-compensate for one.";
 
     /**
-     * The build ships the three product releases, the latest last as the product version. 2026.11.18
+     * The build ships every product release, the latest last as the product version. 2026.11.18
      * differs from 2026.11.16 in the part organization-blocks, drawn under the condition of the precedence sentence,
      * and in the reason code VERIFIED_SIGNAL with the use of the VerifiedSignal line that names it; v1.1.0 is 2026.11.18
-     * without the precedence sentence and organization-blocks, which no version draws; nothing else. Without the version tables the product version is found by its
-     * release and by the name of the bundle it runs on (the earliest release's name), and an earlier release by
-     * neither; the start registers each release in the version tables, which find it by its release
+     * without the precedence sentence and organization-blocks, which no version draws; nothing else (what v1.2.0 changes
+     * is {@link #releaseV120AddsTheTwoReadingsAndPutsThreeSentencesRight}). Without the version tables the product
+     * version is found by its release and by the name of the bundle it runs on (the earliest release's name), and an
+     * earlier release by neither; the start registers each release in the version tables, which find it by its release
      * (PromptVersionServicePostgresTest). The engine still answers to the earliest release's reason codes, and to no
      * other list.
      */
@@ -60,22 +62,26 @@ class SecurityDecisionPromptDocumentTest {
     void theBuildShipsEveryProductReleaseAndFindsEachByItsName() {
         assertThat(SecurityDecisionPromptDocument.productReleases())
                 .extracting(release -> release.release())
-                .containsExactly("2026.11.16-v1.0", "2026.11.18-v1.0", "v1.1.0");
-        AssembledPrompt product = SecurityDecisionPromptDocument.product();
-        assertThat(product.release()).isEqualTo("v1.1.0");
+                .containsExactly("2026.11.16-v1.0", "2026.11.18-v1.0", "v1.1.0", "v1.2.0");
+        AssembledPrompt latest = SecurityDecisionPromptDocument.product();
+        assertThat(latest.release()).isEqualTo("v1.2.0");
         AssembledPrompt earlier = shipped(0);
         AssembledPrompt previous = shipped(1);
+        AssembledPrompt product = shipped(2);
         assertThat(earlier.release()).isEqualTo("2026.11.16-v1.0");
         assertThat(previous.release()).isEqualTo("2026.11.18-v1.0");
+        assertThat(product.release()).isEqualTo("v1.1.0");
         assertThat(SecurityDecisionPromptDocument.productStore()
-                .find(SecurityDecisionPromptDocument.PROMPT, "v1.1.0")).containsSame(product);
+                .find(SecurityDecisionPromptDocument.PROMPT, "v1.2.0")).containsSame(latest);
         assertThat(SecurityDecisionPromptDocument.productStore().find(SecurityDecisionPromptDocument.PROMPT,
-                SecurityDecisionPromptBundles.DEFAULT.version())).containsSame(product);
+                SecurityDecisionPromptBundles.DEFAULT.version())).containsSame(latest);
         assertThat(SecurityDecisionPromptDocument.productStore()
                 .find(SecurityDecisionPromptDocument.PROMPT, "2026.11.18-v1.0")).isEmpty();
         assertThat(SecurityDecisionPromptDocument.productStore()
+                .find(SecurityDecisionPromptDocument.PROMPT, "v1.1.0")).isEmpty();
+        assertThat(SecurityDecisionPromptDocument.productStore()
                 .find(SecurityDecisionPromptDocument.PROMPT, "v2.0")).isEmpty();
-        assertThat(SecurityDecisionPromptDocument.productStore().find("PolicyGeneration", "v1.1.0")).isEmpty();
+        assertThat(SecurityDecisionPromptDocument.productStore().find("PolicyGeneration", "v1.2.0")).isEmpty();
 
         // 2026.11.18 against 2026.11.16.
         List<PromptVersionDocument.Part> added = previous.system().stream()
@@ -151,6 +157,88 @@ class SecurityDecisionPromptDocumentTest {
             return items;
         });
         assertThat(SecurityDecisionPromptDocument.reasonCodesOfEngine(fewer)).isFalse();
+    }
+
+    /**
+     * v1.2.0 against v1.1.0: the parts that read a passed check and a company rule, after the reading they continue,
+     * each turning on what it reads in the user prompt; the sentence of what PAST RECORDS holds and the one of H5; what
+     * a CHALLENGE and a BLOCK of an agent's request do; and what a person reads about four lines. No part is gone, no
+     * other sentence and no reason code changed.
+     */
+    @Test
+    @DisplayName("Release v1.2.0 adds the two readings, puts three sentences right and changes nothing else")
+    void releaseV120AddsTheTwoReadingsAndPutsThreeSentencesRight() {
+        AssembledPrompt before = shipped(2);
+        AssembledPrompt product = SecurityDecisionPromptDocument.product();
+
+        List<PromptVersionDocument.Part> added = product.system().stream()
+                .filter(part -> before.systemPart(part.key()).isEmpty()).toList();
+        assertThat(added).extracting(PromptVersionDocument.Part::key)
+                .containsExactly("passed-check-reading", "policy-reading");
+        assertThat(added).extracting(PromptVersionDocument.Part::effects)
+                .containsExactly(List.of(SecurityDecisionVersionFeatures.CHECKED_REQUEST,
+                                SecurityDecisionVersionFeatures.SESSION_OUTCOMES),
+                        List.of(SecurityDecisionVersionFeatures.POLICY_STATEMENTS));
+        assertThat(added).noneMatch(PromptVersionDocument.Part::isLocked);
+        assertThat(product.system()).extracting(PromptVersionDocument.Part::key)
+                .containsSubsequence("more-reading", "passed-check-reading", "policy-reading", "similar-case-reading");
+        List<PromptVersionDocument.Part> kept = product.system().stream().filter(part -> !added.contains(part)).toList();
+        assertThat(kept).extracting(PromptVersionDocument.Part::key)
+                .containsExactlyElementsOf(before.system().stream().map(PromptVersionDocument.Part::key).toList());
+        assertThat(kept.stream().filter(part -> !part.equals(before.systemPart(part.key()).orElseThrow())))
+                .extracting(PromptVersionDocument.Part::key).containsExactly("evidence-reading", "how-to-judge",
+                        "responses");
+        assertThat(product.systemPart("evidence-reading").orElseThrow().text())
+                .isEqualTo(before.systemPart("evidence-reading").orElseThrow().text()
+                        .replace("PAST RECORDS (this user's earlier allowed records)", "PAST RECORDS (earlier requests of"
+                                + " the one who sends this request and how they were decided, and similar cases beside"
+                                + " them)"));
+        assertThat(product.systemPart("how-to-judge").orElseThrow().text())
+                .isEqualTo(before.systemPart("how-to-judge").orElseThrow().text()
+                        .replace("Add another explanation when the facts point to one.",
+                                "H5 another explanation you add when the facts point to one."));
+        PromptVersionDocument.Part responsesBefore = before.systemPart("responses").orElseThrow();
+        PromptVersionDocument.Part responses = product.systemPart("responses").orElseThrow();
+        assertThat(responses.text()).isEqualTo(withTheAgentsResponses(responsesBefore.text()));
+        assertThat(responses.whenText().keySet()).isEqualTo(responsesBefore.whenText().keySet());
+        assertThat(responses.whenText()).allSatisfy((when, text) ->
+                assertThat(text).isEqualTo(withTheAgentsResponses(responsesBefore.whenText().get(when))));
+        assertThat(SecurityDecisionPromptDocument.reasonCodes(product))
+                .isEqualTo(SecurityDecisionPromptDocument.reasonCodes(before));
+        assertThat(product.corrections()).isEqualTo(before.corrections());
+
+        List<String> renamed = new ArrayList<>();
+        List<String> described = new ArrayList<>();
+        for (PromptVersionDocument.Part block : product.user()) {
+            List<PromptVersionDocument.Item> was = before.userBlock(block.key()).orElseThrow().items();
+            assertThat(block.items()).as(block.key()).hasSameSizeAs(was);
+            for (int index = 0; index < was.size(); index++) {
+                PromptVersionDocument.Item item = block.items().get(index);
+                if (!item.key().equals(was.get(index).key())) {
+                    renamed.add(was.get(index).key() + " -> " + item.key());
+                }
+                else if (!item.equals(was.get(index))) {
+                    described.add(item.key());
+                }
+            }
+        }
+        assertThat(renamed).containsExactly("HostDecisionCounts -> RecentDecisionCounts");
+        assertThat(described).containsExactly("ChallengeVerified", "BurstPattern", "Policy", "ScopeDenied");
+        assertThat(SecurityDecisionPromptDocument.keepsInjectionGuard(product)).isTrue();
+    }
+
+    /**
+     * The responses with what they do to an agent's request: a CHALLENGE asks the accountable person for this one
+     * request (the agent confirmation gate), and a BLOCK stops the agent and not the person.
+     */
+    private static String withTheAgentsResponses(String text) {
+        return text.replace("not a doubt about the owner's purpose.", "not a doubt about the owner's purpose. When an"
+                        + " agent sends the request, the person accountable for the agent is asked instead to confirm"
+                        + " this one request, and it goes on only if that person approves it: there it also fits a doubt"
+                        + " about whether the work was handed over.")
+                .replace("the account is stopped until it is released.", "the account is stopped until it is released;"
+                        + " when an agent sends the request, that agent alone is stopped and the person's own work goes"
+                        + " on.");
     }
 
     /** The product release of the build at the place of the list, as the assembler makes its product version. */

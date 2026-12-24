@@ -49,11 +49,13 @@ class LearningPromotionPolicyTest {
     }
 
     @Test
-    @DisplayName("a lower class, an explained or not established difference and a non-identity difference hold nothing")
+    @DisplayName("a public resource, an explained or not established difference and a non-identity difference hold nothing")
     void otherRequestsAreLearnedAtOnce() {
         Deviation network = unexplained(DeviationDimension.NETWORK, "203.0.113.0/24");
 
-        assertThat(LearningPromotionPolicy.heldDifferences(context("NORMAL", network), DEFAULTS)).isEmpty();
+        assertThat(LearningPromotionPolicy.heldDifferences(context("PUBLIC", network), DEFAULTS)).isEmpty();
+        assertThat(LearningPromotionPolicy.heldDifferences(context("NORMAL",
+                deviation(DeviationDimension.NETWORK, Deviation.Explanation.NOT_ESTABLISHED)), DEFAULTS)).isEmpty();
         assertThat(LearningPromotionPolicy.heldDifferences(context("CRITICAL",
                 deviation(DeviationDimension.NETWORK, Deviation.Explanation.EXPLAINED)), DEFAULTS)).isEmpty();
         assertThat(LearningPromotionPolicy.heldDifferences(context("CRITICAL",
@@ -61,6 +63,26 @@ class LearningPromotionPolicyTest {
         assertThat(LearningPromotionPolicy.heldDifferences(context("CRITICAL",
                 unexplained(DeviationDimension.SIZE, "4,831 items")), DEFAULTS)).isEmpty();
         assertThat(LearningPromotionPolicy.heldDifferences(context("CRITICAL", network), DEFAULTS)).hasSize(1);
+    }
+
+    /**
+     * One allowed request for ordinary data may not make a new network or device usual, or the next request for sensitive
+     * data would read as the same as the baseline. A new hour or day of ordinary work is learned at once.
+     */
+    @Test
+    @DisplayName("a new network or device is held from an ordinary resource on, a new hour or day from a sensitive one on")
+    void aNewNetworkOrDeviceIsHeldFromAnOrdinaryResourceOn() {
+        Deviation[] differences = {unexplained(DeviationDimension.TIME, "22"), unexplained(DeviationDimension.DAY, "Sat"),
+                unexplained(DeviationDimension.NETWORK, "203.0.113.0/24"),
+                unexplained(DeviationDimension.DEVICE, "Safari/18 on MAC")};
+
+        assertThat(LearningPromotionPolicy.heldDifferences(context("NORMAL", differences), DEFAULTS))
+                .extracting(Deviation::dimension).containsExactly(DeviationDimension.NETWORK, DeviationDimension.DEVICE);
+        assertThat(LearningPromotionPolicy.heldDifferences(context("SENSITIVE", differences), DEFAULTS)).hasSize(4);
+        assertThat(LearningPromotionPolicy.heldDifferences(context("NORMAL", differences),
+                new LearningPromotionPolicy.Settings(true, "SENSITIVE", 2, 2, true, true, "SENSITIVE"))).isEmpty();
+        assertThat(LearningPromotionPolicy.heldDifferences(context("CRITICAL", differences),
+                new LearningPromotionPolicy.Settings(true, "CRITICAL", 2, 2, true, true, "PUBLIC"))).hasSize(4);
     }
 
     @Test
@@ -82,8 +104,8 @@ class LearningPromotionPolicyTest {
 
     /**
      * An agent's request holds back its first target, action, size, rate, network and device at any
-     * resource class (not its time and day); the same differences of a person's request hold nothing below the least
-     * class, and the agent rule is the host's switch.
+     * resource class (not its time and day); of the same differences a person's request for ordinary data holds back the
+     * network only, and the agent rule is the host's switch.
      */
     @Test
     @DisplayName("An agents first values are held back at any resource class")
@@ -97,9 +119,10 @@ class LearningPromotionPolicyTest {
 
         assertThat(LearningPromotionPolicy.heldDifferences(agent, DEFAULTS)).extracting(Deviation::dimension)
                 .containsExactly(DeviationDimension.TARGET, DeviationDimension.SIZE, DeviationDimension.NETWORK);
-        assertThat(LearningPromotionPolicy.heldDifferences(context("NORMAL", differences), DEFAULTS)).isEmpty();
+        assertThat(LearningPromotionPolicy.heldDifferences(context("NORMAL", differences), DEFAULTS))
+                .extracting(Deviation::dimension).containsExactly(DeviationDimension.NETWORK);
         assertThat(LearningPromotionPolicy.heldDifferences(agent,
-                new LearningPromotionPolicy.Settings(true, "SENSITIVE", 2, 2, true, false))).isEmpty();
+                new LearningPromotionPolicy.Settings(true, "SENSITIVE", 2, 2, true, false, "SENSITIVE"))).isEmpty();
     }
 
     /**
@@ -128,12 +151,15 @@ class LearningPromotionPolicyTest {
 
     /**
      * The policy holds what the minimum action rule P1 counts (the rule source belongs to the prompt bundle, so the
-     * policy keeps its own copy): for every class and dimension, the held dimensions are the ones P1 counts.
+     * policy keeps its own copy): for every class and dimension, the held dimensions are the ones P1 counts when a new
+     * network or device has the same least class as the rest.
      */
     @Test
     @DisplayName("The held dimensions are the ones the minimum action rule P1 counts")
     void theHeldDimensionsAreTheOnesTheMinimumActionRuleP1Counts() {
         MinimumActionRules.Settings p1Only = new MinimumActionRules.Settings(true, 1, "SENSITIVE", false, false, "ESCALATE");
+        LearningPromotionPolicy.Settings oneClass = new LearningPromotionPolicy.Settings(true, "SENSITIVE", 2, 2, true,
+                true, "SENSITIVE");
         for (String resourceClass : List.of("PUBLIC", "NORMAL", "SENSITIVE", "CRITICAL")) {
             for (DeviationDimension dimension : DeviationDimension.values()) {
                 Deviation difference = unexplained(dimension, "x");
@@ -141,7 +167,7 @@ class LearningPromotionPolicyTest {
                                 List.of(difference), PolicySatisfaction.UNKNOWN, List.of()), resourceClass, "READ", p1Only)
                         .stream().flatMap(hit -> hit.dimensions().stream()).toList();
 
-                assertThat(LearningPromotionPolicy.heldDifferences(context(resourceClass, difference), DEFAULTS))
+                assertThat(LearningPromotionPolicy.heldDifferences(context(resourceClass, difference), oneClass))
                         .as(resourceClass + " " + dimension)
                         .extracting(Deviation::dimension).containsExactlyElementsOf(counted);
             }

@@ -33,6 +33,7 @@ import io.contexa.contexacore.autonomous.context.registry.ResourceContextRegistr
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
+import io.contexa.contexacore.autonomous.service.VerificationLearningService;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import io.contexa.contexacore.autonomous.utils.RequestInfoExtractor;
 import io.contexa.contexacore.security.zerotrust.ConfirmedAgentAuthentication;
@@ -105,6 +106,7 @@ public class AgentConfirmationGate {
     private AgentScopeService scopes;
     private AgentCallGuard callGuard;
     private ResourceContextRegistry resourceContextRegistry;
+    private VerificationLearningService verificationLearning;
     private BooleanSupplier enforcing = () -> true;
 
     public AgentConfirmationGate(AgentConfirmationService confirmations, ZeroTrustActionRepository actions,
@@ -151,6 +153,14 @@ public class AgentConfirmationGate {
      */
     public void setResourceContextRegistry(@Nullable ResourceContextRegistry resourceContextRegistry) {
         this.resourceContextRegistry = resourceContextRegistry;
+    }
+
+    /**
+     * Where the decision that stopped a request is told that the accountable person confirmed that very request; without
+     * it the decision's record keeps saying that no one verified it.
+     */
+    public void setVerificationLearning(@Nullable VerificationLearningService verificationLearning) {
+        this.verificationLearning = verificationLearning;
     }
 
     /**
@@ -312,6 +322,9 @@ public class AgentConfirmationGate {
             AgentConfirmationFacts.keep(bound.request(), AgentConfirmationFacts.of(confirmation.confirmationId(),
                     confirmation.decidedBy(), confirmation.decidedAt(), confirmation.createdAt(),
                     confirmation.trigger(), confirmation.authorizationId(), confirmation.usedAt()));
+            if (verificationLearning != null) {
+                verificationLearning.confirmed(subject.userId(), confirmation.confirmationId());
+            }
             if (action == ZeroTrustAction.CHALLENGE) {
                 ConfirmedAgentAuthentication.restore(bound.request(), SecurityContextHolder.getContext());
             }
@@ -371,6 +384,10 @@ public class AgentConfirmationGate {
                 return true;
             }
             return false;
+        }
+        if (verificationLearning != null && asked.isPresent()) {
+            verificationLearning.awaitConfirmation(subject.userId(), RequestInfoExtractor.extractRequestId(request),
+                    asked.get().confirmationId());
         }
         writeConfirmationRequired(response, request, asked.orElse(null), trigger);
         request.setAttribute(ASKED_IN_REQUEST, asked.isPresent());

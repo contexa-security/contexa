@@ -17,6 +17,7 @@ package io.contexa.contexacore.autonomous.service;
 
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.security.bridge.AgentConfirmationFacts;
 import io.contexa.contexacore.autonomous.context.collector.ContextObservationRecorder;
 import io.contexa.contexacore.autonomous.context.collector.DefaultSessionNarrativeCollector;
 import io.contexa.contexacore.autonomous.context.collector.SessionNarrativeCollector;
@@ -24,10 +25,13 @@ import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.autonomous.event.support.ZeroTrustSecurityEventConverter;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
+import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
+
+import java.util.Map;
 
 /**
  * Keeps a request that reached no analysis as a fact of its session. A request answered by the decision
@@ -183,6 +187,9 @@ public class UnanalysedRequestRecorder {
             if (recorder.committed(securityEvent)) {
                 return;
             }
+            if (ranConfirmed(securityEvent, action)) {
+                securityEvent.addMetadata(SessionDecisionRecord.CONFIRMED_RUN_KEY, true);
+            }
             commit(securityEvent, action, counted);
             if (!skipResentCheck && action == ZeroTrustAction.ALLOW && enforced && verificationLearningService != null) {
                 // The first request sent again, after the passed step-up, of those a filter stopped under the
@@ -192,6 +199,20 @@ public class UnanalysedRequestRecorder {
         } catch (RuntimeException e) {
             log.error("Failed to record a request that was not analysed: userId={}", securityEvent.getUserId(), e);
         }
+    }
+
+    /**
+     * Whether an agent's request ran because the person accountable for the agent confirmed it. Checked before its method
+     * ran, it is recorded as allowed; recorded after it ran, under the challenge still in force for the agent. What comes
+     * after it in the session reads in both cases that it was confirmed.
+     */
+    private static boolean ranConfirmed(SecurityEvent securityEvent, ZeroTrustAction action) {
+        Map<String, Object> metadata = securityEvent.getMetadata();
+        if (metadata == null || metadata.get(AgentConfirmationFacts.ID) == null) {
+            return false;
+        }
+        boolean ran = !ZeroTrustEventPublisher.METHOD_NOT_RUN.equals(metadata.get("methodExecutionOutcome"));
+        return action == ZeroTrustAction.ALLOW || (action == ZeroTrustAction.CHALLENGE && ran);
     }
 
     /**

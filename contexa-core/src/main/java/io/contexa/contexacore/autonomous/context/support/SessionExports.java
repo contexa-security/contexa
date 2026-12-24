@@ -34,9 +34,17 @@ public final class SessionExports {
     private SessionExports() {
     }
 
-    /** Whether the request ran: it was not refused. */
+    /** Whether the request was refused by the application's authorization or a block. */
+    public static boolean refused(SessionDecisionRecord decision) {
+        return decision.outcome() != null && REFUSED.contains(decision.outcome());
+    }
+
+    /**
+     * Whether the request ran: it was not refused, and no decision stopped it before its method ran. A request decided
+     * after it ran did run, whatever was decided.
+     */
     public static boolean ran(@Nullable SessionDecisionRecord decision) {
-        return decision != null && !(decision.outcome() != null && REFUSED.contains(decision.outcome()));
+        return decision != null && !refused(decision) && !decision.stoppedBeforeItRan();
     }
 
     /** The items the session's earlier requests exported: the item counts of the exports that ran. */

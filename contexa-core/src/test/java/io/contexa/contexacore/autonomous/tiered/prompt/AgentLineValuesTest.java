@@ -82,6 +82,20 @@ class AgentLineValuesTest {
         assertThat(AgentLineValues.delegationObjective(context)).isEqualTo("Prepare the weekly HX-310 drawing report");
     }
 
+    /** An objective written only as text is stated: the line says where its text is, and keeps the text out. */
+    @Test
+    @DisplayName("A delegation whose objective is only a text says where the text is")
+    void aDelegationWhoseObjectiveIsOnlyATextSaysWhereTheTextIs() {
+        CanonicalSecurityContext context = delegated();
+        context.getDelegation().setObjectiveFamily(null);
+
+        assertThat(AgentLineValues.delegation(context, AT)).contains(", objective text in UNTRUSTED TEXT, allowed ")
+                .doesNotContain("not stated", "Prepare the weekly");
+
+        context.getDelegation().setObjectiveSummary(null);
+        assertThat(AgentLineValues.delegation(context, AT)).contains(", objective not stated, allowed ");
+    }
+
     /** A delegation that states quantity limits says them in its line; one that states none reads as before. */
     @Test
     @DisplayName("A delegation states the quantity limits it states")
