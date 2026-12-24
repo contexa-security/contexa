@@ -99,6 +99,65 @@ public abstract class AbstractActiveAgentListContractTest {
         assertThat(directory.requestPathActiveAgentForClient("tenant-b", "tenant-client")).isEmpty();
     }
 
+    /** An account names no tenant of its own: it is the tenant's agent, else the single-tenant deployment's, never another tenant's. */
+    @Test
+    void anAccountIsReadInTheTenantOfItsRequest() {
+        register("tenant-a", "tenant-bot", "tenant-client");
+        register(null, "solo-bot", "solo-client");
+
+        assertAccountsAgree("tenant-a", "tenant-bot", "solo-bot", "alice");
+        assertAccountsAgree("tenant-b", "tenant-bot", "solo-bot", "alice");
+        assertAccountsAgree(null, "tenant-bot", "solo-bot", "alice");
+        assertThat(directory.requestPathActiveAgentForAccount("tenant-a", "tenant-bot")).contains("tenant-bot");
+        assertThat(directory.requestPathActiveAgentForAccount("tenant-a", "solo-bot")).contains("solo-bot");
+        assertThat(directory.requestPathActiveAgentForAccount("tenant-b", "tenant-bot")).isEmpty();
+        assertThat(directory.requestPathActiveAgentForAccount(null, "tenant-bot")).contains("tenant-bot");
+
+        register("tenant-b", "tenant-bot", "tenant-client-b");
+        assertAccountsAgree(null, "tenant-bot");
+        assertThat(directory.requestPathActiveAgentForAccount(null, "tenant-bot"))
+                .as("two tenants registered it, so it is no one tenant's").isEmpty();
+        assertThat(directory.requestPathActiveAgentForAccount("tenant-b", "tenant-bot")).contains("tenant-bot");
+    }
+
+    /** The sighting the engine records after the first request of an agent does not turn its account into a person's. */
+    @Test
+    void anAccountStaysTheAgentsAfterTheAgentWasSeen() {
+        register("tenant-a", "tenant-bot", "tenant-client");
+        register(null, "solo-bot", "solo-client");
+        registry.observe(new AgentSighting("tenant-a", "solo-bot", "AUTONOMOUS_AGENT", null, SEEN));
+        registry.observe(new AgentSighting(null, "tenant-bot", "AUTONOMOUS_AGENT", null, SEEN));
+        list.refresh();
+
+        assertAccountsAgree("tenant-a", "solo-bot");
+        assertAccountsAgree(null, "tenant-bot");
+        assertThat(directory.activeAgentForAccount("tenant-a", "solo-bot")).contains("solo-bot");
+        assertThat(directory.activeAgentForAccount(null, "tenant-bot")).contains("tenant-bot");
+    }
+
+    /** A tenant's own registration speaks first, and a stop recorded where the agent was only seen stays for what decides. */
+    @Test
+    void anAgentTheTenantStoppedIsNotBroughtBackByItsRegistrationWithoutATenant() {
+        register("tenant-a", "both-bot", "both-client-a");
+        register(null, "both-bot", "both-client");
+        registry.suspend("tenant-a", "both-bot", "stopped");
+        register(null, "solo-bot", "solo-client");
+        registry.observe(new AgentSighting("tenant-a", "solo-bot", "AUTONOMOUS_AGENT", null, SEEN));
+        registry.suspend("tenant-a", "solo-bot", "stopped");
+        register("tenant-a", "draft-bot", "draft-client-a", false);
+        register(null, "draft-bot", "draft-client");
+
+        assertAccountsAgree("tenant-a", "both-bot");
+        assertThat(directory.activeAgentForAccount("tenant-a", "both-bot")).isEmpty();
+        assertThat(directory.activeAgentForAccount("tenant-a", "solo-bot")).isEmpty();
+        assertThat(directory.activeAgentForAccount("tenant-a", "draft-bot")).isEmpty();
+        assertThat(directory.requestPathActiveAgentForAccount("tenant-a", "solo-bot"))
+                .as("a request is still read as the agent's, and its registration says that it is stopped")
+                .contains("solo-bot");
+        assertThat(AgentRegistrations.find(registry, "tenant-a", "solo-bot").orElseThrow().status())
+                .isEqualTo(AgentStatus.SUSPENDED);
+    }
+
     /**
      * The registry names one registration for a client: the first by identifier among those whose client it is, else the
      * one whose identifier it is. A registration that is not an approved agent in service still takes the client from one
@@ -227,6 +286,14 @@ public abstract class AbstractActiveAgentListContractTest {
             Optional<String> inMemory = directory.requestPathActiveAgentForClient(tenantId, name);
             Optional<String> registryAnswer = directory.activeAgentForClient(tenantId, name);
             assertThat(inMemory).as("tenant %s, name %s", tenantId, name).isEqualTo(registryAnswer);
+        }
+    }
+
+    private void assertAccountsAgree(String tenantId, String... accounts) {
+        for (String account : accounts) {
+            assertThat(directory.requestPathActiveAgentForAccount(tenantId, account))
+                    .as("tenant %s, account %s", tenantId, account)
+                    .isEqualTo(directory.activeAgentForAccount(tenantId, account));
         }
     }
 

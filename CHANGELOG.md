@@ -46,6 +46,14 @@ The format is based on Keep a Changelog and the project follows semantic version
   could pass for as long as the store failed. Enforced, the request is now answered `429 ZERO_TRUST_ANALYSIS_BUSY`
   with `Retry-After: 5`, the answer an agent gets when a decision cannot be made, and it does not count toward the
   agent's denial alarm. In the report-only mode the request goes on as before.
+- **An agent that signs in with its own account is known as the agent in every tenant's request.** Before, an approved
+  agent registered in a tenant was looked up without a tenant when it signed in with its account and a session: it was
+  asked for the people's second factor, and its requests were judged as a person's, without the agent's checks (the
+  decision before the answer, the confirmation of its accountable person). An agent registered without a tenant was read
+  as a person when it recorded or revoked a delegation in a tenant's request. The account is now looked up as every other
+  reader of a registration does: the one of the request's tenant, else the one made without a tenant. The registration of
+  another tenant is never read, and an agent a tenant stopped stays stopped there. **Check:** a `CHALLENGE` of such an
+  account now asks its accountable person to confirm, where it asked for a factor before.
 - A notice about an agent is mailed to a user the application signs in. Before, the mail channel looked the recipient
   up by account name only, so a person known to Contexa as the bridge's copy of the application's user got the notice
   on the console and no mail. The channel now finds that user's copy by its decision key and mails the address it
