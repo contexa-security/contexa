@@ -116,9 +116,47 @@ public class RegistryAgentClientDirectory implements AgentClientDirectory {
         return activeAgents.activeAgent(tenantId, clientId);
     }
 
+    /**
+     * The agent whose account it is, read as {@link AgentRegistrations#find} reads an agent's registration in a request: a
+     * tenant's own registration speaks first, whatever its status; a row that only observed the agent does not stand in for
+     * a registration, but a stop recorded on it stays.
+     *
+     * @throws AgentClientStatusUnavailableException as {@link #activeAgentForClient} does
+     */
+    @Override
+    public Optional<String> activeAgentForAccount(String tenantId, String accountName) {
+        if (registry == null || AgentRegistrations.blank(accountName)) {
+            return Optional.empty();
+        }
+        try {
+            return AgentRegistrations.readIn(tenantId,
+                            tenant -> answered(requestPathDatabaseGuard.call(
+                                    () -> registry.findByClientId(tenant, accountName), null)),
+                            () -> answered(requestPathDatabaseGuard.call(
+                                    () -> registry.findAllByClientId(accountName), null)))
+                    .filter(registration -> registration.allowlisted() && registration.status() == AgentStatus.ACTIVE)
+                    .map(AgentRegistration::agentId);
+        } catch (RuntimeException failed) {
+            throw unreadable(accountName, "The agent of the account " + accountName + " cannot be read", failed);
+        }
+    }
+
+    /**
+     * What {@link #activeAgentForAccount} answers, from the list of the approved agents in memory. The list holds the
+     * approved agents only: an agent stopped where it was only observed, or that the tenant registered as not approved, is
+     * still named as the agent it is here, and its registration, read next, says what it may not do.
+     *
+     * @throws AgentClientStatusUnavailableException as {@link #requestPathActiveAgentForClient} does
+     */
     @Override
     public Optional<String> requestPathActiveAgentForAccount(String tenantId, String accountName) {
-        return requestPathActiveAgentForClient(tenantId, accountName);
+        if (activeAgents == null) {
+            return activeAgentForAccount(tenantId, accountName);
+        }
+        if (registry == null || AgentRegistrations.blank(accountName)) {
+            return Optional.empty();
+        }
+        return activeAgents.activeAgentOfAccount(tenantId, accountName);
     }
 
     /**
@@ -166,14 +204,8 @@ public class RegistryAgentClientDirectory implements AgentClientDirectory {
             return Optional.empty();
         }
         try {
-            List<AgentRegistration> registered = answered(requestPathDatabaseGuard.call(
-                    () -> registry.findAllByClientId(clientId), null)).stream()
-                    .filter(registration -> registration.source() == AgentRegistrationSource.LIFECYCLE)
-                    .toList();
-            if (registered.size() != 1) {
-                return Optional.empty();
-            }
-            return Optional.ofNullable(registered.get(0).tenantId());
+            return AgentRegistrations.onlyRegistered(answered(requestPathDatabaseGuard.call(
+                    () -> registry.findAllByClientId(clientId), null))).map(AgentRegistration::tenantId);
         } catch (RuntimeException failed) {
             throw unreadable(clientId, "The tenant of the client " + clientId + " cannot be read", failed);
         }

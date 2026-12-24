@@ -15,13 +15,20 @@
  */
 package io.contexa.contexaidentity.security.core.mfa.policy.evaluator;
 
+import io.contexa.contexacommon.security.context.OfficialContextField;
 import io.contexa.contexacommon.security.subject.AgentClientDirectory;
+import io.contexa.contexacore.autonomous.agent.AgentRegistrationRequest;
+import io.contexa.contexacore.autonomous.agent.InMemoryAgentRegistry;
+import io.contexa.contexacore.autonomous.agent.RegistryAgentClientDirectory;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
 import io.contexa.contexaidentity.security.core.mfa.model.MfaDecision;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.List;
 import java.util.Optional;
@@ -45,6 +52,31 @@ class AgentAccountMfaPolicyEvaluatorTest {
         assertThat(evaluator.supports(context("report-bot"))).isTrue();
         assertThat(evaluator.supports(context("alice"))).isFalse();
         assertThat(evaluator.supports(null)).isFalse();
+    }
+
+    /** The account of an agent registered without a tenant, or in the request's tenant, never meets the people's factors. */
+    @Test
+    void anAgentsAccountIsEvaluatedHereWhenItsRequestStatesATenant() {
+        InMemoryAgentRegistry registry = new InMemoryAgentRegistry();
+        registry.register(new AgentRegistrationRequest(null, "solo-bot", null, null, "solo-client", "carol", true));
+        registry.register(new AgentRegistrationRequest("tenant-a", "tenant-bot", null, null, "tenant-client", "carol", true));
+        AgentAccountMfaPolicyEvaluator withRegistry = new AgentAccountMfaPolicyEvaluator(actions,
+                provider(new RegistryAgentClientDirectory(registry)));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            OfficialContextField.TENANT_ID.project(request, "tenant-a", true);
+            assertThat(withRegistry.supports(context("solo-bot"))).isTrue();
+            assertThat(withRegistry.supports(context("tenant-bot"))).isTrue();
+            assertThat(withRegistry.supports(context("alice"))).isFalse();
+
+            OfficialContextField.TENANT_ID.project(request, "tenant-b", true);
+            assertThat(withRegistry.supports(context("solo-bot"))).isTrue();
+            assertThat(withRegistry.supports(context("tenant-bot"))).as("another tenant's agent").isFalse();
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+        assertThat(withRegistry.supports(context("tenant-bot"))).as("the only tenant that registered it").isTrue();
     }
 
     @Test

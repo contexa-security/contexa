@@ -136,6 +136,46 @@ class AgentRegistrationsFindTest {
     }
 
     @Test
+    @DisplayName("A request without a tenant reads the registration of the only tenant that made one")
+    void aRequestWithoutATenantReadsTheRegistrationOfTheOnlyTenantThatMadeOne() {
+        registry.register(new AgentRegistrationRequest(TENANT, AGENT, null, null, "client-1", "dave", true));
+        registry.observe(new AgentSighting("tenant-2", AGENT, "AUTONOMOUS_AGENT", null, Instant.parse("2026-10-25T01:00:00Z")));
+
+        AgentRegistration unseen = AgentRegistrations.find(registry, null, AGENT).orElseThrow();
+        registry.observe(new AgentSighting(null, AGENT, "AUTONOMOUS_AGENT", null, Instant.parse("2026-10-25T02:00:00Z")));
+        AgentRegistration seen = AgentRegistrations.find(registry, null, AGENT).orElseThrow();
+
+        assertThat(unseen.sponsorId()).isEqualTo("dave");
+        assertThat(unseen.tenantId()).isEqualTo(TENANT);
+        assertThat(seen.sponsorId()).as("the sighting recorded after the first request does not hide it").isEqualTo("dave");
+    }
+
+    @Test
+    @DisplayName("A request without a tenant reads neither registration when two tenants made one")
+    void aRequestWithoutATenantReadsNeitherRegistrationWhenTwoTenantsMadeOne() {
+        registry.register(new AgentRegistrationRequest(TENANT, AGENT, null, null, "client-1", "dave", true));
+        registry.register(new AgentRegistrationRequest("tenant-2", AGENT, null, null, "client-2", "erin", true));
+
+        assertThat(AgentRegistrations.find(registry, null, AGENT)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Another agent whose client has the name is not the agent")
+    void anotherAgentWhoseClientHasTheNameIsNotTheAgent() {
+        registry.register(new AgentRegistrationRequest(TENANT, "other", null, null, AGENT, "dave", true));
+
+        assertThat(AgentRegistrations.find(registry, null, AGENT)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A tenant's request never reads another tenant's registration")
+    void aTenantsRequestNeverReadsAnotherTenantsRegistration() {
+        registry.register(new AgentRegistrationRequest("tenant-2", AGENT, null, null, "client-2", "erin", true));
+
+        assertThat(AgentRegistrations.find(registry, TENANT, AGENT)).isEmpty();
+    }
+
+    @Test
     @DisplayName("An unknown agent is not found")
     void anUnknownAgentIsNotFound() {
         assertThat(AgentRegistrations.find(registry, TENANT, "nobody")).isEmpty();

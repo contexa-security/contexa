@@ -21,7 +21,10 @@ import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
 import io.contexa.contexacommon.security.bridge.resolver.TokenDelegationStampResolver;
 import io.contexa.contexacore.autonomous.agent.AgentDelegation;
 import io.contexa.contexacore.autonomous.agent.AgentDelegationRequest;
+import io.contexa.contexacore.autonomous.agent.AgentRegistrationRequest;
+import io.contexa.contexacore.autonomous.agent.InMemoryAgentRegistry;
 import io.contexa.contexacore.autonomous.agent.InMemoryDelegationRegistry;
+import io.contexa.contexacore.autonomous.agent.RegistryAgentClientDirectory;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexaiam.admin.web.agent.controller.AgentDelegationViews.DelegationBody;
@@ -73,6 +76,18 @@ class AgentDelegationApiControllerTest {
             Clock.fixed(NOW, ZoneOffset.UTC));
     private final AgentDelegationAdminApiController admin = new AgentDelegationAdminApiController(service,
             Clock.fixed(NOW, ZoneOffset.UTC));
+
+    @Test
+    @DisplayName("An agent signed in with its own account is an agent in a tenant's request too")
+    void anAgentSignedInWithItsOwnAccountIsAnAgentInATenantsRequestToo() {
+        InMemoryAgentRegistry agents = new InMemoryAgentRegistry();
+        agents.register(new AgentRegistrationRequest(null, "solo-bot", null, null, "solo-client", "carol", true));
+        AgentDelegationService tenantAware = new AgentDelegationService(registry,
+                new RegistryAgentClientDirectory(agents), audit);
+
+        assertThat(tenantAware.agentCaller(person("solo-bot"), "tenant-a")).isTrue();
+        assertThat(tenantAware.agentCaller(person("alice"), "tenant-a")).isFalse();
+    }
 
     @Test
     @DisplayName("A person records, lists and revokes their own delegation")

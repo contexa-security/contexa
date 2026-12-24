@@ -47,13 +47,25 @@ public interface AgentClientDirectory {
     /**
      * The identifier of the approved agent in service that signed in with this account, or empty for a person's
      * account. By default an account stands for the agent registered under that identifier or that client.
+     * <p>
+     * An account names no tenant of its own, so its agent is the one a request in the tenant reads: the tenant's, else
+     * the single-tenant deployment's, never another tenant's. When the tenant of the request is not known, it is the
+     * single-tenant deployment's, else the one of the only tenant that registered it ({@link #tenantOfClient}).
      *
-     * @param tenantId    the tenant of the request, or {@code null} for a single-tenant deployment
+     * @param tenantId    the tenant of the request, or {@code null} when it is not known or the deployment has one tenant
      * @param accountName the name the request authenticated as
      * @throws AgentClientStatusUnavailableException as {@link #activeAgentForClient} does
      */
     default Optional<String> activeAgentForAccount(@Nullable String tenantId, String accountName) {
-        return activeAgentForClient(tenantId, accountName);
+        Optional<String> own = activeAgentForClient(tenantId, accountName);
+        if (own.isPresent()) {
+            return own;
+        }
+        if (tenantId == null || tenantId.isBlank()) {
+            return tenantOfClient(accountName).flatMap(tenant -> activeAgentForClient(tenant, accountName));
+        }
+        // A registration made without a tenant does not bring back an agent the tenant stopped.
+        return activeAgentForClient(null, accountName).filter(agent -> !suspendedAgentClient(tenantId, accountName));
     }
 
     /**
