@@ -18,9 +18,12 @@ package io.contexa.contexacommon.security.bridge.resolver;
 import io.contexa.contexacommon.security.bridge.AgentTokenClaims;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacommon.security.bridge.BridgeSemanticBoundaryPolicy;
+import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.security.bridge.OAuth2AuthenticationSupport;
 import io.contexa.contexacommon.security.bridge.sensor.RequestContextSnapshot;
 import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
+import io.contexa.contexacommon.security.bridge.subject.ContexaSubject;
+import io.contexa.contexacommon.security.context.OfficialContextField;
 import io.contexa.contexacommon.security.subject.AgentClientDirectory;
 import io.contexa.contexacommon.store.RepeatedFailure;
 import jakarta.servlet.http.HttpServletRequest;
@@ -44,6 +47,8 @@ import java.util.Optional;
 public class AgentAccountDelegationStampResolver implements DelegationStampResolver {
 
     public static final String RESOLVER = "AGENT_ACCOUNT";
+
+    private static final List<String> SIGNED_IN_USER_TENANT_KEYS = List.of("tenantId", "tenant_id", "tid", "tenant");
 
     private final AgentClientDirectory agentClientDirectory;
     private final RepeatedFailure lookupFailures = new RepeatedFailure();
@@ -71,7 +76,8 @@ public class AgentAccountDelegationStampResolver implements DelegationStampResol
         }
         Optional<String> agentId;
         try {
-            agentId = agentClientDirectory.requestPathActiveAgentForAccount(tenant(authentication, properties), account)
+            agentId = agentClientDirectory
+                    .requestPathActiveAgentForAccount(tenant(request, authentication, properties), account)
                     .map(AgentTokenClaims::text);
         } catch (RuntimeException lookupFailed) {
             long unreported = lookupFailures.count();
@@ -95,8 +101,32 @@ public class AgentAccountDelegationStampResolver implements DelegationStampResol
                 null, null, null, null, attributes));
     }
 
-    /** The tenant a token names; a session login names none, which is a single-tenant lookup. */
-    private static String tenant(Authentication authentication, BridgeProperties properties) {
+    /**
+     * The tenant a token names, else the one the request states, as the sign-in of the account read it: the official
+     * context's, the one of the user the application named, or the one the signed-in user carries. {@code null} when
+     * nothing states one.
+     */
+    private static String tenant(HttpServletRequest request, Authentication authentication, BridgeProperties properties) {
+        ContexaIdentity identity = ContexaIdentity.current(request);
+        ContexaSubject subject = identity != null && identity.isResolved() ? identity.getSubject() : null;
+        return AgentTokenClaims.firstNonBlank(
+                tokenTenant(authentication, properties),
+                AgentTokenClaims.text(OfficialContextField.TENANT_ID.extract(request)),
+                subject != null ? subject.getTenantId() : null,
+                signedInUsersTenant(authentication, properties));
+    }
+
+    /** The tenant among the login facts the authentication stamp keeps of the signed-in user. */
+    private static String signedInUsersTenant(Authentication authentication, BridgeProperties properties) {
+        BridgeProperties.Authentication.SecurityContext config = properties != null && properties.getAuthentication() != null
+                && properties.getAuthentication().getSecurityContext() != null
+                ? properties.getAuthentication().getSecurityContext()
+                : new BridgeProperties.Authentication.SecurityContext();
+        List<String> tenantKeys = SIGNED_IN_USER_TENANT_KEYS.stream().filter(config.getAttributeKeys()::contains).toList();
+        return tenantKeys.isEmpty() ? null : SecurityContextStampSupport.extractString(authentication, tenantKeys);
+    }
+
+    private static String tokenTenant(Authentication authentication, BridgeProperties properties) {
         Map<String, Object> claims = OAuth2AuthenticationSupport.tokenClaims(authentication);
         if (claims.isEmpty()) {
             return null;

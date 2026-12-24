@@ -23,8 +23,10 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.lang.Nullable;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
@@ -117,6 +119,21 @@ public class ActiveAgentList implements SmartLifecycle {
      *                                               for too long
      */
     public Optional<String> activeAgent(@Nullable String tenantId, String clientId) {
+        return readable().answer(tenantId, clientId);
+    }
+
+    /**
+     * The identifier of the approved agent in service whose account it is, or empty for a person's: the tenant's, else the
+     * single-tenant deployment's; without a tenant, the single-tenant deployment's, else the one of the only tenant that
+     * approved it. It never waits for the registry.
+     *
+     * @throws AgentClientStatusUnavailableException as {@link #activeAgent} does
+     */
+    public Optional<String> activeAgentOfAccount(@Nullable String tenantId, String accountName) {
+        return readable().answerForAccount(tenantId, accountName);
+    }
+
+    private Snapshot readable() {
         Snapshot current = snapshot;
         if (current == null) {
             throw new AgentClientStatusUnavailableException("The approved agents have not been read from the registry");
@@ -124,7 +141,7 @@ public class ActiveAgentList implements SmartLifecycle {
         if (nanoClock.getAsLong() - current.readAt > staleAfter.toNanos()) {
             throw new AgentClientStatusUnavailableException("The approved agents were last read from the registry too long ago");
         }
-        return current.answer(tenantId, clientId);
+        return current;
     }
 
     /** Reads the registry now. What fails is reported and leaves the list as it was. */
@@ -246,16 +263,19 @@ public class ActiveAgentList implements SmartLifecycle {
     private record Key(String tenantKey, String name) {
     }
 
-    /** What was read, and the answer for every client and agent identifier it names. Never changed once built. */
+    /** What was read, and the registration chosen for every client and agent identifier it names. Never changed once built. */
     private static final class Snapshot {
 
         private final Map<Key, AgentApproval> rows;
-        private final Map<Key, String> answers;
+        private final Map<Key, AgentApproval> chosen;
+        /** The approved among the chosen, by the name they were chosen for: one for each tenant that approved it. */
+        private final Map<String, List<AgentApproval>> approvedByName;
         private final long readAt;
 
         private Snapshot(Map<Key, AgentApproval> rows, long readAt) {
             this.rows = rows;
-            this.answers = answersOf(rows.values());
+            this.chosen = chosenOf(rows.values());
+            this.approvedByName = approvedByName(chosen);
             this.readAt = readAt;
         }
 
@@ -281,7 +301,29 @@ public class ActiveAgentList implements SmartLifecycle {
             if (AgentRegistrations.blank(clientId)) {
                 return Optional.empty();
             }
-            return Optional.ofNullable(answers.get(new Key(AgentRegistrations.tenantKey(tenantId), clientId.trim())));
+            return inService(chosen.get(new Key(AgentRegistrations.tenantKey(tenantId), clientId.trim())));
+        }
+
+        /** As {@link AgentRegistrations#find} reads a registration in a request, among the approved. */
+        Optional<String> answerForAccount(@Nullable String tenantId, String accountName) {
+            if (AgentRegistrations.blank(accountName)) {
+                return Optional.empty();
+            }
+            String name = accountName.trim();
+            String tenantKey = AgentRegistrations.tenantKey(tenantId);
+            AgentApproval own = chosen.get(new Key(tenantKey, name));
+            if (own != null && own.allowlisted()) {
+                return inService(own);
+            }
+            if (!tenantKey.isEmpty()) {
+                return inService(chosen.get(new Key(AgentRegistrations.tenantKey(null), name)));
+            }
+            List<AgentApproval> approved = approvedByName.getOrDefault(name, List.of());
+            return approved.size() == 1 ? inService(approved.get(0)) : Optional.empty();
+        }
+
+        private static Optional<String> inService(@Nullable AgentApproval approval) {
+            return approval != null && approval.inService() ? Optional.of(approval.agentId()) : Optional.empty();
         }
 
         private static Key keyOf(AgentApproval approval) {
@@ -293,7 +335,7 @@ public class ActiveAgentList implements SmartLifecycle {
          * client it is (the first by identifier), else the one whose identifier it is; it answers only when it is
          * approved and in service. A registration that is not in service still takes the client from one that is.
          */
-        private static Map<Key, String> answersOf(Collection<AgentApproval> approvals) {
+        private static Map<Key, AgentApproval> chosenOf(Collection<AgentApproval> approvals) {
             Map<Key, AgentApproval> ofClient = new HashMap<>();
             Map<Key, AgentApproval> ofIdentifier = new HashMap<>();
             for (AgentApproval approval : approvals) {
@@ -304,19 +346,19 @@ public class ActiveAgentList implements SmartLifecycle {
                             (first, second) -> first.agentId().compareTo(second.agentId()) <= 0 ? first : second);
                 }
             }
-            Map<Key, String> answers = new HashMap<>();
-            ofIdentifier.forEach((key, approval) -> {
-                AgentApproval chosen = ofClient.getOrDefault(key, approval);
-                if (chosen.inService()) {
-                    answers.put(key, chosen.agentId());
+            Map<Key, AgentApproval> chosen = new HashMap<>(ofIdentifier);
+            chosen.putAll(ofClient);
+            return Map.copyOf(chosen);
+        }
+
+        private static Map<String, List<AgentApproval>> approvedByName(Map<Key, AgentApproval> chosen) {
+            Map<String, List<AgentApproval>> approved = new HashMap<>();
+            chosen.forEach((key, approval) -> {
+                if (approval.allowlisted()) {
+                    approved.computeIfAbsent(key.name(), name -> new ArrayList<>()).add(approval);
                 }
             });
-            ofClient.forEach((key, chosen) -> {
-                if (!ofIdentifier.containsKey(key) && chosen.inService()) {
-                    answers.put(key, chosen.agentId());
-                }
-            });
-            return Map.copyOf(answers);
+            return Map.copyOf(approved);
         }
     }
 }

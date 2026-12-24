@@ -155,20 +155,12 @@ public class AgentAccountMfaPolicyEvaluator implements MfaPolicyEvaluator {
             return Optional.empty();
         }
         try {
-            String trimmed = account.trim();
             String tenantId = null;
             if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs
                     && attrs.getRequest() != null) {
                 tenantId = RequestInfoExtractor.extractTenantId(attrs.getRequest());
             }
-            Optional<String> agent = directory.activeAgentForAccount(tenantId, trimmed);
-            if (agent.isPresent() || tenantId != null) {
-                return agent;
-            }
-            Optional<String> resolvedTenant = directory.tenantOfClient(trimmed);
-            return resolvedTenant.isPresent()
-                    ? directory.activeAgentForAccount(resolvedTenant.get(), trimmed)
-                    : Optional.empty();
+            return directory.activeAgentForAccount(tenantId, account.trim());
         } catch (RuntimeException lookupFailed) {
             log.error("The agent registry could not be asked whether account {} is an agent; the person's policy applies",
                     account, lookupFailed);

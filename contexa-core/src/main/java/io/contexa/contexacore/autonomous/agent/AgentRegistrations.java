@@ -26,6 +26,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * The rules of an agent registration's changes, shared by every {@link AgentRegistry} so a database registry
@@ -133,22 +135,44 @@ public final class AgentRegistrations {
      * knows no sponsor, client or allow list entry, so it does not stand in for the single-tenant registration of the
      * same agent: the registration speaks for the agent, seen in the tenant, and the stricter status of the
      * two stays, since a suspension is recorded on the row of the tenant the agent was stopped in.
+     * <p>
+     * A request whose tenant is not known reads the single-tenant registration, else the one of the only tenant that
+     * registered the agent; when two tenants did, it is no one tenant's and neither is read.
      */
     public static Optional<AgentRegistration> find(AgentRegistry registry, String tenantId, String agentId) {
+        return readIn(tenantId, tenant -> registry.find(tenant, agentId),
+                () -> blank(agentId) ? List.of() : registry.findAllByClientId(agentId).stream()
+                        .filter(registration -> agentId.trim().equals(registration.agentId()))
+                        .toList());
+    }
+
+    /**
+     * The rule of {@link #find}, for any way to look a registration up: {@code inTenant} answers for one tenant ({@code null}
+     * is the single-tenant deployment) and {@code inEveryTenant} answers for each tenant that holds one.
+     */
+    static Optional<AgentRegistration> readIn(String tenantId,
+                                              Function<String, Optional<AgentRegistration>> inTenant,
+                                              Supplier<List<AgentRegistration>> inEveryTenant) {
         String tenant = text(tenantId);
-        Optional<AgentRegistration> found = registry.find(tenant, agentId);
-        if (tenant == null) {
+        Optional<AgentRegistration> found = inTenant.apply(tenant);
+        if (found.isPresent() && found.get().source() != AgentRegistrationSource.OBSERVED) {
             return found;
         }
+        Optional<AgentRegistration> elsewhere = tenant != null ? inTenant.apply(null) : onlyRegistered(inEveryTenant.get());
         if (found.isEmpty()) {
-            return registry.find(null, agentId);
+            return elsewhere;
         }
-        if (found.get().source() != AgentRegistrationSource.OBSERVED) {
-            return found;
-        }
-        Optional<AgentRegistration> registered = registry.find(null, agentId)
+        Optional<AgentRegistration> registered = elsewhere
                 .filter(registration -> registration.source() == AgentRegistrationSource.LIFECYCLE);
         return registered.isPresent() ? Optional.of(seenIn(found.get(), registered.get())) : found;
+    }
+
+    /** The one registration made through the life cycle interface; none when two tenants made one. A sighting registers nothing. */
+    static Optional<AgentRegistration> onlyRegistered(Collection<AgentRegistration> registrations) {
+        List<AgentRegistration> registered = registrations.stream()
+                .filter(registration -> registration.source() == AgentRegistrationSource.LIFECYCLE)
+                .toList();
+        return registered.size() == 1 ? Optional.of(registered.get(0)) : Optional.empty();
     }
 
     /** The registration, seen in the tenant: its facts, the tenant's sightings, and the stricter status of the two. */

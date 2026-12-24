@@ -336,6 +336,9 @@ class RegistryAgentClientDirectoryTest {
         assertThatThrownBy(() -> withList.activeAgentForClient(null, "report-client"))
                 .as("what decides something is asked of the registry")
                 .isInstanceOf(AgentClientStatusUnavailableException.class);
+        assertThatThrownBy(() -> withList.activeAgentForAccount("tenant-acme", "report-bot"))
+                .as("so is the agent an account stands for, and a failure does not read as a person")
+                .isInstanceOf(AgentClientStatusUnavailableException.class);
         failing.set(false);
 
         registry.suspend(null, "report-bot", "stopped elsewhere");

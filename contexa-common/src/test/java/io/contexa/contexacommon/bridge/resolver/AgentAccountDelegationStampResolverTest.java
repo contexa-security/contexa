@@ -16,9 +16,13 @@
 package io.contexa.contexacommon.bridge.resolver;
 
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
+import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
 import io.contexa.contexacommon.security.bridge.BridgeSemanticBoundaryPolicy;
+import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.security.bridge.resolver.AgentAccountDelegationStampResolver;
 import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
+import io.contexa.contexacommon.security.bridge.subject.ContexaSubject;
+import io.contexa.contexacommon.security.context.OfficialContextField;
 import io.contexa.contexacommon.security.subject.AgentClientDirectory;
 import io.contexa.contexacommon.security.subject.AgentClientStatusUnavailableException;
 import org.junit.jupiter.api.AfterEach;
@@ -27,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -190,6 +195,51 @@ class AgentAccountDelegationStampResolverTest {
         signIn(new JwtAuthenticationToken(jwt, AuthorityUtils.NO_AUTHORITIES));
 
         assertThat(resolver.resolve(null, null, new BridgeProperties())).isPresent();
+        assertThat(lookups).containsExactly("acme|report-bot");
+    }
+
+    @Test
+    @DisplayName("A session login is looked up in the tenant the request states")
+    void aSessionLoginIsLookedUpInTheTenantTheRequestStates() {
+        signIn(UsernamePasswordAuthenticationToken.authenticated("report-bot", null, AuthorityUtils.NO_AUTHORITIES));
+        MockHttpServletRequest official = new MockHttpServletRequest();
+        official.setAttribute(OfficialContextField.TENANT_ID.canonicalAttributeKey(), "acme");
+        MockHttpServletRequest named = new MockHttpServletRequest();
+        named.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, ContexaIdentity.resolved(
+                ContexaSubject.of("report-bot", "report-bot@agents.invalid").tenantId("umbrella").build(),
+                ContexaIdentity.Source.RESOLVER, List.of(),
+                SecurityContextHolder.getContext().getAuthentication()));
+
+        assertThat(resolver.resolve(official, null, new BridgeProperties())).isPresent();
+        assertThat(resolver.resolve(named, null, new BridgeProperties())).isPresent();
+
+        assertThat(lookups).containsExactly("acme|report-bot", "umbrella|report-bot");
+    }
+
+    @Test
+    @DisplayName("A session login is looked up in the tenant the signed-in user carries when the request states none")
+    void aSessionLoginIsLookedUpInTheTenantTheSignedInUserCarriesWhenTheRequestStatesNone() {
+        UsernamePasswordAuthenticationToken session =
+                UsernamePasswordAuthenticationToken.authenticated("report-bot", null, AuthorityUtils.NO_AUTHORITIES);
+        session.setDetails(Map.of("tenantId", "acme"));
+        signIn(session);
+
+        assertThat(resolver.resolve(new MockHttpServletRequest(), null, new BridgeProperties())).isPresent();
+
+        assertThat(lookups).containsExactly("acme|report-bot");
+    }
+
+    @Test
+    @DisplayName("The tenant a token names comes before the one the request states")
+    void theTenantATokenNamesComesBeforeTheOneTheRequestStates() {
+        Jwt jwt = Jwt.withTokenValue("token").header("alg", "RS256")
+                .claims(claims -> claims.putAll(Map.of("sub", "report-bot", "tid", "acme"))).build();
+        signIn(new JwtAuthenticationToken(jwt, AuthorityUtils.NO_AUTHORITIES));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(OfficialContextField.TENANT_ID.canonicalAttributeKey(), "umbrella");
+
+        assertThat(resolver.resolve(request, null, new BridgeProperties())).isPresent();
+
         assertThat(lookups).containsExactly("acme|report-bot");
     }
 
