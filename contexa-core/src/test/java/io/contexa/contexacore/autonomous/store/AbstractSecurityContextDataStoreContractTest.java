@@ -214,6 +214,36 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
+    @DisplayName("the record of a request the application refused is taken back once, the latest of its like")
+    void aRecordOfARefusedRequestIsTakenBackOnce() {
+        for (String decision : List.of("allowed", "challenged", "allowed", "later")) {
+            store.addSessionDecision("session-refused", decision);
+        }
+        store.addRoleScopeObservation("tenant-refused", "scope", "observation-1");
+        store.addRoleScopeObservation("tenant-refused", "scope", "observation-2");
+
+        store.removeSessionDecision("session-refused", "allowed");
+        store.removeSessionDecision("session-refused", "never recorded");
+        store.removeSessionDecision("session-unknown", "allowed");
+        store.removeRoleScopeObservation("tenant-refused", "scope", "observation-1");
+        store.removeRoleScopeObservation("tenant-other", "scope", "observation-2");
+
+        assertThat(store.getRecentSessionDecisions("session-refused", 10)).containsExactly("allowed", "challenged", "later");
+        assertThat(store.getRecentRoleScopeObservations("tenant-refused", "scope", 10)).containsExactly("observation-2");
+
+        store.removeRoleScopeObservation("tenant-refused", "scope", "observation-2");
+        assertThat(store.getRecentRoleScopeObservations("tenant-refused", "scope", 10)).isEmpty();
+        store.addRoleScopeObservation("tenant-refused", "scope", "observation-3");
+        assertThat(store.getRecentRoleScopeObservations("tenant-refused", "scope", 10)).containsExactly("observation-3");
+
+        store.addWorkProfileObservation("tenant-refused", "alice", "work-1");
+        store.addWorkProfileObservation("tenant-refused", "alice", "work-2");
+        store.removeWorkProfileObservation("tenant-refused", "alice", "work-2");
+        store.removeWorkProfileObservation("tenant-refused", "bob", "work-1");
+        assertThat(store.getRecentWorkProfileObservations("tenant-refused", "alice", 10)).containsExactly("work-1");
+    }
+
+    @Test
     @DisplayName("a session's narrative is read in the order its requests were made, though decided out of it")
     void sessionNarrative_isReadInTheOrderTheRequestsWereMade() {
         store.addSessionNarrativeActionFamily("session-order", "READ", 1_000L);

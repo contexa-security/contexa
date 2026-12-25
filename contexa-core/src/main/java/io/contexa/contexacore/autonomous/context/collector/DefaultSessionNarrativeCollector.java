@@ -29,6 +29,7 @@ import io.contexa.contexacore.autonomous.context.support.NetworkZone;
 import io.contexa.contexacore.autonomous.context.support.SecuritySemanticNormalizer;
 import io.contexa.contexacore.autonomous.tiered.util.SecurityEventEnricher;
 import io.contexa.contexacommon.domain.SecurityEvent;
+import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import org.springframework.util.StringUtils;
 
@@ -244,6 +245,9 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
                 currentClient != null ? currentClient.encode() : null,
                 decisionRecord,
                 trackedUserId);
+        if (decisionRecord != null && ZeroTrustAction.ALLOW.name().equals(outcome)) {
+            recorder.whenRefused(event, refused -> refused.removeSessionDecision(sessionId, decisionRecord), decisionRecord);
+        }
     }
 
     private static Consumer<ContextObservationRecorder.Commit> narrativeCommitAction(

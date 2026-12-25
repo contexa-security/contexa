@@ -187,6 +187,10 @@ public class DefaultRoleScopeCollector implements RoleScopeCollector {
             if (observation != null && (commit.learnable() || commit.authorizationDenied())) {
                 store.addRoleScopeObservation(tenantId, scopeKey, observation);
             }
+            if (observation != null && commit.learnable()) {
+                recorder.whenRefused(event, refused -> refused.removeRoleScopeObservation(tenantId, scopeKey, observation),
+                        observation);
+            }
             for (String permissionChange : permissionChanges) {
                 store.addPermissionChangeObservation(tenantId, stateKey, permissionChange);
             }

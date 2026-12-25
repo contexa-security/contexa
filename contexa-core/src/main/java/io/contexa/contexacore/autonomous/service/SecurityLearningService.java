@@ -30,6 +30,7 @@ import org.springframework.lang.Nullable;
 import java.util.Map;
 
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Slf4j
 public class SecurityLearningService {
@@ -152,17 +153,48 @@ public class SecurityLearningService {
         }
         recorder.stage(event, DECISION_DOCUMENT, null, commit -> {
             if (commit.enforced() && decided.name().equalsIgnoreCase(String.valueOf(commit.outcome()))) {
-                // The model's own ALLOW is learned at once, with no verification and no release.
+                // The model's own ALLOW is learned at once, with no verification and no release; the enforcement states
+                // on the event when it is the request its user sent again after a passed step-up.
                 // The commit holds the request's lock; an executor with no room leaves the document to the
                 // store retry (LearningStoreRejectionPolicy) instead of storing it on this thread.
                 // The document is stored from a copy of the event as the commit sees it, taken here on the
                 // request's thread: the learnedBy the store writes never reaches the event the later handlers read.
                 SecurityEvent committed = event.detachedCopy();
+                LearnedBy verified = committed.getMetadata() != null ? LearnedBy.ofVerifiedBy(
+                        committed.getMetadata().get(VerificationLearningService.VERIFIED_BY)) : null;
+                LearnedBy source = verified != null ? verified : LearnedBy.MODEL_ALLOW;
+                AtomicBoolean refused = new AtomicBoolean();
                 postProcessExecutor.execute(LearningStoreRejectionPolicy.deferrable(
-                        () -> storeDocument(committed, decision, takenInAt, LearnedBy.MODEL_ALLOW),
-                        () -> deferDocument(committed, decision, takenInAt, LearnedBy.MODEL_ALLOW)));
+                        () -> unlessRefused(refused, committed, decision,
+                                () -> storeDocument(committed, decision, takenInAt, source)),
+                        () -> unlessRefused(refused, committed, decision,
+                                () -> deferDocument(committed, decision, takenInAt, source))));
+                if (decided == ZeroTrustAction.ALLOW && event.getEventId() != null) {
+                    // The application may refuse the request after this: a record of it as allowed would tell of a
+                    // request that never ran. Only what names the record is kept until then.
+                    SecurityEvent named = SecurityEvent.builder().eventId(event.getEventId()).build();
+                    SecurityDecision allowed = SecurityDecision.builder().action(ZeroTrustAction.ALLOW).build();
+                    recorder.whenRefused(event, store -> {
+                        refused.set(true);
+                        postProcessExecutor.execute(() -> postProcessor.removeStoredRecord(named, allowed));
+                    }, event.getEventId());
+                }
             }
         });
+    }
+
+    /**
+     * Stores the document unless the application refused the request meanwhile; one stored while the refusal came in is
+     * removed again, since the refusal may not have found it.
+     */
+    private void unlessRefused(AtomicBoolean refused, SecurityEvent event, SecurityDecision decision, Runnable store) {
+        if (refused.get()) {
+            return;
+        }
+        store.run();
+        if (refused.get()) {
+            postProcessor.removeStoredRecord(event, decision);
+        }
     }
 
     /**

@@ -292,6 +292,20 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
             }
         }
 
+        /** LREM key -1 record: the latest such record goes, if there is one. */
+        private void removeLatest(String record) {
+            lock.lock();
+            try {
+                int latest = records.lastIndexOf(record);
+                if (latest >= 0) {
+                    records.remove(latest);
+                    bytes -= bytesOf(record);
+                }
+            } finally {
+                lock.unlock();
+            }
+        }
+
         /** Keeps the newest {@code maxSize}. */
         private void keepNewest(int maxSize) {
             lock.lock();
@@ -381,6 +395,13 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     @Override
     public void addSessionDecision(String sessionId, String decisionRecord) {
         appendToStringSequence(sessionDecisions, sessionId, decisionRecord, MAX_SESSION_ACTIONS);
+    }
+
+    @Override
+    public void removeSessionDecision(String sessionId, String decisionRecord) {
+        if (sessionId != null && decisionRecord != null) {
+            removeFromStringSequence(sessionDecisions, sessionId, decisionRecord);
+        }
     }
 
     @Override
@@ -575,6 +596,13 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     }
 
     @Override
+    public void removeWorkProfileObservation(String tenantId, String userId, String observation) {
+        if (observation != null) {
+            removeFromStringSequence(workProfileObservations, composeWorkProfileKey(tenantId, userId), observation);
+        }
+    }
+
+    @Override
     public List<String> getRecentWorkProfileObservations(String tenantId, String userId, int count) {
         return recentStringSequence(workProfileObservations.get(composeWorkProfileKey(tenantId, userId)), count);
     }
@@ -586,6 +614,13 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
                 composeTenantScopedKey(tenantId, scopeKey),
                 observation,
                 observationCapacity);
+    }
+
+    @Override
+    public void removeRoleScopeObservation(String tenantId, String scopeKey, String observation) {
+        if (observation != null) {
+            removeFromStringSequence(roleScopeObservations, composeTenantScopedKey(tenantId, scopeKey), observation);
+        }
     }
 
     @Override
@@ -1316,6 +1351,15 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
             values.add(value);
             values.keepNewest(maxSize);
             return values;
+        });
+    }
+
+    /** LREM: the sequence keeps its expiry, and an empty one goes. */
+    private static void removeFromStringSequence(ExpiringKeySpace<RecordSequence> target, String sequenceKey,
+                                                 String value) {
+        target.computeIfPresent(sequenceKey, (key, sequence) -> {
+            sequence.removeLatest(value);
+            return sequence.isEmpty() ? null : sequence;
         });
     }
 

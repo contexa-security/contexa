@@ -114,6 +114,23 @@ class LearningPromotionServiceTest {
     }
 
     @Test
+    @DisplayName("A held request the application refused gives up its hold and does not count as seen")
+    void aHeldRequestTheApplicationRefusedDoesNotCountAsSeen() {
+        SecurityEvent refused = tenant(event("r-1", "2026-09-29T06:00:00Z", "CRITICAL", device(DEVICE)), "tenant-acme");
+        service.hold(refused);
+        assertThat(store.promotionLearning("tenant-acme::alice")).containsOnlyKeys("r-1");
+
+        service.release(refused).run();
+        service.hold(tenant(event("r-2", "2026-09-30T06:00:00Z", "CRITICAL", device(DEVICE)), "tenant-acme"));
+
+        assertThat(store.promotionLearning("tenant-acme::alice")).containsOnlyKeys("r-2");
+        verify(learning, never()).learnPromoted(anyString(), any(), any());
+        // A request without a user or an id holds nothing to give up.
+        service.release(SecurityEvent.builder().eventId("event-anonymous").build()).run();
+        assertThat(store.promotionLearning("tenant-acme::alice")).containsOnlyKeys("r-2");
+    }
+
+    @Test
     @DisplayName("The same value held on another day promotes both requests from their own facts")
     void theSameValueHeldOnAnotherDayPromotesBothRequestsFromTheirOwnFacts() {
         service.hold(event("r-1", "2026-09-29T06:00:00Z", "CRITICAL", device(DEVICE)));

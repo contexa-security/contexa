@@ -354,6 +354,18 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     }
 
     @Override
+    public void removeSessionDecision(String sessionId, String decisionRecord) {
+        if (sessionId == null || decisionRecord == null) {
+            return;
+        }
+        try {
+            redisTemplate.opsForList().remove(ZeroTrustRedisKeys.sessionDecisions(sessionId), -1, decisionRecord);
+        } catch (Exception e) {
+            log.error("[SecurityContextDataStore] Failed to take back a session decision: sessionId={}", sessionId, e);
+        }
+    }
+
+    @Override
     public List<String> getRecentSessionDecisions(String sessionId, int count) {
         try {
             return readStringList(ZeroTrustRedisKeys.sessionDecisions(sessionId), count);
@@ -843,6 +855,20 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     }
 
     @Override
+    public void removeWorkProfileObservation(String tenantId, String userId, String observation) {
+        if (observation == null) {
+            return;
+        }
+        try {
+            redisTemplate.opsForList().remove(
+                    ZeroTrustRedisKeys.userWorkProfileObservations(composeWorkProfileScopeKey(tenantId, userId)), -1,
+                    observation);
+        } catch (Exception e) {
+            log.error("[SecurityContextDataStore] Failed to take back a work profile observation: tenantId={}, userId={}", tenantId, userId, e);
+        }
+    }
+
+    @Override
     public List<String> getRecentWorkProfileObservations(String tenantId, String userId, int count) {
         try {
             return readStringList(
@@ -864,6 +890,20 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
                     observationCapacity);
         } catch (Exception e) {
             log.error("[SecurityContextDataStore] Failed to add role scope observation: tenantId={}, scopeKey={}", tenantId, scopeKey, e);
+        }
+    }
+
+    @Override
+    public void removeRoleScopeObservation(String tenantId, String scopeKey, String observation) {
+        if (observation == null) {
+            return;
+        }
+        try {
+            redisTemplate.opsForList().remove(
+                    ZeroTrustRedisKeys.roleScopeObservations(composeTenantScopedKey(tenantId, scopeKey)), -1,
+                    observation);
+        } catch (Exception e) {
+            log.error("[SecurityContextDataStore] Failed to take back a role scope observation: tenantId={}, scopeKey={}", tenantId, scopeKey, e);
         }
     }
 

@@ -126,6 +126,68 @@ class ContextObservationRecorderTest {
         assertThat(store.getRecentSessionDecisions("session-1", 10)).hasSize(3);
     }
 
+    /**
+     * A synchronous method runs after its request was allowed and recorded. When the application then refuses the
+     * request, the session holds one record of it, the refusal.
+     */
+    @Test
+    @DisplayName("A request allowed before its method ran is recorded once more when the application refuses it")
+    void aRequestAllowedBeforeItsMethodRanIsRecordedOnceMoreWhenTheApplicationRefusesIt() {
+        InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
+        ContextObservationRecorder recorder = new ContextObservationRecorder(store);
+        List<String> recorded = new ArrayList<>();
+        SecurityEvent earlier = beforeItRan("request-earlier");
+        recorder.commit(earlier, "ALLOW", true);
+        SecurityEvent allowed = beforeItRan("request-1");
+        recorder.stage(allowed, ContextObservationRecorder.WORK_PROFILE, "snapshot",
+                commit -> recorded.add("profile " + commit.outcome()));
+        recorder.commit(allowed, "ALLOW", true);
+
+        SecurityEvent refused = beforeItRan("request-1");
+        recorder.reopenRefused(refused);
+        assertThat(recorder.committed(refused)).isFalse();
+        recorder.stage(refused, ContextObservationRecorder.ROLE_SCOPE, null,
+                commit -> recorded.add("scope " + commit.outcome()));
+        recorder.commit(refused, SessionDecisionRecord.AUTHORIZATION_DENIED, true);
+        // The refusal is final: nothing said later changes it.
+        recorder.reopenRefused(refused);
+        recorder.commit(refused, "ALLOW", true);
+
+        assertThat(recorded).containsExactly("profile ALLOW", "scope AUTHORIZATION_DENIED");
+        assertThat(outcomes(store)).containsExactly("ALLOW", "AUTHORIZATION_DENIED");
+    }
+
+    @Test
+    @DisplayName("A request decided after its method ran or stopped by its decision keeps its record")
+    void aRequestDecidedAfterItsMethodRanOrStoppedByItsDecisionKeepsItsRecord() {
+        InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
+        ContextObservationRecorder recorder = new ContextObservationRecorder(store);
+        SecurityEvent ran = event("request-ran");
+        ran.addMetadata("methodExecutionOutcome", "COMPLETED");
+        SecurityEvent challenged = beforeItRan("request-challenged");
+        recorder.commit(ran, "ALLOW", true);
+        recorder.commit(challenged, "CHALLENGE", true);
+
+        for (SecurityEvent request : List.of(ran, challenged)) {
+            recorder.reopenRefused(request);
+            recorder.commit(request, SessionDecisionRecord.AUTHORIZATION_DENIED, true);
+        }
+        recorder.reopenRefused(beforeItRan("request-unknown"));
+
+        assertThat(outcomes(store)).containsExactly("ALLOW", "CHALLENGE");
+    }
+
+    private static SecurityEvent beforeItRan(String requestId) {
+        SecurityEvent event = event(requestId);
+        event.addMetadata("methodExecutionOutcome", "NOT_RUN");
+        return event;
+    }
+
+    private static List<String> outcomes(InMemorySecurityContextDataStore store) {
+        return store.getRecentSessionDecisions("session-1", 10).stream()
+                .map(line -> SessionDecisionRecord.decode(line).outcome()).toList();
+    }
+
     @Test
     @DisplayName("The session a decision is recorded under is among the users sessions")
     void theSessionADecisionIsRecordedUnderIsAmongTheUsersSessions() {

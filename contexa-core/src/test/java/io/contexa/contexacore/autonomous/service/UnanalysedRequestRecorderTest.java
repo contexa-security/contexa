@@ -161,6 +161,25 @@ class UnanalysedRequestRecorderTest {
                 .isEqualTo(Instant.parse("2026-09-30T03:17:00Z").toEpochMilli());
     }
 
+    /** An agent's request the ALLOW in force answers is recorded before its method runs, as a synchronous one is. */
+    @Test
+    @DisplayName("A request the ALLOW in force let run and the application refused is recorded as refused only")
+    void aRequestTheAllowInForceLetRunAndTheApplicationRefusedIsRecordedAsRefusedOnly() {
+        ZeroTrustSpringEvent event = event("request-1", "2026-09-30T03:17:00Z", 300,
+                Map.of("methodExecutionOutcome", "NOT_RUN"));
+        SecurityEvent refused = ZeroTrustSecurityEventConverter.convert(event);
+
+        unanalysed.record(event, ZeroTrustAction.ALLOW);
+        recorder.reopenRefused(refused);
+        recorder.commit(refused, SessionDecisionRecord.AUTHORIZATION_DENIED, true);
+        // Recorded off the request's thread, the ALLOW may come after the refusal and then changes nothing.
+        unanalysed.record(event, ZeroTrustAction.ALLOW);
+
+        assertThat(store.getRecentSessionDecisions(SESSION, 10)).singleElement().satisfies(line ->
+                assertThat(SessionDecisionRecord.decode(line).outcome())
+                        .isEqualTo(SessionDecisionRecord.AUTHORIZATION_DENIED));
+    }
+
     /** A request that passed before its verdict is a fact of its session, once, and is not learned. */
     @Test
     @DisplayName("A request that passed before its verdict is recorded in its session once and is not learned")

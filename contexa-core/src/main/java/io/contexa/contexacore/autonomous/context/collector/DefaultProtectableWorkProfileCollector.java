@@ -30,6 +30,7 @@ import io.contexa.contexacommon.domain.EventTimeZone;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.security.bridge.CredentialFacts;
 import io.contexa.contexacore.std.rag.constants.VectorDocumentMetadata;
+import io.contexa.contexacore.autonomous.service.VerificationLearningService;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import org.springframework.util.StringUtils;
 
@@ -153,14 +154,25 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
         Optional<ProtectableWorkProfileSnapshot> snapshot = buildSnapshot(tenantId, userId, baseline, view,
                 agentBaseline);
 
-        String observation = shouldPersist(currentObservation) && !quarantined ? serialize(currentObservation) : null;
+        boolean learned = shouldPersist(currentObservation) && !quarantined;
         recorder.stage(event, ContextObservationRecorder.WORK_PROFILE, snapshot.orElse(null), commit -> {
             // A request the enforcement holds for promotion is learned when it is promoted, not here.
-            if (observation != null && commit.learnable() && !heldForPromotion(event)) {
+            if (learned && commit.learnable() && !heldForPromotion(event)) {
+                Double weight = verifiedWeight(event);
+                String observation = serialize(weight != null ? currentObservation.withWeight(weight) : currentObservation);
                 commit.dataStore().addWorkProfileObservation(tenantId, learningKey, observation);
+                recorder.whenRefused(event, refused -> refused.removeWorkProfileObservation(tenantId, learningKey, observation),
+                        observation);
             }
         });
         return snapshot;
+    }
+
+    /** The weight a request sent again after a passed step-up is learned at; null for any other request. */
+    private static Double verifiedWeight(SecurityEvent event) {
+        return event.getMetadata() != null
+                && event.getMetadata().get(VerificationLearningService.VERIFICATION_WEIGHT) instanceof Number weight
+                ? weight.doubleValue() : null;
     }
 
     private List<WorkProfileObservation> loadHistory(String tenantId, String userId, long currentTimestampMs) {

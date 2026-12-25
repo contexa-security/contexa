@@ -38,6 +38,7 @@ import io.contexa.contexacore.autonomous.tiered.SecurityDecision;
 import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
 import io.contexa.contexacore.monitoring.ai.AiSecurityDecisionObservationWriter;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import io.contexa.contexacore.std.rag.constants.VectorDocumentMetadata;
 import io.contexa.contexacore.utils.ErrorLogThrottle;
 import io.contexa.contexacore.autonomous.agent.AgentContainmentService;
 import io.contexa.contexacore.autonomous.agent.AgentScopeService;
@@ -56,6 +57,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 @Slf4j
@@ -272,6 +274,12 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
             if (sideEffectsEnabled && enforcement == Enforcement.APPLIED) {
                 emitRiskSignal(event, decisionKey(event, userId), result);
             }
+            if (enforcement == Enforcement.APPLIED
+                    && ZeroTrustAction.fromString(result.getAction()) == ZeroTrustAction.ALLOW && verifiedResend(event)) {
+                // The passed step-up answered this very request: it is learned as verified and waits for nothing.
+                event.getMetadata().remove(VectorDocumentMetadata.LEARNING_STATE);
+                heldForPromotion = false;
+            }
             if (enforcement != Enforcement.NOT_OWNER && isCurrentProcessingOwner(event)) {
                 // Only a decision that stands is learnable, the decision of SHADOW that stands in its memory as much as an
                 // applied one: SHADOW decides as ENFORCE does, so that its statistics are those of ENFORCE. An ALLOW kept
@@ -298,7 +306,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
             // The learning runs on another thread while this request goes on through the next handlers, so it
             // is handed a copy of the event taken here; what either side writes never reaches the other's map.
             SecurityEvent learned = event.detachedCopy();
-            Runnable learning = heldForPromotion ? () -> holdForPromotion(learned)
+            Runnable learning = heldForPromotion ? promotionHold(event, learned)
                     : () -> learnFromResult(userId, learned, result);
             CompletableFuture.runAsync(learning, baselineLearningExecutor)
                     .exceptionally(ex -> {
@@ -677,6 +685,45 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
                     event.getEventId(), e);
             return false;
         }
+    }
+
+    /** Whether the allowed request is the one its user sent again after the step-up; false without the service. */
+    private boolean verifiedResend(SecurityEvent event) {
+        if (verificationLearningService == null) {
+            return false;
+        }
+        try {
+            return verificationLearningService.verifiedResend(event);
+        } catch (RuntimeException e) {
+            log.error("[SecurityDecisionEnforcementHandler] Failed to ask for a verified request: eventId={}",
+                    event.getEventId(), e);
+            return false;
+        }
+    }
+
+    /**
+     * The hold of a request that waits for promotion, given up when the application refuses the request after its
+     * decision, whether the hold was made by then or not.
+     */
+    private Runnable promotionHold(SecurityEvent event, SecurityEvent held) {
+        if (contextObservationRecorder == null) {
+            return () -> holdForPromotion(held);
+        }
+        AtomicBoolean refused = new AtomicBoolean();
+        Runnable release = learningPromotionService.release(event);
+        contextObservationRecorder.whenRefused(event, store -> {
+            refused.set(true);
+            release.run();
+        }, event.getUserId());
+        return () -> {
+            if (refused.get()) {
+                return;
+            }
+            holdForPromotion(held);
+            if (refused.get()) {
+                release.run();
+            }
+        };
     }
 
     private void holdForPromotion(SecurityEvent event) {

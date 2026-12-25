@@ -121,10 +121,7 @@ public class LearningPromotionService {
         if (values.isEmpty() || requestId == null || dataStore == null || !StringUtils.hasText(event.getUserId())) {
             return;
         }
-        // An agent's held requests are kept and promoted apart from the person's, and the held requests of a user
-        // are kept within the request's tenant, as the user's baseline is.
-        LearningSubject subject = LearningSubject.of(event);
-        String userId = subject != null ? subject.tenantKey() : event.getUserId().trim();
+        String userId = holdKey(event);
         try {
             Map<String, Object> record = new LinkedHashMap<>();
             record.put("event", HeldRequestRecords.encode(event));
@@ -136,6 +133,36 @@ public class LearningPromotionService {
         } catch (Exception e) {
             log.error("Failed to hold an allowed request for promotion: userId={}", userId, e);
         }
+    }
+
+    /**
+     * An agent's held requests are kept and promoted apart from the person's, and the held requests of a user are kept
+     * within the request's tenant, as the user's baseline is.
+     */
+    private static String holdKey(SecurityEvent event) {
+        LearningSubject subject = LearningSubject.of(event);
+        return subject != null ? subject.tenantKey() : event.getUserId().trim();
+    }
+
+    /**
+     * What gives up the hold of the request: the application refused it, so it is not learned later and its values do
+     * not count as seen. It names the request only and may be kept until then; it does nothing when the request is not
+     * held, or was promoted meanwhile.
+     */
+    public Runnable release(SecurityEvent event) {
+        String requestId = requestIdOf(event);
+        if (requestId == null || dataStore == null || !StringUtils.hasText(event.getUserId())) {
+            return () -> {
+            };
+        }
+        String userId = holdKey(event);
+        return () -> {
+            try {
+                dataStore.removePromotionLearning(userId, List.of(requestId));
+            } catch (RuntimeException e) {
+                log.error("Failed to give up the hold of a request the application refused: userId={}", userId, e);
+            }
+        };
     }
 
     /** Learns the user's held requests whose values a verification on a request with them vouches for. */

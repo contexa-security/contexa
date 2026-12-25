@@ -23,6 +23,7 @@ import io.contexa.contexacore.autonomous.context.collector.ProtectableWorkProfil
 import io.contexa.contexacore.autonomous.context.support.LearnedBy;
 import io.contexa.contexacore.autonomous.context.support.PastDeniedDecisions;
 import io.contexa.contexacore.autonomous.context.support.PastRecordQuery;
+import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.std.rag.constants.VectorDocumentMetadata;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.autonomous.tiered.SecurityDecision;
@@ -43,8 +44,11 @@ import java.util.Set;
  * ESCALATE or BLOCK on an analysed request, the request's facts are kept. When the user then passes the step-up the
  * decision asked for, or an administrator releases the block with ALLOW, those facts are learned: the baseline and the
  * past records learn the request's own path, resource, action, size and time, and the work profile adds the request as
- * an observation at a reduced weight. A request without kept facts is not learned here. The step-up also verifies the
- * requests a web filter stopped under the challenge; the first one sent again is learned the same way.
+ * an observation at a reduced weight. A request without kept facts is not learned here.
+ * <p>
+ * The step-up says who the user is, not that the request was made: a request the decision stopped before it ran is not
+ * learned by it. It is learned when it is sent again and let through, once and the same way, as is the first request
+ * sent again of those a web filter stopped under the challenge.
  */
 @Slf4j
 public class VerificationLearningService {
@@ -55,6 +59,8 @@ public class VerificationLearningService {
     public static final String VERIFICATION_WEIGHT = "verificationWeight";
     /** Before the confirmation id a stopped request's facts are kept by while its accountable person is asked. */
     private static final String CONFIRMATION_PREFIX = "confirmation:";
+    /** The event metadata that says when a step-up was passed in the request's session, from its address and client. */
+    private static final String VERIFIED_IN_CONTEXT = "challengeVerifiedInContextAt";
     static final String STEP_UP_REASONING ="Allowed after the user passed the step-up verification the decision "
             + "asked for; the request is learned at a reduced weight";
     private static final double DEFAULT_WEIGHT = 0.5;
@@ -208,41 +214,58 @@ public class VerificationLearningService {
     }
 
     /**
-     * Learns the user's request the step-up answered, from its kept facts: the baseline and the past records, and the
-     * work profile at the reduced weight. False when no facts are kept for it. The step-up also verifies the requests
-     * the filter stopped under the challenge, for the first one sent again.
+     * Learns the user's request the step-up answered, from its kept facts, when it had run before the decision: the
+     * baseline and the past records, and the work profile at the reduced weight. A request the decision stopped before
+     * it ran is not learned here: its user may never send it again, or it may be stopped again. It joins the requests
+     * the filter stopped under the challenge, which the step-up verifies, and is learned when it is sent again and let
+     * through. Either way the step-up vouches for the identity values of the request. False when no facts are kept for
+     * it.
      */
     public boolean learnStepUp(String userId, String requestId) {
         Optional<SecurityEvent> held = take(userId, requestId, Verification.STEP_UP);
-        verifyStopped(userId, held.orElse(null));
-        if (held.isEmpty()) {
+        SecurityEvent event = held.orElse(null);
+        boolean stopped = event != null && stoppedBeforeItRan(event);
+        verifyStopped(userId, stopped ? event : null);
+        if (event == null) {
             return false;
         }
-        SecurityEvent event = held.get();
-        // The record of a request learned after the user passed the step-up says so.
-        event.addMetadata(VectorDocumentMetadata.LEARNED_BY, LearnedBy.VERIFIED.name());
-        if (securityLearningService != null) {
-            securityLearningService.learnAndStore(userId.trim(), stepUpDecision(), event);
+        if (!stopped) {
+            // The record of a request learned after the user passed the step-up says so.
+            event.addMetadata(VectorDocumentMetadata.LEARNED_BY, LearnedBy.VERIFIED.name());
+            if (securityLearningService != null) {
+                securityLearningService.learnAndStore(userId.trim(), stepUpDecision(), event);
+            }
+            learnWorkProfile(event);
         }
-        learnWorkProfile(event);
         promoteVouched(userId.trim(), event);
         return true;
     }
 
     /**
-     * The step-up the challenge asked for verifies the requests the filter stopped under it. A synchronous
-     * challenged request did not run: it is learned from its kept facts here and is itself the request the user sends
-     * again, so a copy of it the filter stopped meanwhile is left out and not learned twice.
+     * Whether the request is known not to have run when it was decided. A synchronous method waits for its decision, and
+     * so does an asynchronous one whose request the gate held.
      */
-    private void verifyStopped(String userId, SecurityEvent challenged) {
+    private static boolean stoppedBeforeItRan(SecurityEvent event) {
+        Map<String, Object> metadata = event.getMetadata() != null ? event.getMetadata() : Map.of();
+        Object outcome = metadata.get("methodExecutionOutcome");
+        return outcome != null ? ZeroTrustEventPublisher.METHOD_NOT_RUN.equals(outcome)
+                : Boolean.TRUE.equals(TruthValues.parse(metadata.get("protectableSync")));
+    }
+
+    /**
+     * The step-up the challenge asked for verifies the requests the filter stopped under it, and the challenged request
+     * itself when it did not run.
+     */
+    private void verifyStopped(String userId, @Nullable SecurityEvent challenged) {
         if (!StringUtils.hasText(userId) || dataStore == null) {
             return;
         }
-        String learned = challenged != null && challenged.getMetadata() != null
-                && Boolean.TRUE.equals(TruthValues.parse(challenged.getMetadata().get("protectableSync")))
-                ? requestSignature(challenged) : null;
         try {
-            dataStore.verifyStoppedRequests(userId.trim(), learned);
+            String signature = requestSignature(challenged);
+            if (signature != null) {
+                dataStore.holdStoppedRequest(userId.trim(), signature);
+            }
+            dataStore.verifyStoppedRequests(userId.trim(), null);
         } catch (Exception e) {
             log.error("Failed to verify the requests a filter stopped after a step-up: userId={}", userId, e);
         }
@@ -296,14 +319,44 @@ public class VerificationLearningService {
 
     /**
      * Learns a request the decision in force allowed without analysis when it is the first one sent again, after the
-     * user passed the step-up, of the requests the filter stopped under the challenge. Sent again, it reached
+     * user passed the step-up, of the requests stopped under the challenge. Sent again, it reached
      * the protected method with its own facts, so it is learned as the challenged request is: the baseline and the
      * past records from its facts, and the work profile at the reduced weight. Any other request is not learned here.
      * False when the request was not learned.
      */
     public boolean learnResent(SecurityEvent event) {
+        if (!takeVerified(event)) {
+            return false;
+        }
+        if (securityLearningService != null) {
+            securityLearningService.learnVerifiedResend(event.getUserId().trim(), stepUpDecision(), event);
+        }
+        learnWorkProfile(event);
+        return true;
+    }
+
+    /**
+     * Whether an analysed request its decision allows is the first one sent again, after the user passed the step-up in
+     * this session from this address and client, of the requests stopped under the challenge. The event then says that
+     * its user was verified and the weight it is learned at, for the learning its decision brings: the request is
+     * learned by that alone.
+     */
+    public boolean verifiedResend(SecurityEvent event) {
+        return event != null && event.getMetadata() != null && event.getMetadata().get(VERIFIED_IN_CONTEXT) != null
+                && takeVerified(event);
+    }
+
+    /**
+     * Takes the request, once, from the stopped requests the step-up verified, and says so on its event. The request an
+     * agent makes for the person is never the one the person sends again.
+     */
+    private boolean takeVerified(SecurityEvent event) {
         String signature = requestSignature(event);
         if (signature == null || dataStore == null) {
+            return false;
+        }
+        LearningSubject subject = LearningSubject.of(event);
+        if (subject != null && subject.agent()) {
             return false;
         }
         String userId = event.getUserId().trim();
@@ -317,10 +370,6 @@ public class VerificationLearningService {
         }
         event.addMetadata(VERIFIED_BY, Verification.STEP_UP.name());
         event.addMetadata(VERIFICATION_WEIGHT, weight());
-        if (securityLearningService != null) {
-            securityLearningService.learnVerifiedResend(userId, stepUpDecision(), event);
-        }
-        learnWorkProfile(event);
         return true;
     }
 

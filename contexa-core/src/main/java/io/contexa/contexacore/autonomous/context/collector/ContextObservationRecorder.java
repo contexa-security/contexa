@@ -20,14 +20,17 @@ import com.github.benmanes.caffeine.cache.RemovalCause;
 import io.contexa.contexacommon.cache.ContexaCaffeine;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.security.bridge.AgentSessionKey;
+import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -44,6 +47,9 @@ import java.util.function.Consumer;
  * same request does nothing. What is committed depends on the outcome: the session's narrative and the decision of
  * the request are always recorded, while the observations the usual behaviour is learned from are recorded only for
  * an allowed request whose decision is enforced.
+ * <p>
+ * A request decided before its method ran can still be refused by the application. Its record as allowed is then taken
+ * back and it is recorded once more, as refused ({@link #reopenRefused}).
  * <p>
  * What the requests hold has a size limit of its own, a share of the heap, beside their number: a snapshot of a
  * session holds up to a hundred decoded decisions, so ten thousand of them can fill a heap. Past the limit the
@@ -116,12 +122,22 @@ public class ContextObservationRecorder {
         }
     }
 
+    /** How something recorded of an allowed request is taken back, with the bytes it is counted at. */
+    private record TakeBack(Consumer<SecurityContextDataStore> from, long bytes) {
+    }
+
     private static final class Request {
         /** Guards this request's fields; a reentrant lock, not a monitor, so a virtual thread waiting on it unmounts. */
         private final ReentrantLock lock = new ReentrantLock();
         private final Map<String, Staged> staged = new LinkedHashMap<>();
         private boolean committed;
-        /** What {@link #staged} is counted at, and whether the request left the cache; guarded by the held lock. */
+        /** Whether it was committed as allowed before its method ran, so that the application may still refuse it. */
+        private boolean refusable;
+        private final List<TakeBack> takeBacks = new ArrayList<>(2);
+        /**
+         * What {@link #staged} and {@link #takeBacks} are counted at, and whether the request left the cache; guarded by
+         * the held lock.
+         */
         private long heldBytes;
         private boolean removed;
     }
@@ -263,6 +279,7 @@ public class ContextObservationRecorder {
                 return;
             }
             request.committed = true;
+            request.refusable = ALLOW.equalsIgnoreCase(String.valueOf(outcome)) && decidedBeforeItRan(event);
             for (Staged staged : request.staged.values()) {
                 record(staged.observations(), commit);
             }
@@ -270,19 +287,92 @@ public class ContextObservationRecorder {
             // the snapshots a later resolution of the request is answered with stay.
             request.staged.replaceAll((collector, staged) -> staged.withoutObservations());
             request.staged.values().removeIf(staged -> staged.snapshot() == null);
+            recordSessionDecision(event, outcome, request.refusable);
             countHeld(request);
         } finally {
             request.lock.unlock();
         }
         releaseOverBudget();
-        if (outcome != null && event.getSessionId() != null && !event.getSessionId().isBlank() && dataStore != null) {
-            String sessionId = event.getSessionId().trim();
-            try {
-                dataStore.addSessionDecision(sessionId, SessionDecisionRecord.of(event, outcome).encode());
-                trackUserSession(event, sessionId);
-            } catch (RuntimeException e) {
-                log.error("Failed to record the session decision of a request", e);
+    }
+
+    private void recordSessionDecision(SecurityEvent event, String outcome, boolean refusable) {
+        if (outcome == null || dataStore == null || !StringUtils.hasText(event.getSessionId())) {
+            return;
+        }
+        String sessionId = event.getSessionId().trim();
+        try {
+            String decision = SessionDecisionRecord.of(event, outcome).encode();
+            dataStore.addSessionDecision(sessionId, decision);
+            if (refusable) {
+                whenRefused(event, store -> store.removeSessionDecision(sessionId, decision), decision);
             }
+            trackUserSession(event, sessionId);
+        } catch (RuntimeException e) {
+            log.error("Failed to record the session decision of a request", e);
+        }
+    }
+
+    private static boolean decidedBeforeItRan(SecurityEvent event) {
+        return event.getMetadata() != null && ZeroTrustEventPublisher.METHOD_NOT_RUN.equals(
+                event.getMetadata().get("methodExecutionOutcome"));
+    }
+
+    /**
+     * Keeps how something just recorded or learned of the request as an allowed one is taken back should the application
+     * refuse it. Nothing is kept for a request whose method had run when it was decided, or one not yet recorded.
+     *
+     * @param text what is taken back, whose size counts against the limit
+     */
+    public void whenRefused(SecurityEvent event, Consumer<SecurityContextDataStore> takeBack, String text) {
+        String key = requestKey(event);
+        Request request = key != null && decidedBeforeItRan(event) ? requests.getIfPresent(key) : null;
+        if (request == null) {
+            return;
+        }
+        request.lock.lock();
+        try {
+            if (request.committed) {
+                request.refusable = true;
+                request.takeBacks.add(new TakeBack(takeBack, STAGED_ENTRY_BYTES + 2L * text.length()));
+                countHeld(request);
+            }
+        } finally {
+            request.lock.unlock();
+        }
+    }
+
+    /**
+     * Opens again a request recorded as allowed before its method ran, which the application then refused: what was
+     * recorded and learned of it ({@link #whenRefused}) is taken back - its line in the session's decisions, its part in
+     * the usual scope of the role and in the user's work profile, its past record - and the next commit records the
+     * request as refused. A request recorded in any other way keeps its record, and its next commit does nothing. A
+     * request that gave up what it held past the limit is opened too, its earlier record staying beside the refusal.
+     */
+    public void reopenRefused(SecurityEvent event) {
+        String key = requestKey(event);
+        Request request = key != null ? requests.getIfPresent(key) : null;
+        if (request == null) {
+            return;
+        }
+        request.lock.lock();
+        try {
+            if (!request.committed || !request.refusable) {
+                return;
+            }
+            for (TakeBack takeBack : request.takeBacks) {
+                try {
+                    takeBack.from().accept(dataStore);
+                } catch (RuntimeException e) {
+                    log.error("Failed to take back a record of a request the application refused", e);
+                }
+            }
+            request.takeBacks.clear();
+            request.staged.clear();
+            request.refusable = false;
+            request.committed = false;
+            countHeld(request);
+        } finally {
+            request.lock.unlock();
         }
     }
 
@@ -306,15 +396,16 @@ public class ContextObservationRecorder {
                 return false;
             }
             request.committed = true;
+            // Under the request's lock, so that a refusal by the application finds the step recorded or not begun.
+            if (directWriter != null && dataStore != null) {
+                try {
+                    directWriter.accept(dataStore);
+                } catch (RuntimeException e) {
+                    log.error("Failed to record the unanalysed session step of a request", e);
+                }
+            }
         } finally {
             request.lock.unlock();
-        }
-        if (directWriter != null && dataStore != null) {
-            try {
-                directWriter.accept(dataStore);
-            } catch (RuntimeException e) {
-                log.error("Failed to record the unanalysed session step of a request", e);
-            }
         }
         return true;
     }
@@ -407,7 +498,8 @@ public class ContextObservationRecorder {
 
     /** Counts what the request holds now; the caller holds the request's lock. */
     private void countHeld(Request request) {
-        long bytes = request.staged.values().stream().mapToLong(Staged::bytes).sum();
+        long bytes = request.staged.values().stream().mapToLong(Staged::bytes).sum()
+                + request.takeBacks.stream().mapToLong(TakeBack::bytes).sum();
         synchronized (heldLock) {
             if (request.removed) {
                 return;
@@ -468,6 +560,7 @@ public class ContextObservationRecorder {
         try {
             boolean waiting = !request.committed && !request.staged.isEmpty();
             request.staged.clear();
+            request.takeBacks.clear();
             countHeld(request);
             return waiting;
         } finally {

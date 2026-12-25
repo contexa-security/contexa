@@ -21,6 +21,7 @@ import io.contexa.contexacore.autonomous.baseline.LearningSubject;
 import io.contexa.contexacore.autonomous.context.collector.DefaultProtectableWorkProfileCollector;
 
 import io.contexa.contexacommon.domain.SecurityEvent;
+import io.contexa.contexacore.autonomous.service.VerificationLearningService;
 import io.contexa.contexacore.autonomous.store.InMemorySecurityContextDataStore;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.std.rag.constants.VectorDocumentMetadata;
@@ -719,6 +720,22 @@ class DefaultProtectableWorkProfileCollectorTest {
 
     private static String decoded(String field) {
         return new String(Base64.getUrlDecoder().decode(field), StandardCharsets.UTF_8);
+    }
+
+    @Test
+    @DisplayName("a request sent again after a step-up is an observation at the weight its verification gave it")
+    void aVerifiedRequestIsAnObservationAtItsWeightWhenCommitted() {
+        SecurityEvent resent = event("alice", "tenant-acme", LocalDateTime.of(2026, 3, 24, 3, 17),
+                "/api/projects/PLM-OPS/exports", "POST", "EXPORT", "REPORT", "HIGH", true, true, null);
+        collector.collect(resent);
+        // The enforcement says it after the request was staged and before it is committed.
+        resent.addMetadata(VerificationLearningService.VERIFICATION_WEIGHT, 0.5);
+        collector.recorder().commit(resent, "ALLOW", true);
+        collect(event("alice", "tenant-acme", LocalDateTime.of(2026, 3, 24, 9, 0), "/api/documents/D-1", "GET", "READ",
+                "REPORT", "HIGH", true, true, null));
+
+        assertThat(dataStore.getRecentWorkProfileObservations("tenant-acme", "alice", 10))
+                .extracting(line -> line.split("\\|", -1)[22]).containsExactly("0.5", "1.0");
     }
 
     @Test

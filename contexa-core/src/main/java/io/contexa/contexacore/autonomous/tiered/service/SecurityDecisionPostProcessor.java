@@ -172,7 +172,8 @@ public class SecurityDecisionPostProcessor {
     /**
      * Removes the record {@link #storeInVectorDatabase} stored for the event's decision, by the id the event and the
      * decision's document type give it: a record stored while the purge of its deleted account ran may be one
-     * the purge did not see.
+     * the purge did not see, and the record of an allowed request the application then refused tells of a request that
+     * never ran.
      */
     public void removeStoredRecord(SecurityEvent event, SecurityDecision decision) {
         ZeroTrustAction action = decision != null ? decision.resolveAutonomousAction() : null;
@@ -189,7 +190,7 @@ public class SecurityDecisionPostProcessor {
             unifiedVectorService.deleteDocuments(
                     List.of(UnifiedVectorService.documentId(type.getValue(), event.getEventId())));
         } catch (Exception e) {
-            log.error("[SecurityDecisionPostProcessor] Failed to remove the record of a deleted account: eventId={}",
+            log.error("[SecurityDecisionPostProcessor] Failed to remove a stored record: eventId={}",
                     event.getEventId(), e);
         }
     }

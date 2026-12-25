@@ -74,6 +74,13 @@ public interface SecurityContextDataStore {
     default void addSessionDecision(String sessionId, String decisionRecord) {
     }
 
+    /**
+     * Takes back the latest such decision of the session: the application refused a request that was recorded as allowed
+     * before its method ran. A store that takes none back keeps it beside the refusal recorded after it.
+     */
+    default void removeSessionDecision(String sessionId, String decisionRecord) {
+    }
+
     /** The session's most recent decisions, oldest first; null when the store keeps no decision history. */
     default List<String> getRecentSessionDecisions(String sessionId, int count) {
         return null;
@@ -335,9 +342,23 @@ public interface SecurityContextDataStore {
 
     void addWorkProfileObservation(String tenantId, String userId, String observation);
 
+    /**
+     * Takes back the latest such observation of the user, as {@link #removeSessionDecision} takes back the decision of
+     * a request the application refused. A store that takes none back keeps it as usual behaviour.
+     */
+    default void removeWorkProfileObservation(String tenantId, String userId, String observation) {
+    }
+
     List<String> getRecentWorkProfileObservations(String tenantId, String userId, int count);
 
     void addRoleScopeObservation(String tenantId, String scopeKey, String observation);
+
+    /**
+     * Takes back the latest such observation of the scope, as {@link #removeSessionDecision} takes back the decision of
+     * a request the application refused. A store that takes none back keeps it beside the denied one.
+     */
+    default void removeRoleScopeObservation(String tenantId, String scopeKey, String observation) {
+    }
 
     List<String> getRecentRoleScopeObservations(String tenantId, String scopeKey, int count);
 

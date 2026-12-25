@@ -373,29 +373,86 @@ class VerificationLearningServiceTest {
     }
 
     /**
-     * A synchronous request the decision challenged did not run. The step-up learns it from its kept facts and
-     * the user sends it again itself, so a copy of it the filter stopped before the step-up is not learned twice;
-     * another request the filter stopped is.
+     * A request the decision stopped before its method ran did nothing: the step-up says who the user is and learns
+     * nothing of it. It is learned when it is sent again and let through, once, whether or not the filter stopped a copy
+     * of it before the step-up.
      */
     @Test
-    @DisplayName("A synchronous challenged request is not learned twice when a copy of it was stopped")
-    void aSynchronousChallengedRequestIsNotLearnedTwiceWhenACopyOfItWasStopped() {
-        SecurityEvent challenged = event("request-sync");
-        challenged.addMetadata("protectableSync", true);
-        service.hold(challenged, ZeroTrustAction.CHALLENGE);
+    @DisplayName("A challenged request that did not run is learned once, when it is sent again after the step up")
+    void aChallengedRequestThatDidNotRunIsLearnedOnceWhenItIsSentAgain() {
+        service.hold(stoppedBeforeItRan("request-sync"), ZeroTrustAction.CHALLENGE);
         service.holdStopped(stopped("POST", "/api/projects/PLM-OPS/exports"));
-        service.holdStopped(stopped("GET", "/api/customers/CUS-0012"));
 
         assertThat(service.learnStepUp("alice", "request-sync")).isTrue();
-        SecurityEvent read = event("request-read");
-        read.addMetadata("httpMethod", "GET");
-        read.addMetadata("requestPath", "/api/customers/CUS-0012");
+        verifyNoInteractions(learning);
+        assertThat(store.getRecentWorkProfileObservations("tenant-acme", "alice", 10)).isEmpty();
 
-        assertThat(service.learnResent(event("request-sync-again"))).isFalse();
-        assertThat(service.learnResent(read)).isTrue();
-        verify(learning).learnAndStore(eq("alice"), any(SecurityDecision.class), any(SecurityEvent.class));
-        verify(learning).learnVerifiedResend(eq("alice"), any(SecurityDecision.class), eq(read));
+        SecurityEvent resent = verifiedFromHere(stoppedBeforeItRan("request-again"));
+        assertThat(service.verifiedResend(resent)).isTrue();
+        assertThat(resent.getMetadata()).containsEntry("verifiedBy", "STEP_UP")
+                .containsEntry("verificationWeight", 0.5);
+        assertThat(service.verifiedResend(verifiedFromHere(stoppedBeforeItRan("request-third")))).isFalse();
+        assertThat(service.learnResent(stoppedBeforeItRan("request-fourth"))).isFalse();
+        verifyNoInteractions(learning);
+    }
+
+    /** An asynchronous method runs while its decision is made, unless the gate held its request for the decision. */
+    @Test
+    @DisplayName("Whether a challenged request had run decides if the step up learns it")
+    void whetherAChallengedRequestHadRunDecidesIfTheStepUpLearnsIt() {
+        SecurityEvent ran = event("request-ran");
+        ran.addMetadata("protectableSync", false);
+        ran.addMetadata("methodExecutionOutcome", "COMPLETED");
+        SecurityEvent held = event("request-held-by-the-gate");
+        held.addMetadata("protectableSync", false);
+        held.addMetadata("methodExecutionOutcome", "NOT_RUN");
+        SecurityEvent unsaid = event("request-unsaid");
+        unsaid.addMetadata("protectableSync", true);
+        for (SecurityEvent challenged : List.of(ran, held, unsaid)) {
+            service.hold(challenged, ZeroTrustAction.CHALLENGE);
+            assertThat(service.learnStepUp("alice", challenged.getMetadata().get("requestId").toString())).isTrue();
+        }
+
+        ArgumentCaptor<SecurityEvent> learned = ArgumentCaptor.forClass(SecurityEvent.class);
+        verify(learning).learnAndStore(eq("alice"), any(SecurityDecision.class), learned.capture());
+        assertThat(learned.getValue().getMetadata()).containsEntry("requestId", "request-ran");
         verifyNoMoreInteractions(learning);
+    }
+
+    /** The step-up was passed in one session, from one address and client: a request from elsewhere was not verified. */
+    @Test
+    @DisplayName("Only the person's own request from where the step up was passed is the one sent again")
+    void onlyThePersonsOwnRequestFromWhereTheStepUpWasPassedIsTheOneSentAgain() {
+        service.hold(stoppedBeforeItRan("request-sync"), ZeroTrustAction.CHALLENGE);
+        SecurityEvent early = verifiedFromHere(stoppedBeforeItRan("request-early"));
+        assertThat(service.verifiedResend(early)).as("before the step-up").isFalse();
+        assertThat(service.learnStepUp("alice", "request-sync")).isTrue();
+
+        SecurityEvent elsewhere = stoppedBeforeItRan("request-elsewhere");
+        SecurityEvent other = verifiedFromHere(stoppedBeforeItRan("request-other"));
+        other.addMetadata("requestPath", "/api/projects/HX-310/exports");
+        SecurityEvent agent = verifiedFromHere(stoppedBeforeItRan("request-agent"));
+        agent.addMetadata("executionSubjectKind", "DELEGATED_AGENT");
+        agent.addMetadata("agentId", "report-agent");
+
+        assertThat(service.verifiedResend(elsewhere)).as("another session, address or client").isFalse();
+        assertThat(service.verifiedResend(other)).as("another request").isFalse();
+        assertThat(service.verifiedResend(agent)).as("the person's agent").isFalse();
+        assertThat(service.learnResent(agent)).as("the person's agent, answered by the ALLOW in force").isFalse();
+        assertThat(service.verifiedResend(null)).isFalse();
+        assertThat(service.verifiedResend(verifiedFromHere(stoppedBeforeItRan("request-again")))).isTrue();
+    }
+
+    private static SecurityEvent stoppedBeforeItRan(String requestId) {
+        SecurityEvent event = event(requestId);
+        event.addMetadata("protectableSync", true);
+        event.addMetadata("methodExecutionOutcome", "NOT_RUN");
+        return event;
+    }
+
+    private static SecurityEvent verifiedFromHere(SecurityEvent event) {
+        event.addMetadata("challengeVerifiedInContextAt", "2026-09-30T03:18:00Z");
+        return event;
     }
 
     /** A request the web filter stopped under the challenge: its method and URI, without method facts. */

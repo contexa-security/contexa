@@ -377,6 +377,19 @@ The format is based on Keep a Changelog and the project follows semantic version
   cases made of decisions, were given less than the decision itself had. For a decision of the second analysis the two
   are sealed from this version on; one sealed before is drawn again without them. A quality case kept before does not
   change. The decisions made for requests, and the measurements shipped with the product, were not affected.
+- A request the engine stopped before it ran is no longer learned when its user passes the step-up. Before, passing the
+  check a `CHALLENGE` asked for taught the stopped request as an allowed one, whether or not it was ever made: repeating a
+  request over a limit and passing one's own second factor made its size usual, and a request that was sent again and
+  allowed counted twice. A synchronous request, and one the gate held for its decision, is now learned once, when it is
+  sent again and let through, at the reduced weight and marked as learned after verification. A new network or device the
+  user passed the step-up from is still not held back from the baseline. An asynchronous request that had run before it
+  was challenged is learned at the step-up as before.
+- A request the model allowed and the application then refused (its own method security, for example) is recorded as
+  refused, and it is no longer kept as usual work. Before, a synchronous request was recorded and learned as allowed
+  before its method ran and the refusal was dropped, so the next decisions read an allowed request in the session's
+  history, in the usual scope of the role, in the user's usual work and in the past records. The refusal now stands in
+  its place, as it already did for an asynchronous request. What the personal and the organization baseline counted of
+  the request stays.
 
 ### Changed
 

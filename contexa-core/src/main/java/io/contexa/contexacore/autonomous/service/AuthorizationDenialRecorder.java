@@ -38,7 +38,8 @@ import java.time.LocalDateTime;
 /**
  * Keeps a real authorization denial of a protected method as a fact without analysing it: a line in the session
  * record and a denied observation of the user's authorization scope, so that later decisions see what the user was
- * refused and the role scope learns its forbidden families.
+ * refused and the role scope learns its forbidden families. A request the model had allowed is recorded as refused in
+ * place of its record as allowed.
  */
 @Slf4j
 public class AuthorizationDenialRecorder {
@@ -92,6 +93,8 @@ public class AuthorizationDenialRecorder {
     private void keep(ZeroTrustSpringEvent event) {
         SecurityEvent securityEvent = ZeroTrustSecurityEventConverter.convert(event);
         recordSessionLine(securityEvent);
+        // A synchronous request the model allowed is recorded before its method runs, and the refusal comes after that.
+        recorder.reopenRefused(securityEvent);
         if (roleScopeCollector != null) {
             roleScopeCollector.collect(securityEvent);
         }

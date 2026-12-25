@@ -313,6 +313,23 @@ class SecurityLearningServiceTest {
     }
 
     @Test
+    @DisplayName("an ALLOW of the request its user sent again after a step-up is learned after verification")
+    void anEnforcedAllowOfAVerifiedRequestIsLearnedAfterVerification() {
+        ContextObservationRecorder recorder = new ContextObservationRecorder(new InMemorySecurityContextDataStore());
+        service.setContextObservationRecorder(recorder);
+        SecurityEvent resent = requestEvent("request-resent");
+
+        String learnedBy = learnedByWhenStored(() -> {
+            service.postProcessDecision(resent, decision);
+            // The enforcement says it on the event before it commits the request.
+            resent.addMetadata(VerificationLearningService.VERIFIED_BY, "STEP_UP");
+            recorder.commit(resent, ZeroTrustAction.ALLOW.name(), true);
+        });
+
+        assertThat(learnedBy).isEqualTo("VERIFIED");
+    }
+
+    @Test
     @DisplayName("a decision that did not allow is stored with no learned source: it is no learned allowance")
     void aDecisionThatDidNotAllowCarriesNoLearnedSource() {
         ContextObservationRecorder recorder = new ContextObservationRecorder(new InMemorySecurityContextDataStore());
@@ -395,6 +412,80 @@ class SecurityLearningServiceTest {
             return null;
         }).when(postProcessor).storeInVectorDatabase(any(), any());
         return learnedBy;
+    }
+
+    /**
+     * A synchronous method runs after its request was allowed and its record handed over. When the application then
+     * refuses the request no record of it stays, whether the store came before the refusal, during it or after it.
+     */
+    @Test
+    @DisplayName("No record of an allowed request the application refused stays, whenever the refusal comes")
+    void noRecordOfARequestTheApplicationRefusedStays() {
+        List<Runnable> handedOver = new ArrayList<>();
+        SecurityLearningService learning = serviceKeeping(handedOver);
+        ContextObservationRecorder recorder = new ContextObservationRecorder(new InMemorySecurityContextDataStore());
+        learning.setContextObservationRecorder(recorder);
+        SecurityEvent before = allowedBeforeItRan(learning, recorder, "request-refused-before-the-store", handedOver);
+        List<Runnable> store = new ArrayList<>(handedOver);
+        recorder.reopenRefused(before);
+        store.forEach(Runnable::run);
+        verify(postProcessor, never()).storeInVectorDatabase(any(), any());
+
+        handedOver.clear();
+        SecurityEvent during = allowedBeforeItRan(learning, recorder, "request-refused-during-the-store", handedOver);
+        doAnswer(invocation -> {
+            recorder.reopenRefused(during);
+            return null;
+        }).when(postProcessor).storeInVectorDatabase(sameRequest(during), any());
+        new ArrayList<>(handedOver).forEach(Runnable::run);
+        verify(postProcessor).storeInVectorDatabase(sameRequest(during), any());
+        verify(postProcessor).removeStoredRecord(sameRequest(during), any());
+
+        handedOver.clear();
+        SecurityEvent after = allowedBeforeItRan(learning, recorder, "request-refused-after-the-store", handedOver);
+        new ArrayList<>(handedOver).forEach(Runnable::run);
+        verify(postProcessor).storeInVectorDatabase(sameRequest(after), any());
+        verify(postProcessor, never()).removeStoredRecord(sameRequest(after), any());
+        handedOver.clear();
+        recorder.reopenRefused(after);
+        handedOver.forEach(Runnable::run);
+        verify(postProcessor).removeStoredRecord(sameRequest(after),
+                argThat(removed -> removed.resolveAutonomousAction() == ZeroTrustAction.ALLOW));
+    }
+
+    @Test
+    @DisplayName("The record of a decision that stopped the request, or of a request that had run, is never removed")
+    void theRecordOfAStoppedOrARunRequestStays() {
+        ContextObservationRecorder recorder = new ContextObservationRecorder(new InMemorySecurityContextDataStore());
+        service.setContextObservationRecorder(recorder);
+        SecurityEvent ran = requestEvent("request-ran");
+        ran.addMetadata("methodExecutionOutcome", "COMPLETED");
+        SecurityEvent challenged = requestEvent("request-challenged");
+        challenged.addMetadata("methodExecutionOutcome", "NOT_RUN");
+        service.postProcessDecision(ran, decision);
+        service.postProcessDecision(challenged, SecurityDecision.builder().action(ZeroTrustAction.CHALLENGE).build());
+        recorder.commit(ran, ZeroTrustAction.ALLOW.name(), true);
+        recorder.commit(challenged, ZeroTrustAction.CHALLENGE.name(), true);
+
+        recorder.reopenRefused(ran);
+        recorder.reopenRefused(challenged);
+
+        verify(postProcessor).storeInVectorDatabase(sameRequest(ran), any());
+        verify(postProcessor).storeInVectorDatabase(sameRequest(challenged), any());
+        verify(postProcessor, never()).removeStoredRecord(any(), any());
+    }
+
+    /** A request allowed before its method ran, its record handed to the learning executor and nothing run yet. */
+    private SecurityEvent allowedBeforeItRan(SecurityLearningService learning, ContextObservationRecorder recorder,
+                                             String requestId, List<Runnable> handedOver) {
+        SecurityEvent request = requestEvent(requestId);
+        request.addMetadata("methodExecutionOutcome", "NOT_RUN");
+        learning.postProcessDecision(request, decision);
+        // The session context update is not what this is about.
+        handedOver.clear();
+        recorder.commit(request, ZeroTrustAction.ALLOW.name(), true);
+        assertThat(handedOver).hasSize(1);
+        return request;
     }
 
     @Test

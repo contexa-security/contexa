@@ -20,6 +20,7 @@ import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.SecurityEventContext;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
 import io.contexa.contexacore.autonomous.context.collector.ContextObservationRecorder;
+import io.contexa.contexacore.autonomous.context.collector.DefaultProtectableWorkProfileCollector;
 import io.contexa.contexacore.autonomous.store.InMemorySecurityContextDataStore;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
@@ -380,6 +381,145 @@ class SecurityDecisionEnforcementHandlerTest {
         InOrder order = inOrder(promotion, recorder);
         order.verify(promotion).holds(event);
         order.verify(recorder).commit(eq(event), any(), anyBoolean());
+    }
+
+    @Test
+    @DisplayName("the allowed request its user sent again after a step-up is learned as verified and is not held")
+    void theRequestSentAgainAfterAStepUpIsLearnedAndNotHeld() {
+        InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
+        ContextObservationRecorder recorder = new ContextObservationRecorder(store);
+        SecurityDecisionEnforcementHandler recording = recordingHandler(recorder, store, new SecurityZeroTrustProperties());
+        LearningPromotionService promotion = mock(LearningPromotionService.class);
+        VerificationLearningService verification = mock(VerificationLearningService.class);
+        recording.setLearningPromotionService(promotion);
+        recording.setVerificationLearningService(verification);
+        SecurityEvent resent = sessionEvent("request-resent");
+        when(promotion.holds(resent)).thenAnswer(asked -> {
+            resent.addMetadata("learningState", "HELD");
+            return true;
+        });
+        when(verification.verifiedResend(resent)).thenReturn(true);
+        List<Object> stateAtCommit = new ArrayList<>();
+        recorder.stage(resent, ContextObservationRecorder.WORK_PROFILE, null,
+                commit -> stateAtCommit.add(String.valueOf(resent.getMetadata().get("learningState"))));
+
+        recording.handle(contextWith(resent, allowed()));
+
+        assertThat(stateAtCommit).containsExactly("null");
+        verify(promotion, never()).hold(any());
+        verify(securityLearningService).learnBaselineOnly(eq("user-recorded"), any(), eq(resent));
+    }
+
+    @Test
+    @DisplayName("the hold of an allowed request the application refused is given up, whether it was made or not")
+    void theHoldOfARequestTheApplicationRefusedIsGivenUp() {
+        InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
+        ContextObservationRecorder recorder = new ContextObservationRecorder(store);
+        List<Runnable> learning = new ArrayList<>();
+        SecurityDecisionEnforcementHandler recording = new SecurityDecisionEnforcementHandler(actionRepository,
+                securityLearningService, blockedUserRecorder, blockingSignalBroadcaster, null, learning::add,
+                () -> aiSecurityDecisionObservationWriter, store, recorder);
+        LearningPromotionService promotion = mock(LearningPromotionService.class);
+        recording.setLearningPromotionService(promotion);
+        List<String> released = new ArrayList<>();
+        when(promotion.holds(any())).thenReturn(true);
+        when(promotion.release(any())).thenAnswer(asked -> {
+            String requestId = String.valueOf(((SecurityEvent) asked.getArgument(0)).getMetadata().get("requestId"));
+            return (Runnable) () -> released.add(requestId);
+        });
+        SecurityEvent refusedLater = export("request-refused-after-the-hold");
+        SecurityEvent refusedFirst = export("request-refused-before-the-hold");
+
+        recording.handle(contextWith(refusedLater, allowed()));
+        learning.remove(0).run();
+        verify(promotion).hold(refusedLater);
+        assertThat(released).isEmpty();
+        recorder.reopenRefused(refusedLater);
+        assertThat(released).containsExactly("request-refused-after-the-hold");
+
+        recording.handle(contextWith(refusedFirst, allowed()));
+        recorder.reopenRefused(refusedFirst);
+        learning.remove(0).run();
+        verify(promotion, never()).hold(refusedFirst);
+    }
+
+    /**
+     * Challenged before it ran, verified and sent again: the request ran once and is learned once. Verified and never
+     * sent again, or sent again and challenged again, it is not learned.
+     */
+    @Test
+    @DisplayName("a synchronous request challenged, verified and sent again is learned once, by its ALLOW")
+    void aSynchronousRequestVerifiedAndSentAgainIsLearnedOnce() {
+        InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
+        ContextObservationRecorder recorder = new ContextObservationRecorder(store);
+        DefaultProtectableWorkProfileCollector profile = new DefaultProtectableWorkProfileCollector(store, recorder);
+        SecurityDecisionEnforcementHandler recording = recordingHandler(recorder, store, new SecurityZeroTrustProperties());
+        VerificationLearningService verification =
+                new VerificationLearningService(store, securityLearningService, profile, null);
+        recording.setVerificationLearningService(verification);
+        ProcessingResult challenge = ProcessingResult.builder().success(true).action(ZeroTrustAction.CHALLENGE.name())
+                .riskScore(0.6).confidence(0.8).reasoning("r").build();
+
+        for (String requestId : List.of("request-first", "request-challenged-again")) {
+            SecurityEvent challenged = export(requestId);
+            profile.collect(challenged);
+            recording.handle(contextWith(challenged, challenge));
+            assertThat(verification.learnStepUp("user-recorded", requestId)).isTrue();
+        }
+        assertThat(store.getRecentWorkProfileObservations("tenant-acme", "user-recorded", 10)).isEmpty();
+        verify(securityLearningService, never()).learnAndStore(any(), any(), any());
+
+        SecurityEvent allowed = export("request-allowed");
+        SecurityEvent later = export("request-later");
+        for (SecurityEvent event : List.of(allowed, later)) {
+            event.addMetadata("challengeVerifiedInContextAt", "2026-12-01T09:00:00Z");
+            profile.collect(event);
+            recording.handle(contextWith(event, allowed()));
+        }
+
+        verify(securityLearningService).learnBaselineOnly(eq("user-recorded"), any(), eq(allowed));
+        verify(securityLearningService).learnBaselineOnly(eq("user-recorded"), any(), eq(later));
+        assertThat(allowed.getMetadata()).containsEntry("verifiedBy", "STEP_UP");
+        assertThat(later.getMetadata()).doesNotContainKey("verifiedBy");
+        assertThat(store.getRecentWorkProfileObservations("tenant-acme", "user-recorded", 10))
+                .extracting(line -> line.split("\\|", -1)[22]).containsExactly("0.5", "1.0");
+        verify(securityLearningService, never()).learnAndStore(any(), any(), any());
+        verify(securityLearningService, never()).learnVerifiedResend(any(), any(), any());
+    }
+
+    private static SecurityEvent export(String requestId) {
+        SecurityEvent event = sessionEvent(requestId);
+        event.addMetadata("tenantId", "tenant-acme");
+        event.addMetadata("httpMethod", "POST");
+        event.addMetadata("requestPath", "/api/projects/HX-310/exports");
+        event.addMetadata("actionFamily", "EXPORT");
+        event.addMetadata("isProtectable", true);
+        event.addMetadata("granted", true);
+        event.addMetadata("className", "ops.Documents");
+        event.addMetadata("methodName", "exportDocuments");
+        event.addMetadata("requestItems", 180);
+        event.addMetadata("protectableSync", true);
+        event.addMetadata("methodExecutionOutcome", "NOT_RUN");
+        return event;
+    }
+
+    @Test
+    @DisplayName("a verified request is taken only by an ALLOW that is applied")
+    void onlyAnAppliedAllowTakesTheVerifiedRequest() {
+        VerificationLearningService verification = mock(VerificationLearningService.class);
+        handler.setVerificationLearningService(verification);
+        ProcessingResult challenged = ProcessingResult.builder().success(true).action(ZeroTrustAction.CHALLENGE.name())
+                .riskScore(0.6).confidence(0.8).reasoning("r").build();
+        SecurityEvent shadowed = sessionEvent("request-shadowed");
+        shadowed.addMetadata("decisionBoundaryMode", "SHADOW");
+
+        handler.handle(contextWith(sessionEvent("request-challenged-again"), challenged));
+        handler.handle(contextWith(shadowed, allowed()));
+        when(actionRepository.writeFinalAction(eq("user-recorded"), eq(ZeroTrustAction.ALLOW), anyMap()))
+                .thenReturn(ZeroTrustActionRepository.FinalActionWrite.KEPT_STRICTER);
+        handler.handle(contextWith(sessionEvent("request-kept-out"), allowed()));
+
+        verify(verification, never()).verifiedResend(any());
     }
 
     @Test

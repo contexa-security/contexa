@@ -2,12 +2,18 @@ package io.contexa.contexacore.autonomous.service;
 
 import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
 import io.contexa.contexacommon.domain.SecurityEvent;
+import io.contexa.contexacore.autonomous.context.collector.DefaultProtectableWorkProfileCollector;
+import io.contexa.contexacore.autonomous.context.collector.DefaultRoleScopeCollector;
 import io.contexa.contexacore.autonomous.context.collector.RoleScopeCollector;
+import io.contexa.contexacore.autonomous.context.collector.RoleScopeSnapshot;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustEventCategory;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
+import io.contexa.contexacore.autonomous.event.support.ZeroTrustSecurityEventConverter;
+import io.contexa.contexacore.autonomous.store.InMemorySecurityContextDataStore;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import org.aopalliance.intercept.MethodInvocation;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -27,6 +33,62 @@ import static org.mockito.Mockito.when;
  * A real authorization denial is kept as a session record line and a denied scope observation, without analysis.
  */
 class AuthorizationDenialRecorderTest {
+
+    /**
+     * The model allowed a synchronous request, which recorded it as allowed, and the application's own check then
+     * refused it. The next decisions read one refused request: not an allowed one, and not a usual scope of the role.
+     */
+    @Test
+    @DisplayName("A request the model allowed and the application refused is recorded as refused only")
+    void aRequestTheModelAllowedAndTheApplicationRefusedIsRecordedAsRefusedOnly() throws Exception {
+        InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
+        DefaultRoleScopeCollector roleScope = new DefaultRoleScopeCollector(store);
+        DefaultProtectableWorkProfileCollector workProfile =
+                new DefaultProtectableWorkProfileCollector(store, roleScope.recorder());
+        SecurityEvent allowed = ZeroTrustSecurityEventConverter.convert(export(true));
+        roleScope.collect(allowed);
+        workProfile.collect(allowed);
+        roleScope.recorder().commit(allowed, "ALLOW", true);
+        assertThat(store.getRecentWorkProfileObservations("tenant-acme", "s.green", 10)).hasSize(1);
+        ZeroTrustEventPublisher publisher = mock(ZeroTrustEventPublisher.class);
+        MethodInvocation invocation = mock(MethodInvocation.class);
+        when(invocation.getMethod()).thenReturn(Object.class.getMethod("toString"));
+        UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken("s.green", "n/a", List.of());
+        ZeroTrustSpringEvent refused = export(false);
+        when(publisher.buildMethodAuthorizationEvent(eq(invocation), eq(authentication), eq(false), any(),
+                eq(ZeroTrustEventPublisher.METHOD_NOT_RUN), any())).thenReturn(refused);
+
+        new AuthorizationDenialRecorder(publisher, store, roleScope).record(invocation, authentication, "Access Denied");
+
+        assertThat(store.getRecentSessionDecisions("session-3", 10)).singleElement().satisfies(line ->
+                assertThat(SessionDecisionRecord.decode(line).outcome())
+                        .isEqualTo(SessionDecisionRecord.AUTHORIZATION_DENIED));
+        assertThat(store.getRecentWorkProfileObservations("tenant-acme", "s.green", 10)).isEmpty();
+        SecurityEvent peer =ZeroTrustSecurityEventConverter.convert(ZeroTrustSpringEvent.builder(this)
+                .category(ZeroTrustEventCategory.AUTHORIZATION)
+                .eventType(ZeroTrustSpringEvent.TYPE_AUTHORIZATION_METHOD)
+                .userId("k.brown").sessionId("session-4").clientIp("10.40.12.21").resource("/api/projects/HX-310/exports")
+                .payload(payload("request-peer", true)).build());
+        RoleScopeSnapshot scope = roleScope.collect(peer).orElseThrow();
+        assertThat(scope.getForbiddenActionFamilies()).containsExactly("EXPORT");
+        assertThat(scope.getExpectedActionFamilies()).isEmpty();
+    }
+
+    private ZeroTrustSpringEvent export(boolean granted) {
+        return ZeroTrustSpringEvent.builder(this)
+                .category(ZeroTrustEventCategory.AUTHORIZATION)
+                .eventType(ZeroTrustSpringEvent.TYPE_AUTHORIZATION_METHOD)
+                .userId("s.green").sessionId("session-3").clientIp("10.40.12.20").resource("/api/projects/HX-310/exports")
+                .payload(payload("request-export", granted)).build();
+    }
+
+    private static Map<String, Object> payload(String requestId, boolean granted) {
+        return Map.of("requestId", requestId, "granted", granted, "authorizationEffect", granted ? "ALLOW" : "DENY",
+                "httpMethod", "POST", "requestPath", "/api/projects/HX-310/exports", "currentActionFamily", "EXPORT",
+                "currentResourceFamily", "DRAWING", "effectiveRoles", List.of("ROLE_ENGINEER"),
+                "methodExecutionOutcome", ZeroTrustEventPublisher.METHOD_NOT_RUN, "tenantId", "tenant-acme");
+    }
 
     @Test
     void aDenialBecomesASessionLineAndADeniedScopeObservation() throws Exception {

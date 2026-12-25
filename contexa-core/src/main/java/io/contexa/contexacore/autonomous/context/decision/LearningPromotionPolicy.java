@@ -20,8 +20,10 @@ import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.baseline.AgentBaselineView;
 import io.contexa.contexacore.autonomous.baseline.BaselineViewCalculator;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
+import io.contexa.contexacore.autonomous.context.support.LearnedBy;
 import io.contexa.contexacore.autonomous.context.support.SecuritySemanticNormalizer;
 import io.contexa.contexacore.autonomous.execution.ExecutionSubjectTypes;
+import io.contexa.contexacore.autonomous.service.VerificationLearningService;
 
 import java.util.List;
 import java.util.Locale;
@@ -35,7 +37,8 @@ import java.util.Set;
  * minimum action rule P1 counts (a test holds them in agreement; the rule source is part of the prompt bundle).
  * <p>
  * A new network or device is held from a lower class on: one allowed request for ordinary data would make it usual, and
- * the next request, for sensitive data, would read as the same as the baseline.
+ * the next request, for sensitive data, would read as the same as the baseline. Neither is held once the user passed a
+ * step-up from that very address and client in the session: the user is known to be the one who comes from there.
  */
 public final class LearningPromotionPolicy {
 
@@ -103,11 +106,19 @@ public final class LearningPromotionPolicy {
         String resourceClass = resource != null ? resource.getResourceClass() : null;
         boolean identity = atLeast(resourceClass, rules.minResourceClass());
         boolean origin = identity || atLeast(resourceClass, rules.originMinResourceClass());
+        boolean originVerified = rules.verifiedPromotes() && verifiedFromHere(context);
         return context.getDecisionFacts().unexplained().stream()
-                .filter(deviation -> deviation.current() != null
-                        && (identity && IDENTITY.contains(deviation.dimension())
-                        || origin && ORIGIN.contains(deviation.dimension())))
+                .filter(deviation -> deviation.current() != null)
+                .filter(deviation -> ORIGIN.contains(deviation.dimension()) ? origin && !originVerified
+                        : identity && IDENTITY.contains(deviation.dimension()))
                 .toList();
+    }
+
+    /** Whether the user passed a step-up in this session, from the address and client of this request. */
+    private static boolean verifiedFromHere(CanonicalSecurityContext context) {
+        CanonicalSecurityContext.Session session = context.getSession();
+        return session != null && session.getChallengeVerifiedInContextAt() != null
+                && !session.getChallengeVerifiedInContextAt().isBlank();
     }
 
     /** A held value as the records name it: the dimension and the request's value, {@code DEVICE=Chrome/140 on MAC}. */
@@ -129,11 +140,20 @@ public final class LearningPromotionPolicy {
 
     /** The values that hold back the request of the event, from the context its decision used. */
     public static List<String> heldValues(SecurityEvent event, Settings settings) {
+        CanonicalSecurityContext context = holdableContext(event);
+        return context != null ? heldValues(context, settings) : List.of();
+    }
+
+    /**
+     * The context the event's decision used; null without one, and for a request that is learned as verified: nothing
+     * holds it back.
+     */
+    private static CanonicalSecurityContext holdableContext(SecurityEvent event) {
         if (event == null || event.getMetadata() == null
-                || !(event.getMetadata().get(DECIDED_CONTEXT) instanceof CanonicalSecurityContext context)) {
-            return List.of();
+                || LearnedBy.ofVerifiedBy(event.getMetadata().get(VerificationLearningService.VERIFIED_BY)) != null) {
+            return null;
         }
-        return heldValues(context, settings);
+        return event.getMetadata().get(DECIDED_CONTEXT) instanceof CanonicalSecurityContext context ? context : null;
     }
 
     /**
@@ -223,10 +243,7 @@ public final class LearningPromotionPolicy {
 
     /** The differences that hold back the request of the event, from the context its decision used. */
     public static List<Deviation> heldDifferences(SecurityEvent event, Settings settings) {
-        if (event == null || event.getMetadata() == null
-                || !(event.getMetadata().get(DECIDED_CONTEXT) instanceof CanonicalSecurityContext context)) {
-            return List.of();
-        }
-        return heldDifferences(context, settings);
+        CanonicalSecurityContext context = holdableContext(event);
+        return context != null ? heldDifferences(context, settings) : List.of();
     }
 }

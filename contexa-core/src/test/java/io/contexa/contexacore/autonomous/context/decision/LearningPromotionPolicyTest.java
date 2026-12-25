@@ -85,6 +85,48 @@ class LearningPromotionPolicyTest {
                 new LearningPromotionPolicy.Settings(true, "CRITICAL", 2, 2, true, true, "PUBLIC"))).hasSize(4);
     }
 
+    /**
+     * A step-up passed from this address and client says the user is the one who comes from there. It says nothing of the
+     * hour or the day of a request that was not the one it answered, nor of what an agent does.
+     */
+    @Test
+    @DisplayName("a step-up passed from the new network and device lets them be learned at once")
+    void aStepUpPassedFromTheNewNetworkAndDeviceLetsThemBeLearnedAtOnce() {
+        Deviation[] differences = {unexplained(DeviationDimension.TIME, "22"), unexplained(DeviationDimension.DAY, "Sat"),
+                unexplained(DeviationDimension.NETWORK, "203.0.113.0/24"),
+                unexplained(DeviationDimension.DEVICE, "Safari/18 on MAC")};
+        CanonicalSecurityContext.Session verified = new CanonicalSecurityContext.Session();
+        verified.setChallengeVerifiedInContextAt("2026-12-01T09:00:00Z");
+        CanonicalSecurityContext ordinary = context("NORMAL", differences);
+        ordinary.setSession(verified);
+        CanonicalSecurityContext sensitive = context("SENSITIVE", differences);
+        sensitive.setSession(verified);
+        CanonicalSecurityContext agent = context("SENSITIVE", differences);
+        agent.setSession(verified);
+        agent.getAttributes().put("executionSubjectKind", "AUTONOMOUS_AGENT");
+
+        assertThat(LearningPromotionPolicy.heldDifferences(ordinary, DEFAULTS)).isEmpty();
+        assertThat(LearningPromotionPolicy.heldDifferences(sensitive, DEFAULTS)).extracting(Deviation::dimension)
+                .containsExactly(DeviationDimension.TIME, DeviationDimension.DAY);
+        assertThat(LearningPromotionPolicy.heldDifferences(agent, DEFAULTS)).extracting(Deviation::dimension)
+                .containsExactly(DeviationDimension.NETWORK, DeviationDimension.DEVICE);
+        assertThat(LearningPromotionPolicy.heldDifferences(ordinary,
+                new LearningPromotionPolicy.Settings(true, "SENSITIVE", 2, 2, false))).hasSize(2);
+    }
+
+    /** The document of a verified request would otherwise be stored held, and nothing would ever promote it. */
+    @Test
+    @DisplayName("nothing holds back a request that is learned as verified")
+    void nothingHoldsBackARequestThatIsLearnedAsVerified() {
+        SecurityEvent verified = event(context("CRITICAL", unexplained(DeviationDimension.TIME, "03")));
+        assertThat(LearningPromotionPolicy.heldDifferences(verified, DEFAULTS)).hasSize(1);
+
+        verified.addMetadata("verifiedBy", "STEP_UP");
+
+        assertThat(LearningPromotionPolicy.heldDifferences(verified, DEFAULTS)).isEmpty();
+        assertThat(LearningPromotionPolicy.heldValues(verified, DEFAULTS)).isEmpty();
+    }
+
     @Test
     @DisplayName("the switch and the least class are the host's settings; without facts nothing is held")
     void theSettingsDecideAndNoFactsHoldNothing() {
