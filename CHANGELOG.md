@@ -370,6 +370,13 @@ The format is based on Keep a Changelog and the project follows semantic version
   mode, and the record stored after a decision no longer says "NewSession: true" for such a request. The intervals and
   the order of the requests still end with a pause of ten minutes. **Check:** a person who changes the network during a
   session, by joining a VPN for example, may be asked for an extra check more often now that the change is stated.
+- A past decision drawn or judged again in the console gets the prompt it was made with. Before, two kinds of lines were
+  left out, although the sealed decision holds what they say: how many past records the person has of the same action
+  (`PastRecordCounts`), which every such prompt then called "not counted", and the recent decisions that did not allow
+  (`PastDeniedDecision`). So the drawings and the trials of another prompt version on past decisions, and the quality
+  cases made of decisions, were given less than the decision itself had. For a decision of the second analysis the two
+  are sealed from this version on; one sealed before is drawn again without them. A quality case kept before does not
+  change. The decisions made for requests, and the measurements shipped with the product, were not affected.
 
 ### Changed
 
@@ -395,10 +402,17 @@ The format is based on Keep a Changelog and the project follows semantic version
   challenge, and the repeat line says how the earlier requests of the same action ended: a request sent again after its
   check used to read as an action done over and over. And it says what a `CHALLENGE`
   and a `BLOCK` do when an agent sends the request: the person accountable for the agent is asked to confirm that one
-  request, and that agent alone is stopped. Before, it described both for a person only. Measured with Claude Haiku 5.5 on 610 requests of simulated
-  companies, each asked twice, a person's ordinary work was held up less often (37.8% to 22.6% of 250 requests); an agent's
-  ordinary work (21.0% to 16.3% of 150) and requests that do harm (a person's 96.2% and 95.4% of 130, an agent's 100% both
-  times of 80) showed no clear difference. **Check before the update:** with `v1.2.0` the `statement` of a rule is sent to your model
+  request, and that agent alone is stopped. Before, it described both for a person only. Measured with Claude Haiku 5.5 by
+  sending the same 2,738 requests of three simulated companies through the product with `v1.1.0` and with this version:
+  a person's ordinary work was refused in the end less often (5.3% to 2.5% of 2,080 requests), and so was an agent's (11.9%
+  to 4.9% of 489). An agent's requests that do harm were refused as before (59 of 60 both times). Of a person's, 85 of 109 were refused
+  in the end, against 89 before: fewer were answered with a `BLOCK` and more with a `CHALLENGE`, which the owner of the
+  account can pass. The rates differ much between the companies; measure on your own requests before you enforce. With the
+  default local model, `qwen3:8b`, the console shows a lower score for this version on the cases that come with the
+  product: 111 of 165 answers to the threats are right, against 121 with `v1.1.0`, and all 45 to the ordinary requests with
+  both. Four of the 70 cases make the difference, no more than chance can (p = 0.125). On 130 harmful requests of the
+  simulated companies the model stopped 80.0% with either version; of 60 ordinary ones it held up 6 with this version and 13
+  with `v1.1.0`. **Check before the update:** with `v1.2.0` the `statement` of a rule is sent to your model
   provider with the requests it applies to, so leave out what the provider must not see. Where no administrator has chosen a
   version, decisions use the newest product version from the update on. To stay on the version you have, choose it with "Use
   for decisions" on the version screen before the update, or name it in `contexa.security.tiered.prompt-bundle.active`; you

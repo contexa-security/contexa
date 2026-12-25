@@ -4,6 +4,8 @@ import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.SecurityEventContext;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
+import io.contexa.contexacore.autonomous.context.support.PastDeniedDecisions;
+import io.contexa.contexacore.autonomous.context.support.PastRecordCounts;
 import io.contexa.contexacore.autonomous.learning.evidence.LearningContextEvidenceAssembler;
 import io.contexa.contexacore.autonomous.learning.evidence.RetrievedBehaviorEvidence;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
@@ -244,6 +246,39 @@ class SealedEvidencePackageAssemblerInspectionSourcesTest {
         assertThat(replayed).extracting(Document::getId).containsExactly("doc-exact", "doc-similar");
         assertThat(SimilarCases.isSimilarCase(replayed.get(0))).isFalse();
         assertThat(SimilarCases.isSimilarCase(replayed.get(1))).isTrue();
+    }
+
+    /**
+     * The counted past records and the decisions that did not allow are sealed as the render drew them, so a replay of
+     * the decision draws the same two lines; read from another place than the one they are sealed in, both were gone from
+     * every replayed prompt.
+     */
+    @Test
+    @DisplayName("A replay reads back the past record counts and the denied decisions the prompt drew")
+    void aReplayReadsBackThePastRecordCountsAndTheDeniedDecisionsThePromptDrew() {
+        PastRecordCounts counts = new PastRecordCounts("WRITE", "POST /api/work-orders/{key}/update", 2,
+                LocalDateTime.of(2026, 11, 16, 11, 56), 5, LocalDateTime.of(2026, 11, 18, 9, 30), 0, 7);
+        PastDeniedDecisions denied = new PastDeniedDecisions(List.of(new PastDeniedDecisions.Entry(
+                LocalDateTime.of(2026, 11, 16, 11, 56, 37), "WRITE", "key=WO1", "CHALLENGE",
+                PastDeniedDecisions.NOT_ASKED)));
+        SealedEvidencePackage sealed = seal("req-past", Map.of(
+                PromptExecutionMetadata.PROMPT_PAST_RECORD_COUNTS, counts.toMetadata(),
+                PromptExecutionMetadata.PROMPT_PAST_DENIED_DECISIONS, denied.toMetadata()), List.of());
+        SealedEvidencePackage without = seal("req-no-past", Map.of(), List.of());
+
+        Map<String, Object> replayed = replayed(sealed);
+        Map<String, Object> replayedWithout = replayed(without);
+
+        assertThat(PastRecordCounts.fromMetadata(replayed.get(PastRecordCounts.EVENT_METADATA_KEY))).isEqualTo(counts);
+        assertThat(PastDeniedDecisions.fromMetadata(replayed.get(PastDeniedDecisions.EVENT_METADATA_KEY))).isEqualTo(denied);
+        assertThat(replayedWithout).doesNotContainKeys(PastRecordCounts.EVENT_METADATA_KEY,
+                PastDeniedDecisions.EVENT_METADATA_KEY);
+    }
+
+    private static Map<String, Object> replayed(SealedEvidencePackage sealed) {
+        CanonicalSecurityContextSerializer serializer = new CanonicalSecurityContextSerializer(JSON);
+        sealed.setCanonicalContextJson(serializer.serialize(CanonicalSecurityContext.builder().build()));
+        return SealedDecisionReplayInputs.of(sealed, "replay-past", JSON, serializer).event().getMetadata();
     }
 
     /**

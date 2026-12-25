@@ -439,8 +439,7 @@ final class ContexaDefaultCaseSetGenerator {
         sealed.setRagResultsJson(input.ragResults().toString());
         if (input.pastDeniedDecisions() != null) {
             ObjectNode execution = JSON.createObjectNode();
-            execution.putObject("supplementalMetadata").set(PromptExecutionMetadata.PROMPT_PAST_DENIED_DECISIONS,
-                    input.pastDeniedDecisions());
+            execution.set(PromptExecutionMetadata.PROMPT_PAST_DENIED_DECISIONS, input.pastDeniedDecisions());
             sealed.setPromptExecutionMetadataJson(execution.toString());
         }
         return sealed;

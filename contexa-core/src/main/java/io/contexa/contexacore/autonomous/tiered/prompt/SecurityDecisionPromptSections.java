@@ -1480,17 +1480,10 @@ public class SecurityDecisionPromptSections {
         // on the lines themselves; no check reads a separate map of them.
         metadata.put(PromptExecutionMetadata.EVENT_TIME_ZONE, EventTimeZone.of(context.getEvent()).getId());
         metadata.put(PromptExecutionMetadata.PROMPT_RAG_STATE, ragState(context).toMetadata());
-        PastRecordCounts counts = pastRecordCounts(context);
-        if (counts != null) {
-            metadata.put(PromptExecutionMetadata.PROMPT_PAST_RECORD_COUNTS, counts.toMetadata());
-        }
+        keepPastRecordFacts(metadata, context);
         // Which stored records the model was given, so a seal names them and not only how many.
         // The render names its past records by its own dictionary's entry.
         metadata.put(PromptExecutionMetadata.PROMPT_PAST_RECORD_IDS, drawnPastRecordIds(context, withheld, entries));
-        PastDeniedDecisions denied = pastDeniedDecisions(context);
-        if (!denied.entries().isEmpty()) {
-            metadata.put(PromptExecutionMetadata.PROMPT_PAST_DENIED_DECISIONS, denied.toMetadata());
-        }
         String baselineState = SecurityDecisionPromptValues.baselineState(this, context);
         if (baselineState != null) {
             metadata.put(PromptExecutionMetadata.PROMPT_BASELINE_STATUS, baselineState);
@@ -1500,6 +1493,21 @@ public class SecurityDecisionPromptSections {
         return new RenderedPromptSections(rendering.text(), blockKeys, List.copyOf(trimmed),
                 Map.of(kit.layoutName(), elapsedMicros(startedNanos)),
                 Collections.unmodifiableMap(metadata));
+    }
+
+    /**
+     * The counts of the past record lookup and the decisions that did not allow, as the prompt draws them, kept for the
+     * seal: a replay of the decision draws both lines again from here, as the sealed retrieval results hold neither.
+     */
+    private void keepPastRecordFacts(Map<String, Object> metadata, SecurityPromptBuildContext context) {
+        PastRecordCounts counts = pastRecordCounts(context);
+        if (counts != null) {
+            metadata.put(PromptExecutionMetadata.PROMPT_PAST_RECORD_COUNTS, counts.toMetadata());
+        }
+        PastDeniedDecisions denied = pastDeniedDecisions(context);
+        if (!denied.entries().isEmpty()) {
+            metadata.put(PromptExecutionMetadata.PROMPT_PAST_DENIED_DECISIONS, denied.toMetadata());
+        }
     }
 
     /**
@@ -1537,11 +1545,17 @@ public class SecurityDecisionPromptSections {
         // The first prompt keeps the organization's blocks before this one; those after it follow it here.
         PromptDictionaryRendering rendering = renderer.render(values.build(), otherBlocks,
                 kit.secondPassOrganizationBlocks());
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("layer2SecondPass", true);
+        metadata.put("layer2NewlyKnown", List.of("PastRecord{i}"));
+        metadata.put("layer2FirstPassVerdict", secondPass.firstVerdict());
+        if (firstRetrieved) {
+            // This prompt holds the first one, drawn from the lookup this pass was handed; after a first pass without a
+            // lookup the event holds what this pass counted, which the first prompt did not state.
+            keepPastRecordFacts(metadata, context);
+        }
         return new RenderedPromptSections(rendering.text(), List.of(PromptBlock.SECOND_PASS.title()), List.of(),
-                Map.of(SECOND_PASS_LAYOUT, elapsedMicros(startedNanos)),
-                Map.of("layer2SecondPass", true,
-                        "layer2NewlyKnown", List.of("PastRecord{i}"),
-                        "layer2FirstPassVerdict", secondPass.firstVerdict()));
+                Map.of(SECOND_PASS_LAYOUT, elapsedMicros(startedNanos)), Collections.unmodifiableMap(metadata));
     }
 
     /** Whether the first pass's past record search ran to an answer (records or none), not one it could not get. */

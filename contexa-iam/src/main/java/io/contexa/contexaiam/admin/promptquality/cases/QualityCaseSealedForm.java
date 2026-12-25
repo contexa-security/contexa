@@ -22,6 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 import io.contexa.contexacore.autonomous.baseline.DecisionBaselines;
+import io.contexa.contexacore.autonomous.context.support.PastRecordCounts;
 import io.contexa.contexacore.monitoring.ai.DecisionRiskSignals;
 import io.contexa.contexacore.std.components.prompt.PromptExecutionMetadata;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCase;
@@ -63,8 +64,14 @@ public final class QualityCaseSealedForm {
             throw new IllegalArgumentException("The sealed package " + sealed.getPackageId()
                     + " has no canonical context to make a case of");
         }
-        JsonNode denied = read(json, sealed.getPromptExecutionMetadataJson(), "prompt execution metadata")
-                .path("supplementalMetadata").path(PromptExecutionMetadata.PROMPT_PAST_DENIED_DECISIONS);
+        JsonNode drawn = read(json, sealed.getPromptExecutionMetadataJson(), "prompt execution metadata");
+        JsonNode denied = drawn.path(PromptExecutionMetadata.PROMPT_PAST_DENIED_DECISIONS);
+        JsonNode retrieval = object(json, sealed.getRagResultsJson(), "retrieval results");
+        JsonNode counts = drawn.path(PromptExecutionMetadata.PROMPT_PAST_RECORD_COUNTS);
+        // The case keeps the past records with their counts; the package keeps the counts the render drew apart.
+        if (counts.isObject() && retrieval instanceof ObjectNode results) {
+            results.set(PastRecordCounts.EVENT_METADATA_KEY, counts);
+        }
         JsonNode user = present(userBaseline);
         JsonNode organization = present(organizationBaseline);
         if (user == null && organization == null) {
@@ -76,8 +83,7 @@ public final class QualityCaseSealedForm {
         }
         return new QualityCaseInput(canonical, object(json, sealed.getRequestFactsJson(), "request facts"),
                 object(json, sealed.getAuthStateJson(), "authentication state"),
-                object(json, sealed.getBaselineSnapshotJson(), "baseline snapshot"),
-                object(json, sealed.getRagResultsJson(), "retrieval results"),
+                object(json, sealed.getBaselineSnapshotJson(), "baseline snapshot"), retrieval,
                 denied.isArray() ? denied : null, user, organization);
     }
 
@@ -116,8 +122,7 @@ public final class QualityCaseSealedForm {
         sealed.setRagResultsJson(input.ragResults().toString());
         if (input.pastDeniedDecisions() != null) {
             ObjectNode execution = NODES.objectNode();
-            execution.putObject("supplementalMetadata").set(PromptExecutionMetadata.PROMPT_PAST_DENIED_DECISIONS,
-                    input.pastDeniedDecisions());
+            execution.set(PromptExecutionMetadata.PROMPT_PAST_DENIED_DECISIONS, input.pastDeniedDecisions());
             sealed.setPromptExecutionMetadataJson(execution.toString());
         }
         return sealed;

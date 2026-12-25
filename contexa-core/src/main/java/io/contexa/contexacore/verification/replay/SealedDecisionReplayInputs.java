@@ -24,6 +24,7 @@ import io.contexa.contexacommon.security.baseline.BaselineVector;
 import io.contexa.contexacore.autonomous.baseline.store.BaselineDataStore;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.support.PastDeniedDecisions;
+import io.contexa.contexacore.autonomous.context.support.PastRecordCounts;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionStandardPromptTemplate;
 import io.contexa.contexacore.autonomous.tiered.prompt.SimilarCases;
 import io.contexa.contexacore.std.components.prompt.PromptExecutionMetadata;
@@ -118,9 +119,14 @@ public record SealedDecisionReplayInputs(SecurityEvent event, SecurityDecisionSt
                 event.addMetadata(entry.getKey(), mapper.convertValue(entry.getValue(), Object.class));
             }
         });
-        // The decisions that did not allow, as the sealed render drew them, under the key the render reads.
-        JsonNode denied = read(mapper, sealed.getPromptExecutionMetadataJson()).path("supplementalMetadata")
-                .path(PromptExecutionMetadata.PROMPT_PAST_DENIED_DECISIONS);
+        // The counted past records and the decisions that did not allow, as the sealed render drew them, under the keys
+        // the render reads. The package keeps both among its execution metadata, not among the retrieval results.
+        JsonNode drawn = read(mapper, sealed.getPromptExecutionMetadataJson());
+        JsonNode counts = drawn.path(PromptExecutionMetadata.PROMPT_PAST_RECORD_COUNTS);
+        if (counts.isObject()) {
+            event.addMetadata(PastRecordCounts.EVENT_METADATA_KEY, mapper.convertValue(counts, Object.class));
+        }
+        JsonNode denied = drawn.path(PromptExecutionMetadata.PROMPT_PAST_DENIED_DECISIONS);
         if (denied.isArray()) {
             event.addMetadata(PastDeniedDecisions.EVENT_METADATA_KEY, mapper.convertValue(denied, Object.class));
         }
