@@ -235,18 +235,19 @@ public abstract class AbstractMfaAuthenticationSuccessHandler extends AbstractTo
                     .build();
 
             successStage = "executeDelegateHandler";
-            boolean delegateHandled = executeDelegateHandler(request, response, finalAuthentication, finalResult);
-            if (!delegateHandled && !response.isCommitted()) {
-                invokeFlowFinalSuccessHandler(request, response, finalAuthentication, finalResult);
+            HandlerResponse handlerResponse = new HandlerResponse(response);
+            boolean delegateHandled = executeDelegateHandler(request, handlerResponse, finalAuthentication, finalResult);
+            if (!delegateHandled && !handlerResponse.answered()) {
+                invokeFlowFinalSuccessHandler(request, handlerResponse, finalAuthentication, finalResult);
             }
 
             successStage = "onFinalAuthenticationSuccess";
-            if (!response.isCommitted()) {
-                onFinalAuthenticationSuccess(request, response, finalAuthentication, finalResult);
+            if (!handlerResponse.answered()) {
+                onFinalAuthenticationSuccess(request, handlerResponse, finalAuthentication, finalResult);
             }
 
             successStage = "processDefaultResponse";
-            if (!response.isCommitted()) {
+            if (!handlerResponse.answered()) {
                 processDefaultResponse(request, response, stateType, finalResult, passkeyRegistrationUrl);
             }
 
@@ -280,6 +281,7 @@ public abstract class AbstractMfaAuthenticationSuccessHandler extends AbstractTo
                 factorContext != null ? factorContext.getMfaSessionId() : null,
                 factorContext != null ? factorContext.getCurrentState() : null);
 
+        HandlerResponse.discard(response);
         // The client learns that the sign-in could not be completed and no more: the person, the failing step, the
         // exception and the MFA session are the operators', in the log above.
         Map<String, Object> errorDetails = new LinkedHashMap<>();

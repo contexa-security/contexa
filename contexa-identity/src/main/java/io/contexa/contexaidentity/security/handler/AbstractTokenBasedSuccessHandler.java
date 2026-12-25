@@ -126,6 +126,7 @@ public abstract class AbstractTokenBasedSuccessHandler implements PlatformAuthen
                 return true;
             } catch (Exception e) {
                 log.error("Error in delegate success handler", e);
+                HandlerResponse.discard(response);
             }
         }
         return false;

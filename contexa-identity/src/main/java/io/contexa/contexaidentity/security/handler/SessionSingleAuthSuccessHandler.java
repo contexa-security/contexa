@@ -22,6 +22,7 @@ import io.contexa.contexaidentity.security.handler.login.LoginFactsRecorder;
 import io.contexa.contexaidentity.security.token.transport.TokenTransportResult;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import io.contexa.contexaidentity.security.zerotrust.SignInDecision;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -52,14 +53,15 @@ public class SessionSingleAuthSuccessHandler extends SessionBasedSuccessHandler 
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
-                                        Authentication authentication) throws IOException {
+                                        Authentication authentication) throws IOException, ServletException {
         onAuthenticationSuccess(request, response, authentication, null);
     }
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
                                         Authentication authentication,
-                                        @Nullable TokenTransportResult providedResult) throws IOException {
+                                        @Nullable TokenTransportResult providedResult)
+            throws IOException, ServletException {
 
         if (response.isCommitted()) {
             log.error("Response already committed for user: {}", authentication.getName());
@@ -80,6 +82,13 @@ public class SessionSingleAuthSuccessHandler extends SessionBasedSuccessHandler 
         // Before the response leaves, so the next request meets what the sign-in brings.
         SignInDecision.send(zeroTrustEventPublisher, authentication, request,
                 Map.of("authenticationType", SignInDecision.SINGLE));
+
+        // The application's success handler (the flow's successHandler option) may write the response itself, as in the
+        // token state; Contexa writes its own only when it did not. Called before the saved request is taken, which the
+        // handler may want to go back to.
+        if (answeredByApplication(request, response, authentication)) {
+            return;
+        }
 
         String targetUrl = determineTargetUrl(request, response);
 

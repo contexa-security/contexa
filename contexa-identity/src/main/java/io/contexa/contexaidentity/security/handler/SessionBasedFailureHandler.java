@@ -16,8 +16,13 @@
 package io.contexa.contexaidentity.security.handler;
 
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.AuthenticationException;
+
+import java.io.IOException;
 
 @Slf4j
 public abstract class SessionBasedFailureHandler implements PlatformAuthenticationFailureHandler {
@@ -40,6 +45,21 @@ public abstract class SessionBasedFailureHandler implements PlatformAuthenticati
     protected final String defaultTargetUrl(HttpServletRequest request) {
         StepScopedFailureHandler.Settings step = StepScopedFailureHandler.current(request);
         return step != null ? step.failureUrl() : defaultTargetUrl;
+    }
+
+    /**
+     * Calls the application's failure handler of the step being answered, and tells whether it wrote the response
+     * (see {@link SessionBasedSuccessHandler}).
+     */
+    protected final boolean answeredByApplication(HttpServletRequest request, HttpServletResponse response,
+                                                  AuthenticationException exception) throws IOException, ServletException {
+        StepScopedFailureHandler.Settings step = StepScopedFailureHandler.current(request);
+        if (step == null || step.delegate() == null) {
+            return false;
+        }
+        HandlerResponse handlerResponse = new HandlerResponse(response);
+        step.delegate().onAuthenticationFailure(request, handlerResponse, exception);
+        return handlerResponse.answered();
     }
 
     protected boolean isApiRequest(HttpServletRequest request) {

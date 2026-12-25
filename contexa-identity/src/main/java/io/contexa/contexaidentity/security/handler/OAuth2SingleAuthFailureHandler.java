@@ -61,12 +61,6 @@ public class OAuth2SingleAuthFailureHandler extends AbstractTokenBasedFailureHan
             log.error("Response already committed for authentication failure");
             return;
         }
-        if (exception instanceof CredentialsExpiredException) {
-            ExpiredPasswordAnswer.write(request, response, responseWriter,
-                    ExpiredPasswordAnswer.accountOf(exception, request.getParameter("username")), isApiRequest(request));
-            return;
-        }
-
 
         // The same words whatever refused the sign-in, as in the MFA flow: the reason would tell who has an account.
         String errorCode = failureType == FailureType.PRIMARY_AUTH_FAILED
@@ -83,9 +77,15 @@ public class OAuth2SingleAuthFailureHandler extends AbstractTokenBasedFailureHan
         }
         // The application's failure handler (the flow's failureHandler option) runs first and may write the response
         // itself, as in the MFA flows; Contexa writes its own only when it did not.
-        executeDelegateHandler(request, response, exception, factorContext,
+        HandlerResponse handlerResponse = new HandlerResponse(response);
+        executeDelegateHandler(request, handlerResponse, exception, factorContext,
                 failureType != null ? failureType : FailureType.PRIMARY_AUTH_FAILED, responseData);
-        if (response.isCommitted()) {
+        if (handlerResponse.answered()) {
+            return;
+        }
+        if (exception instanceof CredentialsExpiredException) {
+            ExpiredPasswordAnswer.write(request, response, responseWriter,
+                    ExpiredPasswordAnswer.accountOf(exception, request.getParameter("username")), isApiRequest(request));
             return;
         }
         if (!isApiRequest(request)) {

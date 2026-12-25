@@ -48,7 +48,7 @@ public class SessionSingleAuthFailureHandler extends SessionBasedFailureHandler 
 
     @Override
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
-                                        AuthenticationException exception) throws IOException{
+                                        AuthenticationException exception) throws IOException, ServletException {
         onAuthenticationFailure(request, response, exception, null, null, null);
     }
 
@@ -56,7 +56,7 @@ public class SessionSingleAuthFailureHandler extends SessionBasedFailureHandler 
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
                                         AuthenticationException exception, @Nullable FactorContext factorContext,
                                         @Nullable FailureType failureType, @Nullable Map<String, Object> errorDetails)
-            throws IOException {
+            throws IOException, ServletException {
 
         if (response.isCommitted()) {
             log.error("Response already committed for authentication failure");
@@ -72,6 +72,12 @@ public class SessionSingleAuthFailureHandler extends SessionBasedFailureHandler 
             } catch (Exception e) {
                 log.error("Failed to record login failure", e);
             }
+        }
+
+        // The application's failure handler (the flow's failureHandler option) runs first and may write the response
+        // itself, as in the token state; Contexa writes its own only when it did not.
+        if (answeredByApplication(request, response, exception)) {
+            return;
         }
 
         if (exception instanceof CredentialsExpiredException) {

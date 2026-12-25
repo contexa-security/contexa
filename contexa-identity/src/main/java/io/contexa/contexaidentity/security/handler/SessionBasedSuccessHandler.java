@@ -17,12 +17,16 @@ package io.contexa.contexaidentity.security.handler;
 
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.savedrequest.SavedRequest;
+
+import java.io.IOException;
 
 @Slf4j
 public abstract class SessionBasedSuccessHandler implements PlatformAuthenticationSuccessHandler {
@@ -58,6 +62,21 @@ public abstract class SessionBasedSuccessHandler implements PlatformAuthenticati
     protected final boolean alwaysUse(HttpServletRequest request) {
         StepScopedSuccessHandler.Settings step = StepScopedSuccessHandler.current(request);
         return step != null ? step.alwaysUse() : alwaysUse;
+    }
+
+    /**
+     * Calls the application's success handler of the step being answered, and tells whether it wrote the response.
+     * As in a session form flow, where Spring Security calls that handler itself, what it throws is not held back.
+     */
+    protected final boolean answeredByApplication(HttpServletRequest request, HttpServletResponse response,
+                                                  Authentication authentication) throws IOException, ServletException {
+        StepScopedSuccessHandler.Settings step = StepScopedSuccessHandler.current(request);
+        if (step == null || step.delegate() == null) {
+            return false;
+        }
+        HandlerResponse handlerResponse = new HandlerResponse(response);
+        step.delegate().onAuthenticationSuccess(request, handlerResponse, authentication);
+        return handlerResponse.answered();
     }
 
     protected String determineTargetUrl(HttpServletRequest request, HttpServletResponse response) {

@@ -390,6 +390,15 @@ The format is based on Keep a Changelog and the project follows semantic version
   history, in the usual scope of the role, in the user's usual work and in the past records. The refusal now stands in
   its place, as it already did for an asynchronous request. What the personal and the organization baseline counted of
   the request stays.
+- **The `successHandler` and `failureHandler` of a flow are called in every state, whichever method they implement.**
+  `PlatformAuthenticationSuccessHandler` and `PlatformAuthenticationFailureHandler` have two methods each: Spring Security's,
+  and Contexa's with the tokens or the details of the failure. In 0.3.0 a handler with only Contexa's method was not called
+  in a form or REST flow, whose sign-in was answered with an empty page, and one with only Spring Security's method was not
+  called in an MFA flow. In the token state the handler also took the place of the one that issues the tokens, so none were
+  issued. Now the handler is called with either method in all of them, in the token state after the tokens were issued, and
+  Contexa answers when the handler did not: it set no status and wrote no body, redirect or error. A body the handler wrote
+  without flushing it stands alone; in an MFA flow Contexa's JSON was written behind it. **Check:** a handler of an MFA step
+  with only Spring Security's method now answers in place of Contexa, and only Contexa's method is given the tokens.
 
 ### Changed
 
