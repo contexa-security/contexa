@@ -392,7 +392,7 @@ The format is based on Keep a Changelog and the project follows semantic version
   the request stays.
 - **The `successHandler` and `failureHandler` of a flow are called in every state, whichever method they implement.**
   `PlatformAuthenticationSuccessHandler` and `PlatformAuthenticationFailureHandler` have two methods each: Spring Security's,
-  and Contexa's with the tokens or the details of the failure. In 0.3.0 a handler with only Contexa's method was not called
+  and Contexa's with the tokens or the details of the failure. Before, a handler with only Contexa's method was not called
   in a form or REST flow, whose sign-in was answered with an empty page, and one with only Spring Security's method was not
   called in an MFA flow. In the token state the handler also took the place of the one that issues the tokens, so none were
   issued. Now the handler is called with either method in all of them, in the token state after the tokens were issued, and
