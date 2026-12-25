@@ -84,12 +84,17 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     private volatile Duration verifiedStoppedRequestTtl = ZeroTrustAction.ALLOW.getDefaultTtl();
     /**
      * How long RedisSecurityContextDataStore keeps each kind of key after its last write, the same
-     * values (the shared contract test holds both stores to them): a session's actions and decisions, a session's
-     * narrative and activity, a session's risk, a user's last request, and what is learned (observations,
-     * authorization states, held requests). This class does not read the Redis store's constants: that class needs
-     * Redis on the class path, which a standalone deployment may not have.
+     * values (the shared contract test holds both stores to them): a session's actions and decisions with what is true
+     * of the session as a whole, a session's activity, a session's risk, a user's last request, and what is learned
+     * (observations, authorization states, held requests). This class does not read the Redis store's constants: that
+     * class needs Redis on the class path, which a standalone deployment may not have.
      */
     private static final Duration SESSION_RECORDS_TTL = Duration.ofHours(24);
+    /**
+     * When the session started, the client it first came from and the ids it had before: a decision reads them beside
+     * the session's earlier decisions, so they are kept as long as those.
+     */
+    private static final Duration SESSION_FACTS_TTL = SESSION_RECORDS_TTL;
     /** A passed step-up is told for as long as the challenge it answered: the session's decisions hold that one. */
     private static final Duration CHALLENGE_VERIFIED_TTL = SESSION_RECORDS_TTL;
     private static final Duration SESSION_ACTIVITY_TTL = Duration.ofMinutes(10);
@@ -137,11 +142,11 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
         this.sessionNarrativeActionFamilies = sessionHistorySpace(SESSION_ACTIVITY_TTL);
         this.sessionProtectableAccesses = sessionHistorySpace(SESSION_ACTIVITY_TTL);
         this.sessionRequestIntervals = sessionHistorySpace(SESSION_ACTIVITY_TTL);
-        this.sessionStartedAt = sessionScopedSpace(SESSION_ACTIVITY_TTL);
+        this.sessionStartedAt = sessionScopedSpace(SESSION_FACTS_TTL);
         this.sessionLastRequestTimes = sessionScopedSpace(SESSION_ACTIVITY_TTL);
         this.sessionPreviousPaths = sessionScopedSpace(SESSION_ACTIVITY_TTL);
-        this.sessionFirstClients = sessionScopedSpace(SESSION_ACTIVITY_TTL);
-        this.sessionPreviousIds = sessionScopedSpace(SESSION_ACTIVITY_TTL);
+        this.sessionFirstClients = sessionScopedSpace(SESSION_FACTS_TTL);
+        this.sessionPreviousIds = sessionScopedSpace(SESSION_FACTS_TTL);
         this.sessionRisks = sessionScopedSpace(SESSION_RISK_TTL);
         this.lastRequestTimes = userActivitySpace();
         this.previousPaths = userActivitySpace();

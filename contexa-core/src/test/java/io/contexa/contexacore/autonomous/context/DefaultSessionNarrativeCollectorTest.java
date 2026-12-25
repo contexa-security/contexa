@@ -30,11 +30,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import io.contexa.contexacore.autonomous.context.collector.SessionNarrativeSnapshot;
+import io.contexa.contexacore.testsupport.AdjustableClock;
 
 class DefaultSessionNarrativeCollectorTest {
 
@@ -266,6 +268,29 @@ class DefaultSessionNarrativeCollectorTest {
 
         assertThat(snapshot.getSessionAgeMinutes()).isEqualTo(4);
         assertThat(snapshot.getSessionAgeBasis()).isEqualTo(SessionStart.FIRST_ANALYSED_REQUEST);
+    }
+
+    @Test
+    @DisplayName("after a pause a session that lists its earlier decisions still counts from its first request, is no new session and says where it first came from")
+    void collect_keepsTheSessionsStartAndFirstClientThroughAPause() {
+        AdjustableClock clock = new AdjustableClock();
+        dataStore = new InMemorySecurityContextDataStore(Duration.ofHours(24), Duration.ofDays(7), Duration.ofDays(7), clock);
+        collector = new DefaultSessionNarrativeCollector(dataStore);
+        collect(clientEvent("session-paused", 0, WINDOWS_CHROME, "10.40.12.7", "CORPORATE"));
+        clock.advance(Duration.ofMinutes(45));
+
+        SessionNarrativeSnapshot snapshot = collect(clientEvent("session-paused", 45, MAC_SAFARI, "203.0.113.9",
+                "EXTERNAL")).orElseThrow();
+
+        assertThat(snapshot.getSessionDecisions()).hasSize(1);
+        assertThat(snapshot.getSessionAgeMinutes()).isEqualTo(45);
+        assertThat(snapshot.getSessionAgeBasis()).isEqualTo(SessionStart.FIRST_ANALYSED_REQUEST);
+        assertThat(snapshot.getNewSession()).isFalse();
+        assertThat(snapshot.getSessionDeviceChange()).isEqualTo("Chrome/140 on WINDOWS -> Safari/17 on MAC");
+        assertThat(snapshot.getSessionNetworkChange())
+                .isEqualTo("10.40.12.0/24 (CORPORATE) -> 203.0.113.0/24 (EXTERNAL)");
+        // The rhythm of the activity ends with the pause: no interval is stated across it.
+        assertThat(snapshot.getLastRequestIntervalMs()).isNull();
     }
 
     @Test

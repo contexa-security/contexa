@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The in-memory store forgets a per-session or per-user record when RedisSecurityContextDataStore lets the same
- * key expire (session activity 10 min, session decisions 24 h, user activity 10 min, learning 30 days, each counted
+ * key expire (session activity 10 min, session start and decisions 24 h, user activity 10 min, learning 30 days, each counted
  * from the key's last write or the read that refreshes it), and every such map keeps at most 10,000 keys.
  */
 class InMemorySecurityContextDataStoreRedisTtlTest {
@@ -60,7 +60,7 @@ class InMemorySecurityContextDataStoreRedisTtlTest {
     }
 
     @Test
-    void aSessionsActivityGoesAfterTenIdleMinutesAndItsDecisionsAfterADay() {
+    void aSessionsActivityGoesAfterTenIdleMinutesAndItsStartAndDecisionsAfterADay() {
         store.setSessionStartedAt("session-1", 1L);
         store.addSessionNarrativeActionFamily("session-1", "READ", 1L);
         store.recordSessionLastRequest("session-1", 1L, "/api/a");
@@ -80,7 +80,7 @@ class InMemorySecurityContextDataStoreRedisTtlTest {
         assertThat(store.getRecentSessionDecisions("session-1", 10)).containsExactly("decision");
         assertThat(store.getRecentSessionActions("session-1", 10)).containsExactly("action");
 
-        clock.advance(Duration.ofHours(24));
+        clock.advance(Duration.ofHours(24).plusSeconds(1));
         store.removeExpiredEntries();
 
         assertThat(store.getSessionStartedAt("session-1")).isNull();

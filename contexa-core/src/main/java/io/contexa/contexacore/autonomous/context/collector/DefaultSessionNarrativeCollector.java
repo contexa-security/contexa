@@ -146,7 +146,8 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
                 .sessionId(sessionId)
                 .sessionAgeMinutes(sessionAgeMinutes)
                 .sessionAgeBasis(sessionAgeBasis)
-                .newSession(previousRequestTimestamp == null)
+                // A session that holds an earlier decision only paused: its last request time ends with the activity.
+                .newSession(previousRequestTimestamp == null && (decisions == null || decisions.isEmpty()))
                 .previousPath(previousPath)
                 .previousActionFamily(previousActionFamily)
                 .lastRequestIntervalMs(lastRequestIntervalMs)

@@ -361,6 +361,15 @@ The format is based on Keep a Changelog and the project follows semantic version
   And the line of the company records looked up counted one assignment, one on-call duty and one work history found for a
   person who has none, next to lines that say "not assigned" and "not on call"; it now says "none found".
   These hold for every version of the prompt. The line `HostDecisionCounts` is named `RecentDecisionCounts` with it.
+- A session that paused is no longer described as one that has just begun. When the session started, the client it first
+  came from and the ids it had before its id was replaced were forgotten ten minutes after its last analysed request,
+  while its earlier decisions are kept for 24 hours. A prompt could say "0 min since the first analysed request" next to
+  a request of the same session two hours earlier, and a change of device or of network within a session
+  (`SessionDeviceChange`, `SessionNetworkChange`) was not stated after such a pause, although that is when a taken session
+  is most likely to be used. The three are now kept as long as the session's decisions, in standalone and in distributed
+  mode, and the record stored after a decision no longer says "NewSession: true" for such a request. The intervals and
+  the order of the requests still end with a pause of ten minutes. **Check:** a person who changes the network during a
+  session, by joining a VPN for example, may be asked for an extra check more often now that the change is stated.
 
 ### Changed
 

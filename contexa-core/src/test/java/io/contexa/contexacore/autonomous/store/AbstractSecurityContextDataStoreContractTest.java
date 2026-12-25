@@ -775,11 +775,13 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("a value read past its TTL is gone at once, before any sweep")
+    @DisplayName("a value read past its TTL is gone at once, before any sweep; what is true of the whole session stays as long as its decisions")
     void z16_aValueReadPastItsTtlIsGone() {
-        store.setSessionStartedAt("session-idle", 1_000L);
+        store.setSessionStartedAt("session-before", 1_000L);
+        store.setSessionFirstClientIfAbsent("session-before", "UA|WINDOWS|Chrome/140|10.40.12.0/24|CORPORATE");
+        store.addSessionDecision("session-before", "decision");
+        store.moveSessionRecords("session-before", "session-idle");
         store.recordSessionLastRequest("session-idle", 1_000L, "/api/a");
-        store.setSessionFirstClientIfAbsent("session-idle", "UA|WINDOWS|Chrome/140|10.40.12.0/24|CORPORATE");
         store.addSessionProtectableAccess("session-idle", "/api/a", 1_000L);
         store.setLastRequestTime("user-idle", 1_000L);
         store.setPreviousPath("user-idle", "/api/a");
@@ -787,14 +789,24 @@ abstract class AbstractSecurityContextDataStoreContractTest {
 
         passTime(Duration.ofMinutes(10).plusSeconds(1));
 
-        assertThat(store.getSessionStartedAt("session-idle")).isNull();
         assertThat(store.getSessionLastRequestTime("session-idle")).isNull();
         assertThat(store.getSessionPreviousPath("session-idle")).isNull();
-        assertThat(store.getSessionFirstClient("session-idle")).isNull();
         assertThat(store.getRecentSessionProtectableAccesses("session-idle", 10)).isEmpty();
         assertThat(store.getLastRequestTime("user-idle")).isNull();
         assertThat(store.getPreviousPath("user-idle")).isNull();
         assertThat(store.peekAuthorizationScopeState("tenant-a", "user-idle")).isEqualTo("{\"scope\":\"read\"}");
+        assertThat(store.getRecentSessionDecisions("session-idle", 10)).containsExactly("decision");
+        assertThat(store.getSessionStartedAt("session-idle")).isEqualTo(1_000L);
+        assertThat(store.getSessionFirstClient("session-idle"))
+                .isEqualTo("UA|WINDOWS|Chrome/140|10.40.12.0/24|CORPORATE");
+        assertThat(store.getSessionPreviousIds("session-idle")).containsExactly("session-before");
+
+        passTime(Duration.ofHours(24).plusSeconds(1));
+
+        assertThat(store.getRecentSessionDecisions("session-idle", 10)).isEmpty();
+        assertThat(store.getSessionStartedAt("session-idle")).isNull();
+        assertThat(store.getSessionFirstClient("session-idle")).isNull();
+        assertThat(store.getSessionPreviousIds("session-idle")).isEmpty();
 
         passTime(Duration.ofDays(30));
 
@@ -807,11 +819,11 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     void z16_aRefreshingReadKeepsAValueOnlyWhileItLives() {
         store.setSessionStartedAt("session-read", 1_000L);
 
-        passTime(Duration.ofMinutes(9));
+        passTime(Duration.ofHours(23));
         assertThat(store.getSessionStartedAt("session-read")).isEqualTo(1_000L);
-        passTime(Duration.ofMinutes(9));
+        passTime(Duration.ofHours(23));
         assertThat(store.getSessionStartedAt("session-read")).isEqualTo(1_000L);
-        passTime(Duration.ofMinutes(10).plusSeconds(1));
+        passTime(Duration.ofHours(24).plusSeconds(1));
 
         assertThat(store.getSessionStartedAt("session-read")).isNull();
         assertThat(store.getSessionStartedAt("session-read")).isNull();
@@ -848,9 +860,9 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     @DisplayName("keeping a session's first client again changes nothing, not even its TTL")
     void z16_keepingTheFirstClientAgainDoesNotExtendIt() {
         store.setSessionFirstClientIfAbsent("session-first-ttl", "UA|WINDOWS|Chrome/140|10.40.12.0/24|CORPORATE");
-        passTime(Duration.ofMinutes(6));
+        passTime(Duration.ofHours(14));
         store.setSessionFirstClientIfAbsent("session-first-ttl", "UA|MAC|Safari/17|203.0.113.0/24|");
-        passTime(Duration.ofMinutes(5));
+        passTime(Duration.ofHours(11));
 
         assertThat(store.getSessionFirstClient("session-first-ttl")).isNull();
     }
@@ -870,16 +882,16 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     @Test
     @DisplayName("a value the new id holds keeps its TTL when the session moves; one moved to it starts anew")
     void z16_aValueTheNewIdHoldsKeepsItsTtlWhenTheSessionMoves() {
-        store.setSessionStartedAt("session-to", 5_000L);
-        store.setSessionStartedAt("session-from", 1_000L);
+        store.setSessionLastRequestTime("session-to", 5_000L);
         store.setSessionLastRequestTime("session-from", 2_000L);
+        store.setSessionPreviousPath("session-from", "/api/a");
         passTime(Duration.ofMinutes(6));
         store.moveSessionRecords("session-from", "session-to");
         passTime(Duration.ofMinutes(5));
 
-        assertThat(store.getSessionStartedAt("session-to")).isNull();
-        assertThat(store.getSessionStartedAt("session-from")).isNull();
-        assertThat(store.getSessionLastRequestTime("session-to")).isEqualTo(2_000L);
+        assertThat(store.getSessionLastRequestTime("session-to")).isNull();
+        assertThat(store.getSessionLastRequestTime("session-from")).isNull();
+        assertThat(store.getSessionPreviousPath("session-to")).isEqualTo("/api/a");
     }
 
     @Test

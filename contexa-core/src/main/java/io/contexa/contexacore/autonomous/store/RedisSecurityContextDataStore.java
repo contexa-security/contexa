@@ -72,6 +72,11 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     private static final Duration SESSION_ACTIONS_TTL = Duration.ofHours(24);
     /** A passed step-up is told for as long as the challenge it answered: the session's decisions hold that one. */
     private static final Duration CHALLENGE_VERIFIED_TTL = SESSION_ACTIONS_TTL;
+    /**
+     * When the session started, the client it first came from and the ids it had before: a decision reads them beside
+     * the session's earlier decisions, so they are kept as long as those.
+     */
+    private static final Duration SESSION_FACTS_TTL = SESSION_ACTIONS_TTL;
     private static final Duration SESSION_RISK_TTL = Duration.ofHours(1);
     private static final Duration ACTIVITY_TTL = Duration.ofMinutes(10);
     private static final Duration SESSION_NARRATIVE_TTL = ACTIVITY_TTL;
@@ -151,13 +156,14 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     private static final String INTERVAL_PLACEHOLDER = "__INTERVAL__";
     private static final DefaultRedisScript<Long> RECORD_UNANALYSED_SESSION_STEP_SCRIPT = new DefaultRedisScript<>(
             "local narrativeTtl = " + SESSION_NARRATIVE_TTL.toMillis() + " "
+                    + "local factsTtl = " + SESSION_FACTS_TTL.toMillis() + " "
                     + "local decisionsTtl = " + SESSION_ACTIONS_TTL.toMillis() + " "
                     + "local userSessionsTtl = " + Duration.ofDays(7).toMillis() + " "
                     + "local maxActions = " + MAX_SESSION_ACTIONS + " "
                     + "local flags = string.match(ARGV[2], '[01]+') or '' "
                     + "if redis.call('exists', KEYS[1]) == 1 then "
-                    + "redis.call('pexpire', KEYS[1], narrativeTtl) "
-                    + "else redis.call('psetex', KEYS[1], narrativeTtl, ARGV[1]) end "
+                    + "redis.call('pexpire', KEYS[1], factsTtl) "
+                    + "else redis.call('psetex', KEYS[1], factsTtl, ARGV[1]) end "
                     + "if string.sub(flags, 1, 1) == '1' then "
                     + "local prevRaw = redis.call('get', KEYS[2]) "
                     + "local candidate = tonumber(string.match(ARGV[1], '%-?%d+')) "
@@ -181,8 +187,8 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
                     + "end "
                     + "if string.sub(flags, 5, 5) == '1' then "
                     + "if redis.call('exists', KEYS[7]) == 1 then "
-                    + "redis.call('pexpire', KEYS[7], narrativeTtl) "
-                    + "else redis.call('psetex', KEYS[7], narrativeTtl, ARGV[7]) end "
+                    + "redis.call('pexpire', KEYS[7], factsTtl) "
+                    + "else redis.call('psetex', KEYS[7], factsTtl, ARGV[7]) end "
                     + "end "
                     + "if not (recorded and candidate and recorded > candidate) then "
                     + "redis.call('psetex', KEYS[2], narrativeTtl, ARGV[1]) "
@@ -374,7 +380,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
             moveList(ZeroTrustRedisKeys.sessionRequestIntervals(fromSessionId),
                     ZeroTrustRedisKeys.sessionRequestIntervals(toSessionId), SESSION_NARRATIVE_TTL);
             moveValue(ZeroTrustRedisKeys.sessionStartedAt(fromSessionId), ZeroTrustRedisKeys.sessionStartedAt(toSessionId),
-                    SESSION_NARRATIVE_TTL);
+                    SESSION_FACTS_TTL);
             moveValue(ZeroTrustRedisKeys.sessionLastRequestTime(fromSessionId),
                     ZeroTrustRedisKeys.sessionLastRequestTime(toSessionId), SESSION_NARRATIVE_TTL);
             moveValue(ZeroTrustRedisKeys.sessionPreviousPath(fromSessionId),
@@ -382,13 +388,13 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
             moveValue(ZeroTrustRedisKeys.sessionRisk(fromSessionId), ZeroTrustRedisKeys.sessionRisk(toSessionId),
                     SESSION_RISK_TTL);
             moveValue(ZeroTrustRedisKeys.sessionFirstClient(fromSessionId),
-                    ZeroTrustRedisKeys.sessionFirstClient(toSessionId), SESSION_NARRATIVE_TTL);
+                    ZeroTrustRedisKeys.sessionFirstClient(toSessionId), SESSION_FACTS_TTL);
             // The new id remembers the ids the session had, newest first.
             String previousIds = ZeroTrustRedisKeys.sessionPreviousIds(toSessionId);
-            moveList(ZeroTrustRedisKeys.sessionPreviousIds(fromSessionId), previousIds, SESSION_NARRATIVE_TTL);
+            moveList(ZeroTrustRedisKeys.sessionPreviousIds(fromSessionId), previousIds, SESSION_FACTS_TTL);
             redisTemplate.opsForList().leftPush(previousIds, fromSessionId);
             redisTemplate.opsForList().trim(previousIds, 0, MAX_PREVIOUS_SESSION_IDS - 1);
-            redisTemplate.expire(previousIds, SESSION_NARRATIVE_TTL);
+            redisTemplate.expire(previousIds, SESSION_FACTS_TTL);
         } catch (Exception e) {
             log.error("[SecurityContextDataStore] Failed to move session records to the new session id", e);
         }
@@ -520,7 +526,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
             redisTemplate.opsForValue().set(
                     ZeroTrustRedisKeys.sessionStartedAt(sessionId),
                     Long.toString(timestamp),
-                    SESSION_NARRATIVE_TTL);
+                    SESSION_FACTS_TTL);
         } catch (Exception e) {
             log.error("[SecurityContextDataStore] Failed to set session startedAt: sessionId={}", sessionId, e);
         }
@@ -533,7 +539,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
                     SET_SESSION_STARTED_AT_IF_ABSENT_SCRIPT,
                     List.of(ZeroTrustRedisKeys.sessionStartedAt(sessionId)),
                     Long.toString(timestamp),
-                    Long.toString(SESSION_NARRATIVE_TTL.toMillis()));
+                    Long.toString(SESSION_FACTS_TTL.toMillis()));
         } catch (Exception e) {
             log.error("[SecurityContextDataStore] Failed to set session startedAt if absent: sessionId={}", sessionId, e);
         }
@@ -542,7 +548,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     @Override
     public Long getSessionStartedAt(String sessionId) {
         try {
-            return readLongValueAndTouch(ZeroTrustRedisKeys.sessionStartedAt(sessionId), SESSION_NARRATIVE_TTL);
+            return readLongValueAndTouch(ZeroTrustRedisKeys.sessionStartedAt(sessionId), SESSION_FACTS_TTL);
         } catch (Exception e) {
             log.error("[SecurityContextDataStore] Failed to get session startedAt: sessionId={}", sessionId, e);
             return null;
@@ -601,7 +607,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
         }
         try {
             redisTemplate.opsForValue().setIfAbsent(ZeroTrustRedisKeys.sessionFirstClient(sessionId), firstClient,
-                    SESSION_NARRATIVE_TTL);
+                    SESSION_FACTS_TTL);
         } catch (Exception e) {
             log.error("[SecurityContextDataStore] Failed to set session first client: sessionId={}", sessionId, e);
         }
@@ -610,7 +616,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     @Override
     public String getSessionFirstClient(String sessionId) {
         try {
-            return readStringValueAndTouch(ZeroTrustRedisKeys.sessionFirstClient(sessionId), SESSION_NARRATIVE_TTL);
+            return readStringValueAndTouch(ZeroTrustRedisKeys.sessionFirstClient(sessionId), SESSION_FACTS_TTL);
         } catch (Exception e) {
             log.error("[SecurityContextDataStore] Failed to get session first client: sessionId={}", sessionId, e);
             return null;
@@ -651,8 +657,8 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
                 @Override
                 public Object execute(RedisOperations operations) {
                     operations.opsForValue().setIfAbsent(startedAtKey, Long.toString(requestTimestamp),
-                            SESSION_NARRATIVE_TTL);
-                    operations.expire(startedAtKey, SESSION_NARRATIVE_TTL);
+                            SESSION_FACTS_TTL);
+                    operations.expire(startedAtKey, SESSION_FACTS_TTL);
                     if (actionsKey != null) {
                         operations.opsForList().rightPush(actionsKey,
                                 SessionNarrativeEntries.encode(requestTimestamp, actionFamily));
@@ -673,8 +679,8 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
                     }
                     if (firstClientKey != null) {
                         operations.opsForValue().setIfAbsent(firstClientKey, firstClientEncoded,
-                                SESSION_NARRATIVE_TTL);
-                        operations.expire(firstClientKey, SESSION_NARRATIVE_TTL);
+                                SESSION_FACTS_TTL);
+                        operations.expire(firstClientKey, SESSION_FACTS_TTL);
                     }
                     return null;
                 }
@@ -775,7 +781,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
                 sessionId, requestTimestamp, actionFamily, protectablePath, intervalMs, currentPath, firstClientEncoded);
         if (firstClientEncoded != null) {
             try {
-                redisTemplate.expire(ZeroTrustRedisKeys.sessionFirstClient(sessionId), SESSION_NARRATIVE_TTL);
+                redisTemplate.expire(ZeroTrustRedisKeys.sessionFirstClient(sessionId), SESSION_FACTS_TTL);
             } catch (Exception ignored) {
                 // Best-effort TTL touch in individual fallback mode.
             }
