@@ -34,6 +34,7 @@ import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexaidentity.security.exception.DslConfigurationException;
 import io.contexa.contexaidentity.security.webauthn.PasskeyLibrary;
 import io.contexa.contexaidentity.security.exceptionhandling.MfaAuthenticationEntryPoint;
+import io.contexa.contexaidentity.security.handler.ApplicationHandlers;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationFailureHandler;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationSuccessHandler;
 import io.contexa.contexacommon.properties.AuthContextProperties;
@@ -174,7 +175,7 @@ public final class MfaDslConfigurerImpl<H extends HttpSecurityBuilder<H>>
 
     @Override
     public MfaDslConfigurerImpl<H> mfaFailureHandler(PlatformAuthenticationFailureHandler  failureHandler) {
-        this.mfaFailureHandler = failureHandler;
+        this.mfaFailureHandler = ApplicationHandlers.reachable(failureHandler);
         return this;
     }
 
@@ -186,7 +187,7 @@ public final class MfaDslConfigurerImpl<H extends HttpSecurityBuilder<H>>
 
     @Override
     public MfaDslConfigurerImpl<H> mfaSuccessHandler(PlatformAuthenticationSuccessHandler handler) {
-        this.finalSuccessHandler = handler;
+        this.finalSuccessHandler = ApplicationHandlers.reachable(handler);
         return this;
     }
 

@@ -20,6 +20,7 @@ import io.contexa.contexaidentity.security.token.dto.TokenPair;
 import io.contexa.contexaidentity.security.token.service.TokenService;
 import io.contexa.contexaidentity.security.token.transport.TokenTransportResult;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
+import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -65,7 +66,7 @@ class OAuth2SingleAuthHandlersDelegateTest {
         OAuth2SingleAuthSuccessHandler handler = successHandler();
         PlatformAuthenticationSuccessHandler application = mock(PlatformAuthenticationSuccessHandler.class);
         doAnswer(invocation -> {
-            MockHttpServletResponse response = invocation.getArgument(1);
+            HttpServletResponse response = invocation.getArgument(1);
             response.setStatus(202);
             response.getWriter().write("application response");
             response.flushBuffer();
@@ -114,7 +115,7 @@ class OAuth2SingleAuthHandlersDelegateTest {
         OAuth2SingleAuthFailureHandler handler = new OAuth2SingleAuthFailureHandler(responseWriter, null);
         PlatformAuthenticationFailureHandler application = mock(PlatformAuthenticationFailureHandler.class);
         doAnswer(invocation -> {
-            MockHttpServletResponse response = invocation.getArgument(1);
+            HttpServletResponse response = invocation.getArgument(1);
             response.setStatus(429);
             response.flushBuffer();
             return null;

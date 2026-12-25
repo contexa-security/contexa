@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaidentity.security.core.dsl.option;
 
+import io.contexa.contexaidentity.security.handler.ApplicationHandlers;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationFailureHandler;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationSuccessHandler;
 import lombok.Getter;
@@ -71,12 +72,12 @@ public abstract class AuthenticationProcessingOptions extends AbstractOptions {
         }
 
         public B successHandler(PlatformAuthenticationSuccessHandler successHandler) {
-            this.successHandler = successHandler;
+            this.successHandler = ApplicationHandlers.reachable(successHandler);
             return self();
         }
 
         public B failureHandler(PlatformAuthenticationFailureHandler failureHandler) {
-            this.failureHandler = failureHandler;
+            this.failureHandler = ApplicationHandlers.reachable(failureHandler);
             return self();
         }
 

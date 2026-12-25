@@ -104,13 +104,14 @@ public class OAuth2SingleAuthSuccessHandler extends AbstractTokenBasedSuccessHan
 
         // The application's success handler (the flow's successHandler option) gets the tokens first and may write the
         // response itself, as in the MFA flows; Contexa writes its own only when it did not.
-        executeDelegateHandler(request, response, authentication, TokenTransportResult.builder()
+        HandlerResponse handlerResponse = new HandlerResponse(response);
+        executeDelegateHandler(request, handlerResponse, authentication, TokenTransportResult.builder()
                 .body(responseData)
                 .cookiesToSet(transportResult != null ? transportResult.getCookiesToSet() : null)
                 .cookiesToRemove(transportResult != null ? transportResult.getCookiesToRemove() : null)
                 .headers(transportResult != null ? transportResult.getHeaders() : null)
                 .build());
-        if (response.isCommitted()) {
+        if (handlerResponse.answered()) {
             return;
         }
         setCookies(response, transportResult);

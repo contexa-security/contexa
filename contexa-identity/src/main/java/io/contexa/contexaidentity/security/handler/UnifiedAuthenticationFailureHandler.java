@@ -227,9 +227,10 @@ public final class UnifiedAuthenticationFailureHandler extends AbstractTokenBase
         int attempts = factorContext.getRetryCount();
         Map<String, Object> errorDetails = buildMfaFailureErrorDetails(factorContext, currentProcessingFactor, attempts);
 
-        executeDelegateHandler(request, response, exception, factorContext, FailureType.MFA_FACTOR_FAILED, errorDetails);
+        HandlerResponse handlerResponse = new HandlerResponse(response);
+        executeDelegateHandler(request, handlerResponse, exception, factorContext, FailureType.MFA_FACTOR_FAILED, errorDetails);
 
-        if (!response.isCommitted()) {
+        if (!handlerResponse.answered()) {
             responseWriter.writeErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED,
                     "MFA_FACTOR_VERIFICATION_FAILED", "MFA factor verification failed",
                     request.getRequestURI(), errorDetails);
@@ -283,13 +284,14 @@ public final class UnifiedAuthenticationFailureHandler extends AbstractTokenBase
         errorDetails.put("message", errorMessage);
         errorDetails.put("nextStepUrl", failureRedirectUrl);
 
-        executeDelegateHandler(request, response, exception, factorContext, failureType, errorDetails);
+        HandlerResponse handlerResponse = new HandlerResponse(response);
+        executeDelegateHandler(request, handlerResponse, exception, factorContext, failureType, errorDetails);
 
-        if (!response.isCommitted()) {
-            onPrimaryAuthFailure(request, response, exception, errorDetails);
+        if (!handlerResponse.answered()) {
+            onPrimaryAuthFailure(request, handlerResponse, exception, errorDetails);
         }
 
-        if (!response.isCommitted()) {
+        if (!handlerResponse.answered()) {
             if (isApiRequest(request)) {
                 responseWriter.writeErrorResponse(response, HttpServletResponse.SC_UNAUTHORIZED,
                         errorCode, errorMessage, request.getRequestURI(), errorDetails);
@@ -308,14 +310,15 @@ public final class UnifiedAuthenticationFailureHandler extends AbstractTokenBase
         Map<String, Object> errorDetails = new HashMap<>();
         errorDetails.put("mfaSessionId", factorContext.getMfaSessionId());
 
-        executeDelegateHandler(request, response, exception, factorContext,
+        HandlerResponse handlerResponse = new HandlerResponse(response);
+        executeDelegateHandler(request, handlerResponse, exception, factorContext,
                 FailureType.MFA_SESSION_NOT_FOUND, errorDetails);
 
-        if (!response.isCommitted()) {
-            onMfaSessionNotFound(request, response, exception, factorContext, errorDetails);
+        if (!handlerResponse.answered()) {
+            onMfaSessionNotFound(request, handlerResponse, exception, factorContext, errorDetails);
         }
 
-        if (!response.isCommitted()) {
+        if (!handlerResponse.answered()) {
             responseWriter.writeErrorResponse(response, HttpServletResponse.SC_BAD_REQUEST,
                     "SESSION_NOT_FOUND", "MFA session not found.",
                     request.getRequestURI(), errorDetails);
