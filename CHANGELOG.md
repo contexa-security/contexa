@@ -54,6 +54,16 @@ The format is based on Keep a Changelog and the project follows semantic version
   reader of a registration does: the one of the request's tenant, else the one made without a tenant. The registration of
   another tenant is never read, and an agent a tenant stopped stays stopped there. **Check:** a `CHALLENGE` of such an
   account now asks its accountable person to confirm, where it asked for a factor before.
+- **What the application's `ContexaSubjectMapper` states about a signed-in user is used.** Before, only the user id, the
+  tenant and the organization it named reached a decision. The mail address was dropped, so a verification code had
+  nowhere to go, and a user under a principal object of the application's own got no copy at all. The sign-in method, the
+  verified second factor and the time of the sign-in were told to the decision as unknown. A delegation it stated was
+  dropped, so an agent's request was judged as the person's. What the mapper states now comes first, and what it leaves
+  out is read from the token or the login object as before. An agent a signed token names still comes before the one the
+  mapper states, and the authorities stay those Spring Security gave. An application without a mapper is not affected.
+  **Check:** a request for which the mapper states a delegation is now held to what an agent's request is held to (the
+  registration, the delegation and the confirmation of the person), and the copy of a user whose sign-in name differs
+  from the id the mapper names is kept under that id.
 - A notice about an agent is mailed to a user the application signs in. Before, the mail channel looked the recipient
   up by account name only, so a person known to Contexa as the bridge's copy of the application's user got the notice
   on the console and no mail. The channel now finds that user's copy by its decision key and mails the address it
