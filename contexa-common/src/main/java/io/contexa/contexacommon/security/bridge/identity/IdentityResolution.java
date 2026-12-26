@@ -124,7 +124,7 @@ public final class IdentityResolution {
                 ? validated(withProvidedEmail(subject, problems), ContexaIdentity.Source.REQUEST_ATTRIBUTE, null, problems)
                 : Attempt.ABSENT;
         ContexaIdentity identity = attempt.outcome() == ContexaIdentity.Outcome.RESOLVED
-                ? ContexaIdentity.resolved(attempt.subject(), attempt.source(), problems.all(), null)
+                ? attempt.identity(problems.all())
                 : ContexaIdentity.unresolved(attempt.outcome(), problems.all());
         diagnostics.record(identity);
         return identity;
@@ -152,8 +152,7 @@ public final class IdentityResolution {
                 worst = worse(worst, attempt.outcome());
             }
         }
-        ContexaIdentity identity = first != null
-                ? ContexaIdentity.resolved(first.subject(), first.source(), problems.all(), first.authentication())
+        ContexaIdentity identity = first != null ? first.identity(problems.all())
                 : ContexaIdentity.unresolved(worst, problems.all());
         diagnostics.record(identity);
         return identity;
@@ -186,7 +185,7 @@ public final class IdentityResolution {
                 return Attempt.FAILED;
             }
             if (mapped != null && mapped.isPresent()) {
-                return validated(mapped.get(), ContexaIdentity.Source.SPRING_SECURITY, application, problems);
+                return validated(mapped.get(), ContexaIdentity.Source.SPRING_SECURITY, application, problems).byTheMapper();
             }
         }
         if (!SpringSecuritySubjects.standardKind(application)) {
@@ -255,7 +254,7 @@ public final class IdentityResolution {
             problems.add(problem, "named by " + name(source), null);
         }
         return subject.hasUserId()
-                ? new Attempt(ContexaIdentity.Outcome.RESOLVED, subject, source, authentication)
+                ? new Attempt(ContexaIdentity.Outcome.RESOLVED, subject, source, authentication, false)
                 : Attempt.INVALID;
     }
 
@@ -298,11 +297,24 @@ public final class IdentityResolution {
     }
 
     private record Attempt(ContexaIdentity.Outcome outcome, @Nullable ContexaSubject subject,
-                           @Nullable ContexaIdentity.Source source, @Nullable Authentication authentication) {
+                           @Nullable ContexaIdentity.Source source, @Nullable Authentication authentication,
+                           boolean mapped) {
 
-        static final Attempt ABSENT = new Attempt(ContexaIdentity.Outcome.ABSENT, null, null, null);
-        static final Attempt INVALID = new Attempt(ContexaIdentity.Outcome.INVALID, null, null, null);
-        static final Attempt FAILED = new Attempt(ContexaIdentity.Outcome.FAILED, null, null, null);
+        static final Attempt ABSENT = new Attempt(ContexaIdentity.Outcome.ABSENT, null, null, null, false);
+        static final Attempt INVALID = new Attempt(ContexaIdentity.Outcome.INVALID, null, null, null, false);
+        static final Attempt FAILED = new Attempt(ContexaIdentity.Outcome.FAILED, null, null, null, false);
+
+        /** The same attempt, whose user the application's mapper named. */
+        Attempt byTheMapper() {
+            return new Attempt(outcome, subject, source, authentication, true);
+        }
+
+        /** The identity of a resolved attempt. */
+        ContexaIdentity identity(Set<SubjectProblem> problems) {
+            return mapped
+                    ? ContexaIdentity.mapped(subject, problems, authentication)
+                    : ContexaIdentity.resolved(subject, source, problems, authentication);
+        }
     }
 
     /** The problems of one resolution: each counted and reported once. */

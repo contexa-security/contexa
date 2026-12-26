@@ -56,7 +56,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ContexaIdentity {
 
     private static final Set<Class<?>> UNNAMED_PRINCIPALS_REPORTED = ConcurrentHashMap.newKeySet();
-    private static final ContexaIdentity ABSENT = new ContexaIdentity(null, null, Outcome.ABSENT, Set.of(), null);
+    private static final ContexaIdentity ABSENT = new ContexaIdentity(null, null, Outcome.ABSENT, Set.of(), null, false);
 
     /** Where the identity of a request came from. */
     public enum Source {
@@ -90,14 +90,17 @@ public final class ContexaIdentity {
     private final Set<SubjectProblem> problems;
     @Nullable
     private final Authentication authentication;
+    private final boolean namedByMapper;
 
     private ContexaIdentity(@Nullable ContexaSubject subject, @Nullable Source source, Outcome outcome,
-                            Set<SubjectProblem> problems, @Nullable Authentication authentication) {
+                            Set<SubjectProblem> problems, @Nullable Authentication authentication,
+                            boolean namedByMapper) {
         this.subject = subject;
         this.source = source;
         this.outcome = outcome;
         this.problems = problems;
         this.authentication = authentication;
+        this.namedByMapper = namedByMapper;
     }
 
     /**
@@ -108,12 +111,27 @@ public final class ContexaIdentity {
      */
     public static ContexaIdentity resolved(ContexaSubject subject, Source source, Collection<SubjectProblem> problems,
                                            @Nullable Authentication authentication) {
+        return resolved(subject, source, problems, authentication, false);
+    }
+
+    /**
+     * The resolved identity of a user the application's Spring Security signed in and its {@code ContexaSubjectMapper}
+     * named, so what the subject states about the user and the sign-in is the application's own word.
+     */
+    public static ContexaIdentity mapped(ContexaSubject subject, Collection<SubjectProblem> problems,
+                                         Authentication authentication) {
+        Objects.requireNonNull(authentication, "authentication");
+        return resolved(subject, Source.SPRING_SECURITY, problems, authentication, true);
+    }
+
+    private static ContexaIdentity resolved(ContexaSubject subject, Source source, Collection<SubjectProblem> problems,
+                                            @Nullable Authentication authentication, boolean namedByMapper) {
         Objects.requireNonNull(subject, "subject");
         Objects.requireNonNull(source, "source");
         if (!subject.hasUserId()) {
             throw new IllegalArgumentException("A subject without a user id is no resolved identity");
         }
-        return new ContexaIdentity(subject, source, Outcome.RESOLVED, copy(problems), authentication);
+        return new ContexaIdentity(subject, source, Outcome.RESOLVED, copy(problems), authentication, namedByMapper);
     }
 
     /** An identity that did not resolve: nobody, a user that breaks the standard, or a failure. */
@@ -125,7 +143,7 @@ public final class ContexaIdentity {
         if (outcome == Outcome.ABSENT && problems.isEmpty()) {
             return ABSENT;
         }
-        return new ContexaIdentity(null, null, outcome, copy(problems), null);
+        return new ContexaIdentity(null, null, outcome, copy(problems), null, false);
     }
 
     /** A request nobody signed in to. */
@@ -184,6 +202,11 @@ public final class ContexaIdentity {
         return outcome == Outcome.RESOLVED;
     }
 
+    /** Whether the application's {@code ContexaSubjectMapper} named the user its Spring Security signed in. */
+    public boolean isNamedByMapper() {
+        return namedByMapper;
+    }
+
     /** Whether the identity resolved without a mail address a verification code can be sent to. */
     public boolean isEmailMissing() {
         return subject != null && !subject.hasEmail();
@@ -196,12 +219,13 @@ public final class ContexaIdentity {
                 && source == that.source
                 && outcome == that.outcome
                 && problems.equals(that.problems)
-                && Objects.equals(authentication, that.authentication);
+                && Objects.equals(authentication, that.authentication)
+                && namedByMapper == that.namedByMapper;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(subject, source, outcome, problems, authentication);
+        return Objects.hash(subject, source, outcome, problems, authentication, namedByMapper);
     }
 
     @Override

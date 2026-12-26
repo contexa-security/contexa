@@ -17,6 +17,7 @@ package io.contexa.contexacommon.security.bridge.web;
 
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
+import io.contexa.contexacommon.security.bridge.BridgeSemanticBoundaryPolicy;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.security.bridge.authentication.HostPrincipalSnapshotAdapter;
 import io.contexa.contexacommon.security.bridge.coverage.BridgeCoverageEvaluator;
@@ -189,7 +190,7 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
             ContexaIdentity identity = identityResolution.resolve(request, auth);
             request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, identity);
             if (ContexaIdentity.signedIn(auth)) {
-                resolveForTheRequest(request, response, auth, false);
+                resolveForTheRequest(request, response, auth, identity, false);
             } else if (keepsAnIdentityOfItsOwn()) {
                 resolveForContexaAlone(request, identity);
             }
@@ -218,9 +219,9 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
                     return;
                 }
                 request.removeAttribute(BridgeRequestAttributes.IDENTITY);
-                request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY,
-                        identityResolution.resolveAgainWithoutTheResolver(request, auth));
-                resolveForTheRequest(request, null, auth, false);
+                ContexaIdentity identity = identityResolution.resolveAgainWithoutTheResolver(request, auth);
+                request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, identity);
+                resolveForTheRequest(request, null, auth, identity, false);
             } else if (!(request.getAttribute(BridgeRequestAttributes.IDENTITY) instanceof Authentication)) {
                 ContexaIdentity identity = identityResolution.resolveAgainWithoutTheResolver(request, auth);
                 if (identity.isResolved()) {
@@ -296,9 +297,9 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
             return;
         }
         try {
-            request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY,
-                    identityResolution.resolveAgainWithoutTheResolver(request, authentication));
-            resolveForTheRequest(request, null, authentication, true);
+            ContexaIdentity identity = identityResolution.resolveAgainWithoutTheResolver(request, authentication);
+            request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, identity);
+            resolveForTheRequest(request, null, authentication, identity, true);
         } catch (Exception | LinkageError | StackOverflowError e) {
             reportFailure(e);
         }
@@ -314,31 +315,34 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
         }
     }
 
-    private void resolveForTheRequest(HttpServletRequest request, @Nullable HttpServletResponse response, Authentication auth,
-                                      boolean signIn) {
-        request.setAttribute(
-                BridgeRequestAttributes.HOST_PRINCIPAL_SNAPSHOT,
-                HostPrincipalSnapshotAdapter.INSTANCE.snapshot(auth));
-        RequestContextSnapshot requestContext = requestContextCollector.collect(request);
-        AuthenticationStamp authenticationStamp = resolveAuthenticationStamp(request, requestContext).orElse(null);
-        record(request, response, auth, requestContext, authenticationStamp, signIn);
-    }
-
     /**
-     * The stamps of the request beside its authentication stamp, and the copy of its user, written to the request. The
-     * application's request never waits for Contexa's database for the copy of its user; a sign-in does.
+     * A request of the application's signed-in Spring Security user. What the application's mapper states about that user
+     * and the sign-in comes before what the authentication says. The snapshot of the host's principal is of one the host
+     * gives a name; for a principal object only the mapper can name there is none, and the request is resolved without it.
      */
-    private Resolution record(HttpServletRequest request, @Nullable HttpServletResponse response, @Nullable Authentication auth,
-                              RequestContextSnapshot requestContext, @Nullable AuthenticationStamp authenticationStamp,
-                              boolean signIn) {
+    private void resolveForTheRequest(HttpServletRequest request, @Nullable HttpServletResponse response, Authentication auth,
+                                      ContexaIdentity identity, boolean signIn) {
+        if (!identity.isNamedByMapper() || ContexaIdentity.subjectId(auth) != null) {
+            request.setAttribute(
+                    BridgeRequestAttributes.HOST_PRINCIPAL_SNAPSHOT,
+                    HostPrincipalSnapshotAdapter.INSTANCE.snapshot(auth));
+        }
+        RequestContextSnapshot requestContext = requestContextCollector.collect(request);
+        AuthenticationStamp read = resolveAuthenticationStamp(request, requestContext).orElse(null);
+        AuthenticationStamp authenticationStamp = identity.isNamedByMapper()
+                ? SubjectStamps.mappedAuthenticationStamp(identity, auth, read, requestContext)
+                : read;
         AuthorizationStamp authorizationStamp = resolveAuthorizationStamp(request, requestContext)
                 .or(() -> bridgeRuntimeSupport.deriveAuthorizationStamp(authenticationStamp, requestContext.requestUri(), requestContext.method()))
                 .orElse(null);
-        DelegationStamp delegationStamp = resolveDelegationStamp(request, requestContext).orElse(null);
-        return record(request, response, auth, requestContext, authenticationStamp, authorizationStamp, delegationStamp,
-                signIn);
+        DelegationStamp delegationStamp = resolveDelegationStamp(request, requestContext, identity).orElse(null);
+        record(request, response, auth, requestContext, authenticationStamp, authorizationStamp, delegationStamp, signIn);
     }
 
+    /**
+     * The stamps of the request, and the copy of its user, written to the request. The application's request never waits
+     * for Contexa's database for the copy of its user; a sign-in does.
+     */
     private Resolution record(HttpServletRequest request, @Nullable HttpServletResponse response, @Nullable Authentication auth,
                               RequestContextSnapshot requestContext, @Nullable AuthenticationStamp authenticationStamp,
                               @Nullable AuthorizationStamp authorizationStamp, @Nullable DelegationStamp delegationStamp,
@@ -500,6 +504,23 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    /**
+     * The agent of the request: the one a signed access token names, else the one the application's mapper states, else
+     * the one its resolvers know, such as an approved agent signed in with its own account.
+     */
+    private Optional<DelegationStamp> resolveDelegationStamp(HttpServletRequest request, RequestContextSnapshot requestContext,
+                                                             ContexaIdentity identity) {
+        Optional<DelegationStamp> resolved = resolveDelegationStamp(request, requestContext);
+        if (!identity.isNamedByMapper() || resolved.filter(BridgeResolutionFilter::namedByASignedToken).isPresent()) {
+            return resolved;
+        }
+        return SubjectStamps.delegationStamp(identity).or(() -> resolved);
+    }
+
+    private static boolean namedByASignedToken(DelegationStamp stamp) {
+        return BridgeSemanticBoundaryPolicy.SIGNED_TOKEN_CLAIM.equals(stamp.attributes().get("delegationEvidenceState"));
     }
 
     private Optional<DelegationStamp> resolveDelegationStamp(HttpServletRequest request, RequestContextSnapshot requestContext) {
