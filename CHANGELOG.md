@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
 ### Fixed
 
 - **A server on Windows with Java 21, 22 or 23 no longer ends in the middle of its work.** These Java versions, the latest

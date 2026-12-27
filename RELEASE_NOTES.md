@@ -1,5 +1,31 @@
 # Release Notes
 
+## v0.4.0
+
+Release date: 2026-12-27
+Release stage: company rules in the decision prompt, and a policy center that decides as enforcement does
+
+- the security decision prompt has a new product version, `v1.2.0`: the model reads your company's rule in the words you wrote, and what an extra check settled; where no version was chosen, decisions use it from the update on
+- one allowed request for ordinary data no longer makes a new network or device usual
+- the simulator, the impact analysis and the access matrix decide as enforcement does, and the policy center tells before a save what a policy will do beside what its form says
+- a policy can be asked for in words: the console shows how it read the request and saves only what was checked
+- resources are loaded from the code alone; AI names are suggested for the resources you choose
+- a sign-in that waits for its second factor passes no security filter chain of the application, and a passkey of another account completes no factor
+- the reuse of a rotated refresh token ends the sign-in it came from (RFC 9700 section 4.14.2)
+- an agent that signs in with its own account is known as the agent in every tenant's request, and its request is held when its delegation cannot be read
+- a high-risk call made while its session is being analysed is analysed too
+- a group that is switched off gives its members nothing
+
+Check before the update (each one is described in `CHANGELOG.md`):
+
+- with prompt `v1.2.0` the `statement` of a company rule is sent to your model provider with the requests it applies to
+- Contexa no longer turns virtual threads on; set `spring.threads.virtual.enabled=true` to keep them (not on Windows with Java 21 to 23)
+- the MFA configuration moved to `/contexa/api/mfa/config`, and the console's WebSocket to `/contexa/admin/api/ws-soar`
+- look for groups that are switched off already, and for permissions whose name starts with `ROLE_`
+- a policy limited to `GET` decides `HEAD` requests too
+
+Supported: as in v0.3.0 (Java 17 or later, Spring Boot 4.x, PostgreSQL with pgvector).
+
 ## v0.3.0
 
 Release date: 2026-12-04
