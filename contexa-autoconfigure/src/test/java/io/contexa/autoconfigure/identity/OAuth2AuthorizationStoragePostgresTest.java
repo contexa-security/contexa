@@ -287,6 +287,7 @@ class OAuth2AuthorizationStoragePostgresTest {
         for (String name : List.of("alice", "bob")) {
             Users user = mock(Users.class);
             when(user.getUsername()).thenReturn(name);
+            when(user.isEnabled()).thenReturn(true);
             when(user.getRoleNames()).thenReturn(List.of("ROLE_USER"));
             when(users.findByUsernameWithGroupsRolesAndPermissions(name)).thenReturn(Optional.of(user));
         }

@@ -104,6 +104,7 @@ class PolicySimulatorTest {
         GroupRole groupRole = mock(GroupRole.class);
         when(groupRole.getRole()).thenReturn(role);
         Group group = mock(Group.class);
+        when(group.isEnabled()).thenReturn(true);
         when(group.getGroupRoles()).thenReturn(Set.of(groupRole));
         UserGroup userGroup = mock(UserGroup.class);
         when(userGroup.getGroup()).thenReturn(group);

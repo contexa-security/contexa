@@ -236,6 +236,7 @@ class PolicySimulatorRuntimeParityTest {
             groupRoles.add(groupRole);
         }
         Group group = mock(Group.class);
+        when(group.isEnabled()).thenReturn(true);
         when(group.getGroupRoles()).thenReturn(groupRoles);
         UserGroup userGroup = mock(UserGroup.class);
         when(userGroup.getGroup()).thenReturn(group);
