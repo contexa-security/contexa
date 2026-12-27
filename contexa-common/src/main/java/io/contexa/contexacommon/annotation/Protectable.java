@@ -71,7 +71,8 @@ public @interface Protectable {
      * {@code true}: at invocation time
      * {@code SynchronousProtectableDecisionService.analyze()} runs the full
      * pipeline before the call returns, guaranteeing decision finality in the
-     * response.
+     * response. When no model decides it, a person's call is refused with HTTP 503
+     * and nothing is kept on the user.
      * <p>
      * {@code false} (default): the event is published and the decision runs
      * asynchronously, favoring response latency. A person's call whose session,

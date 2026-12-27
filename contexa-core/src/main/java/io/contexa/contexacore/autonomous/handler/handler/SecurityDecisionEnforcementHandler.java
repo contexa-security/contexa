@@ -30,6 +30,7 @@ import io.contexa.contexacore.autonomous.service.DeletedAccountWriteFence;
 import io.contexa.contexacore.autonomous.service.LearningPromotionService;
 import io.contexa.contexacore.autonomous.service.VerificationLearningService;
 import io.contexa.contexacore.autonomous.service.SecurityLearningService;
+import io.contexa.contexacore.autonomous.service.UndecidedRequest;
 import io.contexa.contexacore.autonomous.context.collector.ContextObservationRecorder;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
@@ -236,6 +237,14 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
             return true;
         }
         endEscalate(result);
+        if (UndecidedRequest.is(event.getMetadata(), result)) {
+            // Refused as undecided. Nothing is kept on its user, and the handlers after this one read it so.
+            result.setAction(ZeroTrustAction.PENDING_ANALYSIS.name());
+            event.addMetadata("runtimeEnforcementMode", isEnforcementSuppressed(event) ? "SHADOW" : "ENFORCE");
+            recordAiSecurityDecisionObservation(event, result, ZeroTrustAction.PENDING_ANALYSIS);
+            commitContextObservations(event, null, false);
+            return true;
+        }
         String userId = event.getUserId();
         if (userId == null || userId.isBlank()) {
             recordAiSecurityDecisionObservation(event, result, ZeroTrustAction.fromString(result.getAction()));

@@ -55,6 +55,8 @@ public class ZeroTrustExceptionHandler implements Ordered {
     private static final String MFA_CHALLENGE_REQUIRED = "MFA_CHALLENGE_REQUIRED";
     private static final String SERVICE_VERIFICATION_REQUIRED = "SERVICE_VERIFICATION_REQUIRED";
     private static final int DEFAULT_SERVICE_RETRY_AFTER_SECONDS = 60;
+    /** When a request no decision was reached for is worth sending again: a model that answers does so well within it. */
+    private static final int UNDECIDED_RETRY_AFTER_SECONDS = 10;
 
     private final ZeroTrustChallengeFlowStarter challengeFlowStarter;
 
@@ -123,6 +125,8 @@ public class ZeroTrustExceptionHandler implements Ordered {
         if (ex.getBusyRetryAfterSeconds() > 0) {
             // Refused because the engine had no place or time to analyse the request; try again later.
             servletResponse.setHeader("Retry-After", Integer.toString(ex.getBusyRetryAfterSeconds()));
+        } else if (ex.getHttpStatus() == HttpServletResponse.SC_SERVICE_UNAVAILABLE) {
+            servletResponse.setHeader("Retry-After", Integer.toString(UNDECIDED_RETRY_AFTER_SECONDS));
         }
 
         String mfaUrl = startChallengeFlow(ex, request, servletResponse);

@@ -116,6 +116,12 @@ class SynchronousDecisionWaitTest {
                 .clientIp("10.0.0.1").userAgent("agent").resource("/records/1").payload(payload).build();
     }
 
+    private static SecurityEventContext decided(String action, boolean byAModel) {
+        SecurityEventContext context = decided(action);
+        ((ProcessingResult) context.getMetadata().get("processingResult")).setLlmDecisionPresent(byAModel);
+        return context;
+    }
+
     private static SecurityEventContext decided(String action) {
         SecurityEventContext context = SecurityEventContext.builder()
                 .securityEvent(SecurityEvent.builder().eventId("event-1").userId(USER).build()).build();
@@ -143,7 +149,7 @@ class SynchronousDecisionWaitTest {
         SynchronousProtectableDecisionService.SyncDecisionResult result = service.analyze(person());
         long waitedMs = (System.nanoTime() - began) / 1_000_000;
 
-        assertThat(result.action()).isEqualTo(ZeroTrustAction.CHALLENGE);
+        assertThat(result.action()).as("no step-up settles that nobody answered").isEqualTo(ZeroTrustAction.PENDING_ANALYSIS);
         assertThat(waitedMs).isBetween(WAIT.toMillis() - 20, WAIT.toMillis() + 2_000);
         assertThat(result.processingContext()).as("no analysis is reported as finished").isNull();
     }
@@ -165,7 +171,45 @@ class SynchronousDecisionWaitTest {
         when(agent.processSecurityEventOffThread(any())).thenReturn(new CompletableFuture<>());
         when(repository.getCurrentAction(USER, CONTEXT)).thenReturn(ZeroTrustAction.ALLOW);
 
+        assertThat(service.analyze(person()).action()).isEqualTo(ZeroTrustAction.PENDING_ANALYSIS);
+    }
+
+    @Test
+    @DisplayName("A CHALLENGE that is in force stays the answer")
+    void aChallengeThatIsInForceStaysTheAnswer() {
+        when(agent.processSecurityEventOffThread(any())).thenReturn(new CompletableFuture<>());
+        when(repository.getCurrentAction(USER, CONTEXT)).thenReturn(ZeroTrustAction.CHALLENGE);
+
         assertThat(service.analyze(person()).action()).isEqualTo(ZeroTrustAction.CHALLENGE);
+    }
+
+    @Test
+    @DisplayName("A CHALLENGE no model decided leaves the request undecided, one a model decided asks for the step-up")
+    void aChallengeNoModelDecidedLeavesTheRequestUndecided() {
+        when(agent.processSecurityEventOffThread(any())).thenReturn(CompletableFuture.completedFuture(decided("CHALLENGE", false)));
+        assertThat(service.analyze(person()).action()).isEqualTo(ZeroTrustAction.PENDING_ANALYSIS);
+
+        when(agent.processSecurityEventOffThread(any())).thenReturn(CompletableFuture.completedFuture(decided("CHALLENGE", true)));
+        assertThat(service.analyze(person()).action()).isEqualTo(ZeroTrustAction.CHALLENGE);
+    }
+
+    @Test
+    @DisplayName("Without a model, the BLOCK the application chose for it and a restriction in force still answer")
+    void withoutAModelAChosenBlockAndARestrictionInForceStillAnswer() {
+        when(agent.processSecurityEventOffThread(any())).thenReturn(CompletableFuture.completedFuture(decided("BLOCK", false)));
+        assertThat(service.analyze(person()).action()).isEqualTo(ZeroTrustAction.BLOCK);
+
+        when(agent.processSecurityEventOffThread(any())).thenReturn(CompletableFuture.completedFuture(decided("CHALLENGE", false)));
+        when(repository.getCurrentAction(USER, CONTEXT)).thenReturn(ZeroTrustAction.BLOCK);
+        assertThat(service.analyze(person()).action()).isEqualTo(ZeroTrustAction.BLOCK);
+    }
+
+    @Test
+    @DisplayName("An agent's CHALLENGE no model decided still asks its accountable person")
+    void anAgentsChallengeNoModelDecidedStillAsksItsAccountablePerson() {
+        when(agent.processSecurityEventOffThread(any())).thenReturn(CompletableFuture.completedFuture(decided("CHALLENGE", false)));
+
+        assertThat(service.analyze(agentRequest()).action()).isEqualTo(ZeroTrustAction.CHALLENGE);
     }
 
     @Test
@@ -235,7 +279,7 @@ class SynchronousDecisionWaitTest {
         service.setCoverageCounter(coverage);
 
         long began = System.nanoTime();
-        assertThat(service.analyze(person()).action()).isEqualTo(ZeroTrustAction.CHALLENGE);
+        assertThat(service.analyze(person()).action()).isEqualTo(ZeroTrustAction.PENDING_ANALYSIS);
 
         assertThat((System.nanoTime() - began) / 1_000_000).isLessThan(WAIT.toMillis());
         // The analysis never ran, so no decision row tells of the request.
