@@ -1019,7 +1019,7 @@ class AbstractTieredStrategyTest {
                 .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                 .metadata(new LinkedHashMap<>(Map.of("requestId", "request-vector-failure")))
                 .build();
-        when(eventEnricher.getTargetResource(event)).thenReturn(Optional.of("/admin/api/security-test/sensitive/resource-001"));
+        when(eventEnricher.getTargetResource(any(SecurityEvent.class))).thenReturn(Optional.of("/admin/api/security-test/sensitive/resource-001"));
         when(unifiedVectorService.searchSimilar(any(SearchRequest.class)))
                 .thenThrow(new RuntimeException("Similarity search failed"));
 
@@ -1049,7 +1049,7 @@ class AbstractTieredStrategyTest {
                 .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
                 .metadata(new LinkedHashMap<>(Map.of("requestId", "request-user-missing")))
                 .build();
-        when(eventEnricher.getTargetResource(event)).thenReturn(Optional.of("/admin/api/security-test/sensitive/resource-001"));
+        when(eventEnricher.getTargetResource(any(SecurityEvent.class))).thenReturn(Optional.of("/admin/api/security-test/sensitive/resource-001"));
 
         List<Document> result = strategy.callSearchRelatedContextBase(event, 2, 0.7d);
 
@@ -1080,7 +1080,7 @@ class AbstractTieredStrategyTest {
                         "httpMethod", "GET",
                         "authenticationType", "PASSWORD")))
                 .build();
-        when(eventEnricher.getTargetResource(event)).thenReturn(Optional.of("/api/resources/resource-001"));
+        when(eventEnricher.getTargetResource(any(SecurityEvent.class))).thenReturn(Optional.of("/api/resources/resource-001"));
         when(unifiedVectorService.searchSimilar(any(SearchRequest.class))).thenReturn(List.of());
         when(promptContextAuthorizationService.authorize(
                 any(SecurityEvent.class),
@@ -1119,7 +1119,7 @@ class AbstractTieredStrategyTest {
                         "httpMethod", "GET",
                         "authenticationType", "PASSWORD")))
                 .build();
-        when(eventEnricher.getTargetResource(event))
+        when(eventEnricher.getTargetResource(any(SecurityEvent.class)))
                 .thenReturn(Optional.of("/admin/api/enterprise/verification/runtime/probe/normal/resource-001"));
         when(baselineLearningService.describeBaselineMaturity(ArgumentMatchers.eq("persona_fin_lead"),
                 ArgumentMatchers.eq("demo-org"), any()))
@@ -1252,7 +1252,7 @@ class AbstractTieredStrategyTest {
                         "httpMethod", "POST",
                         "protectableMethod", "io.contexa.example.BusinessOperations.exportDocuments")))
                 .build();
-        when(eventEnricher.getTargetResource(event)).thenReturn(Optional.of("/api/projects/GB-500/exports"));
+        when(eventEnricher.getTargetResource(any(SecurityEvent.class))).thenReturn(Optional.of("/api/projects/GB-500/exports"));
         when(unifiedVectorService.searchSimilar(any(SearchRequest.class))).thenReturn(List.of());
         when(promptContextAuthorizationService.authorize(
                 any(SecurityEvent.class),
@@ -1291,7 +1291,7 @@ class AbstractTieredStrategyTest {
                         "httpMethod", "POST",
                         "protectableResourceUrl", "/api/projects/{projectKey}/exports")))
                 .build();
-        when(eventEnricher.getTargetResource(event)).thenReturn(Optional.of("/api/projects/GB-500/exports"));
+        when(eventEnricher.getTargetResource(any(SecurityEvent.class))).thenReturn(Optional.of("/api/projects/GB-500/exports"));
         when(unifiedVectorService.searchSimilar(any(SearchRequest.class))).thenReturn(List.of());
         when(promptContextAuthorizationService.authorize(
                 any(SecurityEvent.class),
@@ -1330,7 +1330,7 @@ class AbstractTieredStrategyTest {
                         "httpMethod", "GET",
                         "resourceFamily", "PUBLIC_RELEASES")))
                 .build();
-        when(eventEnricher.getTargetResource(event)).thenReturn(Optional.of("/api/releases/R-1"));
+        when(eventEnricher.getTargetResource(any(SecurityEvent.class))).thenReturn(Optional.of("/api/releases/R-1"));
         when(unifiedVectorService.searchSimilar(any(SearchRequest.class))).thenReturn(List.of());
         when(promptContextAuthorizationService.authorize(
                 any(SecurityEvent.class),
@@ -1853,7 +1853,7 @@ class AbstractTieredStrategyTest {
                         "resourceId", "ops#exportDocuments",
                         "httpMethod", "POST")))
                 .build();
-        when(eventEnricher.getTargetResource(event)).thenReturn(Optional.of("/api/projects/GB-500/exports"));
+        when(eventEnricher.getTargetResource(any(SecurityEvent.class))).thenReturn(Optional.of("/api/projects/GB-500/exports"));
         // The store evaluates the very filter the strategy built.
         when(unifiedVectorService.searchSimilar(any(SearchRequest.class)))
                 .thenAnswer(invocation -> store.similaritySearch((SearchRequest) invocation.getArgument(0)));
@@ -1901,7 +1901,7 @@ class AbstractTieredStrategyTest {
                         "resourceId", "ops#exportDocuments",
                         "httpMethod", "POST")))
                 .build();
-        when(eventEnricher.getTargetResource(event)).thenReturn(Optional.of("/api/projects/GB-500/exports"));
+        when(eventEnricher.getTargetResource(any(SecurityEvent.class))).thenReturn(Optional.of("/api/projects/GB-500/exports"));
         when(unifiedVectorService.searchSimilar(any(SearchRequest.class)))
                 .thenAnswer(invocation -> store.similaritySearch((SearchRequest) invocation.getArgument(0)));
         when(promptContextAuthorizationService.authorize(
@@ -1935,7 +1935,7 @@ class AbstractTieredStrategyTest {
                 .userId("adm-a")
                 .metadata(new LinkedHashMap<>(Map.of("organizationId", "demo-org", "httpMethod", "POST")))
                 .build();
-        when(eventEnricher.getTargetResource(event)).thenReturn(Optional.of("/api/projects/GB-500/exports"));
+        when(eventEnricher.getTargetResource(any(SecurityEvent.class))).thenReturn(Optional.of("/api/projects/GB-500/exports"));
         when(unifiedVectorService.searchSimilar(any(SearchRequest.class))).thenReturn(List.of());
 
         strategy.callSearchRelatedContextBase(event, 5, 0.0d);
@@ -2710,7 +2710,7 @@ class AbstractTieredStrategyTest {
                         "resourceId", "resource-001",
                         "httpMethod", "GET")))
                 .build();
-        when(eventEnricher.getTargetResource(event)).thenReturn(Optional.of("/api/documents/resource-001"));
+        when(eventEnricher.getTargetResource(any(SecurityEvent.class))).thenReturn(Optional.of("/api/documents/resource-001"));
         return event;
     }
 
