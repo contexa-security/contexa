@@ -54,7 +54,8 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-kafka'
 }
 
-// The boot jar is the standalone Contexa platform image (PostgreSQL + Ollama, see the repository Dockerfile).
+// The boot jar is the standalone Contexa platform image (PostgreSQL, the Contexa model behind its OpenAI API and Ollama, see
+// the repository Dockerfile).
 // Dependencies declared in 'standaloneImage' are bundled into the boot jar only. Library consumers resolve the
 // published api/implementation dependencies and keep choosing their own Spring AI provider.
 configurations {
@@ -79,6 +80,7 @@ configurations {
 
 dependencies {
     standaloneImage 'org.springframework.boot:spring-boot-starter-security'
+    standaloneImage 'org.springframework.ai:spring-ai-starter-model-openai'
     standaloneImage 'org.springframework.ai:spring-ai-starter-model-ollama'
     standaloneImage 'io.opentelemetry:opentelemetry-api'
     standaloneImage 'io.opentelemetry:opentelemetry-sdk'

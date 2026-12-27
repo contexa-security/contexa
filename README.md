@@ -71,7 +71,7 @@ For an asynchronous method the request path only reads the stored decision and d
 
 ## Get started
 
-**You need:** Java 17+, Spring Boot **4.x** (any 4.x line; Spring Boot 3 does not start, and Spring Boot 5 is not supported yet; neither are Spring AOT processing and native images), a PostgreSQL database with the pgvector extension that is dedicated to Contexa, and an AI model for chat and for embeddings: a local [Ollama](https://ollama.com), or OpenAI. Chat can also run on [the Contexa model](#the-contexa-model) on your own graphics card, with Ollama for the embeddings, or on Anthropic, with OpenAI or Ollama for the embeddings.
+**You need:** Java 17+, Spring Boot **4.x** (any 4.x line; Spring Boot 3 does not start, and Spring Boot 5 is not supported yet; neither are Spring AOT processing and native images), a PostgreSQL database with the pgvector extension that is dedicated to Contexa, and an AI model for chat and for embeddings: [the Contexa model](#the-contexa-model) on your own graphics card, with a local [Ollama](https://ollama.com) for the embeddings. Without such a card, a general model in Ollama, or OpenAI, serves both; Anthropic can serve chat, with OpenAI or Ollama for the embeddings.
 
 ### Fastest: the CLI
 
@@ -104,7 +104,8 @@ dependencies {
     implementation 'ai.ctxa:spring-boot-starter-contexa:0.4.0'
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation platform('org.springframework.ai:spring-ai-bom:2.1.0')
-    implementation 'org.springframework.ai:spring-ai-starter-model-ollama'
+    implementation 'org.springframework.ai:spring-ai-starter-model-openai'    // the Contexa model: its server speaks the OpenAI API
+    implementation 'org.springframework.ai:spring-ai-starter-model-ollama'    // the embeddings
     implementation 'org.springframework.ai:spring-ai-starter-vector-store-pgvector'
 }
 ```
@@ -136,6 +137,10 @@ dependencies {
     </dependency>
     <dependency>
         <groupId>org.springframework.ai</groupId>
+        <artifactId>spring-ai-starter-model-openai</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.ai</groupId>
         <artifactId>spring-ai-starter-model-ollama</artifactId>
     </dependency>
     <dependency>
@@ -159,22 +164,23 @@ public class MyApplication {
 }
 ```
 
-**3. Configure.** Contexa needs a database of its own (it creates its tables there at the first start) and an AI model. Pull the Ollama models first: `ollama pull qwen3:8b` and `ollama pull mxbai-embed-large`.
+**3. Configure.** Contexa needs a database of its own (it creates its tables there at the first start) and an AI model. This example uses the Contexa model and the embedding model at the addresses where `contexa model install` starts them; the command runs once for a computer, in any Spring Boot project. On a card of 16 GB or more the embeddings are at port `11434`.
 
 ```yaml
 contexa:
   security:
     zerotrust:
       mode: SHADOW             # analyze and record decisions without applying them
-    plane:
-      llm-timeout:
-        provider-call-timeout-ms: 120000   # allow local 8B reasoning models to finish cold/first calls
     tiered:
+      llm:
+        layer1:
+          model: contexa-l1    # the name the model server gives the model
+        layer2:
+          model: contexa-l1
       layer1:
-        timeout:
-          llm-ms: 120000                   # allow local 8B reasoning models to complete Layer 1 analysis
+        open-ai-reasoning-effort: ''   # the model server takes a reasoning effort as the request to think first
       layer2:
-        timeout-ms: 120000                 # allow local 8B reasoning models to complete Layer 2 analysis
+        open-ai-reasoning-effort: ''
   datasource:                  # the dedicated Contexa database, not your application's
     url: jdbc:postgresql://localhost:5432/contexa
     username: contexa
@@ -183,21 +189,35 @@ contexa:
     selection:
       chat:
         mode: dynamic-priority
-        priority: ollama
+        priority: openai       # the connection to the model server below
       embedding:
         mode: fixed
         priority: ollama
-    chat:
-      ollama:
-        base-url: http://127.0.0.1:11434
-        model: qwen3:8b
+    model-capabilities:
+      openai:
+        max-completion-token-patterns: contexa-.*
+    gate:
+      servers:
+        contexa-model:
+          base-url: http://127.0.0.1:18100/v1
+          max-concurrent: 4    # the requests the model server takes at once
+          one-model-at-a-time: false
     embedding:
       ollama:
-        model: mxbai-embed-large
-    model-capabilities:
-      ollama:
-        context-length: 8192   # fits 8 GB GPU VRAM; Contexa expands automatically when a prompt needs more
+        dedicated-runtime-enabled: true
+        base-url: http://127.0.0.1:52434
+        model: bge-m3
+spring:
+  ai:
+    openai:
+      base-url: http://127.0.0.1:18100/v1
+      api-key: contexa-local   # the local model server checks no key
+      chat:
+        options:
+          model: contexa-l1
 ```
+
+For OpenAI, Anthropic or a general model in Ollama, see [AI model settings](https://docs.ctxa.ai/en/docs/install/configuration/ai).
 
 **4. Protect a method.**
 

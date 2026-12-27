@@ -7,7 +7,10 @@
 #   Distributed mode (PostgreSQL + Ollama + Redis + Kafka):
 #     docker compose --profile distributed up
 #
-#   Standalone Contexa application image (PostgreSQL + Ollama only):
+#   Standalone Contexa application image (PostgreSQL + Ollama, and the Contexa model on this computer):
+#     contexa model install                                     (in any Spring Boot project, starts the model at port 18100)
+#     docker compose up -d ollama
+#     docker compose exec ollama ollama pull bge-m3             (the embedding model)
 #     docker compose --profile app up
 
 services:
@@ -79,19 +82,26 @@ services:
       CONTEXA_DATASOURCE_URL: jdbc:postgresql://postgres:5432/contexa
       CONTEXA_DATASOURCE_USERNAME: contexa
       CONTEXA_DATASOURCE_PASSWORD: ${CONTEXA_DB_PASSWORD:-contexa1234!@#}
-      # Ollama chat and embedding runtime (pull the models first, see README "Start infrastructure").
-      CONTEXA_LLM_SELECTION_CHAT_PRIORITY: ollama
+      # The Contexa model decides (contexa model install starts its server on the host), Ollama makes the embeddings.
+      CONTEXA_LLM_SELECTION_CHAT_PRIORITY: openai
       CONTEXA_LLM_SELECTION_EMBEDDING_PRIORITY: ollama
-      CONTEXA_LLM_CHAT_OLLAMA_BASE_URL: http://ollama:11434
-      CONTEXA_LLM_CHAT_OLLAMA_MODEL: qwen3:8b
-      CONTEXA_LLM_EMBEDDING_OLLAMA_MODEL: mxbai-embed-large
-      CONTEXA_LLM_MODEL_CAPABILITIES_OLLAMA_CONTEXT_LENGTH: ${CONTEXA_OLLAMA_CONTEXT_LENGTH:-8192}
-      CONTEXA_SECURITY_PLANE_LLM_TIMEOUT_PROVIDER_CALL_TIMEOUT_MS: ${CONTEXA_LLM_PROVIDER_TIMEOUT_MS:-120000}
-      CONTEXA_SECURITY_TIERED_LAYER1_TIMEOUT_LLM_MS: ${CONTEXA_LAYER1_LLM_TIMEOUT_MS:-120000}
-      CONTEXA_SECURITY_TIERED_LAYER2_TIMEOUT_MS: ${CONTEXA_LAYER2_TIMEOUT_MS:-120000}
-      SPRING_AI_OLLAMA_BASE_URL: http://ollama:11434
-      SPRING_AI_OLLAMA_CHAT_MODEL: qwen3:8b
-      SPRING_AI_OLLAMA_EMBEDDING_MODEL: mxbai-embed-large
+      SPRING_AI_OPENAI_BASE_URL: ${CONTEXA_DEDICATED_LLM_URL:-http://host.docker.internal:18100}/v1
+      SPRING_AI_OPENAI_API_KEY: ${CONTEXA_DEDICATED_LLM_API_KEY:-contexa-local}
+      SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL: contexa-l1
+      CONTEXA_LLM_MODELCAPABILITIES_OPENAI_MAXCOMPLETIONTOKENPATTERNS: contexa-.*
+      CONTEXA_LLM_GATE_SERVERS_CONTEXA_BASEURL: ${CONTEXA_DEDICATED_LLM_URL:-http://host.docker.internal:18100}/v1
+      CONTEXA_LLM_GATE_SERVERS_CONTEXA_MAXCONCURRENT: 4
+      CONTEXA_LLM_GATE_SERVERS_CONTEXA_ONEMODELATATIME: "false"
+      CONTEXA_SECURITY_TIERED_LLM_LAYER1_MODEL: contexa-l1
+      CONTEXA_SECURITY_TIERED_LLM_LAYER2_MODEL: contexa-l1
+      # Sent empty: the model server takes a reasoning effort as the request to think before the answer.
+      CONTEXA_SECURITY_TIERED_LAYER1_OPENAIREASONINGEFFORT: ""
+      CONTEXA_SECURITY_TIERED_LAYER2_OPENAIREASONINGEFFORT: ""
+      CONTEXA_LLM_EMBEDDING_OLLAMA_DEDICATEDRUNTIMEENABLED: "true"
+      CONTEXA_LLM_EMBEDDING_OLLAMA_BASEURL: http://ollama:11434
+      CONTEXA_LLM_EMBEDDING_OLLAMA_MODEL: bge-m3
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8080:8080"
     networks:
