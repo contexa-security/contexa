@@ -198,8 +198,8 @@ public class PostprocessingStep implements PipelineStep {
                     aiResponse.withMetadata(PromptRuntimeTelemetrySupport.DRAWN_USER_PROMPT, drawn.getUserPrompt());
                 }
             }
-            // The explanations a v21 answer weighed and what it still said wrongly after its retry; the
-            // decision rule a v1.0 answer still broke after its retry, kept for a person's review; and
+            // The explanations the answer that was kept weighed and what it still says wrongly; the
+            // decision rule it breaks, kept for a person's review; and
             // what the response check found of the reason codes of the answer that was kept.
             for (String key : List.of(SecurityDecisionV21OutputInspector.HYPOTHESES,
                     SecurityDecisionV21OutputInspector.UNRESOLVED_FINDINGS,

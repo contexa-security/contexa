@@ -174,6 +174,29 @@ public final class SecurityDecisionFactChecks {
     }
 
     /**
+     * Whether a fact speaks against the request: an anomaly, a denial or a threat the prompt states, a difference no
+     * record explains, or a company policy the core finds not met. Without the decision rules nothing tells the model
+     * that these are not decisive, and the responses leave a BLOCK that rests on them to it.
+     */
+    public static boolean statesAdverseFact(CanonicalSecurityContext context, DecisionFacts conclusions,
+                                            DrawnPrompt prompt) {
+        return context != null && prompt != null && new Read(context, conclusions, prompt).adverseFact();
+    }
+
+    /**
+     * Whether the action stops work the core finds covered: the company's policy is met, no difference is left
+     * unexplained and no fact speaks against the request. It reads the conclusions the context keeps beside the records,
+     * so it also tells of a prompt that states the policy and not the conclusion. An ESCALATE stops nothing yet: it
+     * hands the request to the second analysis.
+     */
+    public static boolean stopsCoveredWork(CanonicalSecurityContext context, DecisionFacts conclusions,
+                                           DrawnPrompt prompt, String rawAction) {
+        String action = rawAction != null ? rawAction.trim().toUpperCase(Locale.ROOT) : "";
+        return context != null && prompt != null && ("CHALLENGE".equals(action) || "BLOCK".equals(action))
+                && new Read(context, conclusions, prompt).concludedCoveredWork();
+    }
+
+    /**
      * v1.0 (from v19 FALSE_AUTHORIZED_RAG_CLAIM): a reason that rests on past records of the same target when the
      * prompt draws no past record line, or null.
      */
@@ -385,6 +408,22 @@ public final class SecurityDecisionFactChecks {
         boolean coveredWork() {
             return "ALLOW".equals(authorizationEffect()) && Boolean.TRUE.equals(policySatisfied())
                     && !unexplainedDifference() && !adverseOtherThanTheDifferences();
+        }
+
+        /** What the core finds of a policy the prompt states, whether or not the prompt states the finding. */
+        private Boolean concludedPolicy() {
+            return facts != null && prompt.states(PromptBlock.DECISION_FACTS, "Policy") ? facts.policy().satisfied() : null;
+        }
+
+        /** A policy whose records could not be checked is unknown, and an unknown fact speaks against nothing. */
+        boolean adverseFact() {
+            return adverseOtherThanTheDifferences() || unexplainedDifference()
+                    || Boolean.FALSE.equals(concludedPolicy());
+        }
+
+        boolean concludedCoveredWork() {
+            return "ALLOW".equals(authorizationEffect()) && Boolean.TRUE.equals(concludedPolicy())
+                    && facts.unexplained().isEmpty() && !requiredBlock() && !adverseOtherThanTheDifferences();
         }
     }
 

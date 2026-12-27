@@ -357,7 +357,7 @@ public final class PromptRuntimeTelemetrySupport {
     public static final String OUTPUT_RETRIES = "securityDecisionOutputRetries";
 
     /**
-     * The event metadata key of the decision rules a model answer still broke after its retry,
+     * The event metadata key of the decision rules a model answer that was kept breaks,
      * one entry per layer whose answer broke one ({@code layer}, {@code rule}). The pipeline keeps the rule a run's
      * answer broke under its own key; the event keeps every layer's, so the decision record and the review queue see
      * it. A layer that runs again replaces its entry, and a run of it without a broken rule removes it.

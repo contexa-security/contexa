@@ -19,6 +19,18 @@ The format is based on Keep a Changelog and the project follows semantic version
   functions stay open. A restriction already in force still answers, and an action the application chose for a failed
   analysis, such as `BLOCK`, still applies. Asynchronous methods and agents are answered as before.
   **Check:** a client that expects `401` there has to expect `503`.
+- **A `BLOCK` that rests on a fact against the request is no longer asked again.** The product prompt leaves such a
+  `BLOCK` to the model, for example when no approval covers the work, a difference from the usual is unexplained or a
+  threat matches, yet the answer was sent back as one that broke the output contract. The answer is now kept at once, with
+  one model call less, and the decision still waits in the review queue. A `BLOCK` with no such fact is asked again as
+  before, and so is every `BLOCK` with a prompt version that includes the decision rules.
+
+### Added
+
+- **Work that meets the company's rule and that the model stopped is now marked.** When the approval, ticket or exception
+  a rule asks for holds, nothing speaks against the request and the model still answered `CHALLENGE` or `BLOCK`, the
+  decision says so on its detail screen and waits in the review queue. The action itself is not changed.
+  **Check:** the review queue can hold more decisions than before, since a `CHALLENGE` of such work was not listed.
 
 ## [0.4.0] - 2026-12-27
 
