@@ -124,19 +124,23 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("An analysis timeout and an analysis-required response stay as before")
-    void theOtherPendingAnswersStayAsTheyWere() {
+    @DisplayName("A request without a decision is told when to try again; an analysis timeout stays as before")
+    void aRequestWithoutADecisionIsToldWhenToTryAgain() {
         ZeroTrustExceptionHandler handler = new ZeroTrustExceptionHandler();
+        MockHttpServletResponse timeoutResponse = new MockHttpServletResponse();
 
         ResponseEntity<ZeroTrustErrorResponse> timeout = handler.handleZeroTrustDenied(
-                ZeroTrustAccessDeniedException.analysisTimeout("PaymentService.process", 3000), request, response);
+                ZeroTrustAccessDeniedException.analysisTimeout("PaymentService.process", 3000), request, timeoutResponse);
         ResponseEntity<ZeroTrustErrorResponse> required = handler.handleZeroTrustDenied(
                 ZeroTrustAccessDeniedException.analysisRequired("PaymentService.process"), request, response);
 
+        assertThat(required.getStatusCode().value()).isEqualTo(503);
+        assertThat(required.getBody().getCode()).isEqualTo("ZERO_TRUST_PENDING_ANALYSIS");
+        assertThat(required.getBody().getMfaUrl()).as("no step-up answers it").isNull();
+        assertThat(response.getHeader("Retry-After")).isEqualTo("10");
         assertThat(timeout.getStatusCode().value()).isEqualTo(408);
         assertThat(timeout.getBody().getCode()).isEqualTo("ZERO_TRUST_PENDING_ANALYSIS");
-        assertThat(required.getStatusCode().value()).isEqualTo(503);
-        assertThat(response.getHeader("Retry-After")).isNull();
+        assertThat(timeoutResponse.getHeader("Retry-After")).isNull();
     }
 
     @Test

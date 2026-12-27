@@ -6,6 +6,20 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ## [Unreleased]
 
+### Changed
+
+- **The platform image can run on the Contexa model.** It now carries the OpenAI client that the server of the model speaks
+  to, and the `contexa-app` service of `docker-compose.yml` is set up for the model and for `bge-m3` in Ollama. An image
+  that is set up for Ollama alone starts as before.
+  **Check:** if you run that service on a general model, keep the `environment` values it had before.
+- **A `sync = true` method no longer asks for a step-up when no model decided the request.** When the model did not answer
+  in time, there was no room to analyze or the analysis failed, a person was answered `401` and sent to MFA, and passing it
+  ended nothing: the next call was decided anew and asked again. The request is now refused with
+  `503 ZERO_TRUST_PENDING_ANALYSIS` and `Retry-After: 10`, and nothing is kept on the user, so the application's other
+  functions stay open. A restriction already in force still answers, and an action the application chose for a failed
+  analysis, such as `BLOCK`, still applies. Asynchronous methods and agents are answered as before.
+  **Check:** a client that expects `401` there has to expect `503`.
+
 ## [0.4.0] - 2026-12-27
 
 ### Fixed

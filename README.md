@@ -71,7 +71,7 @@ For an asynchronous method the request path only reads the stored decision and d
 
 ## Get started
 
-**You need:** Java 17+, Spring Boot **4.x** (any 4.x line; Spring Boot 3 does not start, and Spring Boot 5 is not supported yet; neither are Spring AOT processing and native images), a PostgreSQL database with the pgvector extension that is dedicated to Contexa, and an AI model. The model made for the decisions of Contexa, [contexa/contexa-community-4b](https://huggingface.co/contexa/contexa-community-4b), runs on your own computer or server with an NVIDIA graphics card of 8 GB or more, with a local [Ollama](https://ollama.com) for the embeddings. OpenAI, or Anthropic with OpenAI or Ollama for the embeddings, serves where there is no such card.
+**You need:** Java 17+, Spring Boot **4.x** (any 4.x line; Spring Boot 3 does not start, and Spring Boot 5 is not supported yet; neither are Spring AOT processing and native images), a PostgreSQL database with the pgvector extension that is dedicated to Contexa, and an AI model for chat and for embeddings: [the Contexa model](#the-contexa-model) on your own graphics card, with a local [Ollama](https://ollama.com) for the embeddings. Without such a card, a general model in Ollama, or OpenAI, serves both; Anthropic can serve chat, with OpenAI or Ollama for the embeddings.
 
 ### Fastest: the CLI
 
@@ -83,6 +83,17 @@ contexa init
 ```
 
 [`contexa init`](https://github.com/contexa-security/contexa-cli) asks which AI model to use, prepares a local PostgreSQL with pgvector and the model, adds the dependencies, `@EnableAISecurity` and the settings to your project, checks that everything resolves, and offers to start the application. `contexa reset` undoes it.
+
+### The Contexa model
+
+Contexa publishes a model trained for its decisions, [contexa/contexa-community-4b](https://huggingface.co/contexa/contexa-community-4b). It runs on your own computer or server, so no request data leaves it. With an NVIDIA graphics card of 8 GB or more and Docker, or an Apple Silicon Mac with 16 GB or more and Ollama, one command in your project installs it, starts the model server and writes the settings:
+
+```bash
+contexa model install
+contexa model verify
+```
+
+If a condition is not met, the command names it and changes nothing. Use inside your own company, business use included, is free of charge under the [PolyForm Internal Use License 1.0.0](https://polyformproject.org/licenses/internal-use/1.0.0); Contexa itself is under the Apache License 2.0. Details: [Installing and managing the Contexa model](https://docs.ctxa.ai/en/docs/install/installation-guide#cli-model).
 
 ### By hand
 

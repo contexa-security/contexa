@@ -147,6 +147,41 @@ class SecurityDecisionEnforcementHandlerTest {
         verify(blockingSignalBroadcaster).registerBlockAndAwait("user-1");
     }
 
+    private static SecurityEventContext challengeWithoutAModel(Map<String, Object> facts) {
+        SecurityEvent event = SecurityEvent.builder().userId("alice").build();
+        facts.forEach(event::addMetadata);
+        SecurityEventContext context = SecurityEventContext.builder().securityEvent(event).build();
+        context.addMetadata("processingResult", ProcessingResult.builder()
+                .success(true)
+                .action(ZeroTrustAction.CHALLENGE.name())
+                .llmDecisionPresent(false)
+                .build());
+        return context;
+    }
+
+    @Test
+    @DisplayName("A synchronous request no model decided is recorded as undecided and restricts nobody")
+    void aSynchronousRequestNoModelDecidedRestrictsNobody() {
+        SecurityEventContext context = challengeWithoutAModel(Map.of("protectableSync", true));
+
+        assertThat(handler.handle(context)).isTrue();
+
+        assertThat(context.getSecurityEvent().getMetadata()).containsEntry("runtimeEnforcementMode", "ENFORCE");
+        verify(actionRepository, never()).writeFinalAction(anyString(), any(ZeroTrustAction.class), anyMap());
+        verify(aiSecurityDecisionObservationWriter).recordDecision(any(), any(), eq(ZeroTrustAction.PENDING_ANALYSIS));
+    }
+
+    @Test
+    @DisplayName("Without a model an asynchronous request and an agent's keep their CHALLENGE")
+    void withoutAModelAnAsynchronousRequestAndAnAgentsKeepTheirChallenge() {
+        assertThat(handler.handle(challengeWithoutAModel(Map.of("protectableSync", false)))).isTrue();
+        verify(actionRepository).writeFinalAction(eq("alice"), eq(ZeroTrustAction.CHALLENGE), anyMap());
+
+        assertThat(handler.handle(challengeWithoutAModel(Map.of("protectableSync", true,
+                "executionSubjectKind", "DELEGATED_AGENT", "agentId", "report-agent")))).isTrue();
+        verify(actionRepository).writeFinalAction(eq("alice::agent::report-agent"), eq(ZeroTrustAction.CHALLENGE), anyMap());
+    }
+
     @Test
     @DisplayName("An agent's decision for a person is kept under the agent's key, never the person's")
     void anAgentsBlockForAPersonIsKeptUnderTheAgentsKey() {

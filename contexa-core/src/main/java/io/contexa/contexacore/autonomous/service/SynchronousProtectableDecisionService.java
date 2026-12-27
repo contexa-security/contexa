@@ -348,9 +348,10 @@ public class SynchronousProtectableDecisionService {
 
     /**
      * The answer to a synchronous request whose verdict did not come in time: it is not let through without one, an
-     * ALLOW of an earlier request says nothing of it, and a stricter decision that landed meanwhile answers it. The
-     * answer is this request's: nothing is stored, the analysis still decides. An agent is told the engine is busy, as
-     * it is when the flights have no place for it.
+     * ALLOW of an earlier request says nothing of it, and a restriction in force answers it. Otherwise it is undecided
+     * ({@link UndecidedRequest}): no step-up is asked of a user nobody had a doubt about. The answer is this request's:
+     * nothing is stored, the analysis still decides. An agent is told the engine is busy, as it is when the flights have
+     * no place for it.
      */
     private SyncDecisionResult withoutAVerdict(ZeroTrustSpringEvent event, String userId, String contextBindingHash) {
         actionRepository.invalidateRequestCache();
@@ -364,7 +365,9 @@ public class SynchronousProtectableDecisionService {
             throw ZeroTrustAccessDeniedException.analysisBusy(event.getResource(),
                     (int) Math.max(1, decisionWait.toSeconds()));
         }
-        return new SyncDecisionResult(event, contextBindingHash, restricted ? inForce : ZeroTrustAction.CHALLENGE,
+        ZeroTrustAction undecided = UndecidedRequest.canBe(event.getPayload()) && inForce != ZeroTrustAction.CHALLENGE
+                ? ZeroTrustAction.PENDING_ANALYSIS : ZeroTrustAction.CHALLENGE;
+        return new SyncDecisionResult(event, contextBindingHash, restricted ? inForce : undecided,
                 actionRepository.getAnalysisData(decisionKey(event, userId)), null);
     }
 
@@ -1018,7 +1021,8 @@ public class SynchronousProtectableDecisionService {
         }
         actionRepository.invalidateRequestCache();
         ZeroTrustAction stored = currentAction(event, userId, contextBindingHash);
-        ZeroTrustAction processingAction = processingAction(processingResult);
+        ZeroTrustAction processingAction = UndecidedRequest.is(event.getPayload(), processingResult)
+                ? ZeroTrustAction.PENDING_ANALYSIS : processingAction(processingResult);
         if (processingAction == null) {
             return confirmed(event, stored);
         }
