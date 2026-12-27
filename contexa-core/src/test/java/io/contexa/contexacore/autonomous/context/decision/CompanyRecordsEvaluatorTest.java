@@ -302,6 +302,48 @@ class CompanyRecordsEvaluatorTest {
     }
 
     @Test
+    @DisplayName("A valid ticket of the kind the rule names stands for the approval the rule asks for")
+    void aValidTicketStandsForTheApprovalWhereTheRuleTakesIt() {
+        CompanyPolicy access = CompanyPolicy.builder().policyId("DOCUMENT_ACCESS").requirement("APPROVAL")
+                .requiredTicketKind("CHANGE")
+                .exceptions(new ArrayList<>(List.of(PolicyException.builder().kind("ASSIGNED").build(),
+                        PolicyException.builder().kind("TICKET").build()))).build();
+        TicketRecord change = TicketRecord.builder().ticketId("TCK-2").kind("CHANGE").target("GB-500").hostCovers(true)
+                .validFrom(AT.minus(Duration.ofHours(1))).validUntil(AT.plus(Duration.ofHours(1))).build();
+
+        CompanyRecordsEvaluator.Evaluation covered = evaluate(profile(List.of(), List.of(change), access),
+                request(null, List.of()));
+        assertThat(covered.policy().describe()).isEqualTo("yes — ticket TCK-2 covers GB-500");
+        assertThat(covered.policy().recordIds()).containsExactly("TCK-2");
+        assertThat(covered.covering()).get().extracting(RecordCheck::recordId).isEqualTo("TCK-2");
+
+        // An approval that cannot be counted leaves the rule open, and the ticket closes it.
+        assertThat(evaluate(profile(List.of(approval("APR-1", 20).build()), List.of(change), access),
+                request(null, List.of())).policy().satisfied()).isTrue();
+
+        TicketRecord incident = TicketRecord.builder().ticketId("TCK-1").kind("INCIDENT").target("GB-500")
+                .hostCovers(true).build();
+        change.setValidUntil(AT.minus(Duration.ofMinutes(1)));
+        for (List<TicketRecord> none : List.of(List.of(change), List.of(incident), List.<TicketRecord>of())) {
+            CompanyRecordsEvaluator.Evaluation uncovered = evaluate(profile(List.of(), none, access),
+                    request(null, List.of()));
+            assertThat(uncovered.policy().satisfied()).isFalse();
+            assertThat(uncovered.policy().reason()).isEqualTo(PolicyReason.NO_RECORD);
+            assertThat(uncovered.covering()).isEmpty();
+        }
+
+        FrictionProfile notLookedUp = profile(List.of(), List.of(), access);
+        notLookedUp.setCheckedRecordKinds(new ArrayList<>(List.of("ASSIGNMENT", "APPROVAL")));
+        assertThat(evaluate(notLookedUp, request(null, List.of())).policy().describe())
+                .isEqualTo("unknown — not known: tickets were not looked up");
+        // The same ticket covers nothing under a rule that does not take it.
+        change.setValidUntil(AT.plus(Duration.ofHours(1)));
+        access.getExceptions().remove(1);
+        assertThat(evaluate(profile(List.of(), List.of(change), access), request(null, List.of())).covering())
+                .isEmpty();
+    }
+
+    @Test
     @DisplayName("A policy the engine cannot read leaves the satisfaction unknown")
     void aPolicyTheEngineCannotReadLeavesTheSatisfactionUnknown() {
         CompanyPolicy unread = CompanyPolicy.builder().policyId("LEGAL_HOLD").requirement("TWO_PERSON_REVIEW").build();

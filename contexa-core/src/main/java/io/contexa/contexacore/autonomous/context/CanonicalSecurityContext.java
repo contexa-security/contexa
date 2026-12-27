@@ -737,7 +737,8 @@ public class CanonicalSecurityContext {
 
     /**
      * An exception of a company rule: ASSIGNED (assigned to the target, up to {@link #limit} items when set),
-     * ACCOUNT_MANAGER, RECENT_WORK (access within the last {@link #limit} days), or TICKET_WHILE_ON_CALL.
+     * ACCOUNT_MANAGER, RECENT_WORK (access within the last {@link #limit} days), TICKET (a ticket that covers the
+     * request), or TICKET_WHILE_ON_CALL.
      */
     @Data
     @Builder

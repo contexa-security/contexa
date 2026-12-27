@@ -180,13 +180,14 @@ public record CompanyRecordSet(List<Person> people, List<String> sources, List<A
      * @param statement          the rule in the company's own words. The decision prompt carries it beside the parts
      *                           below, up to 600 characters, from its product version v1.2.0 on
      * @param requirement       what covers a request under the rule: APPROVAL, or TICKET
-     * @param requiredTicketKind the ticket kind the rule needs (CHANGE); null for any
+     * @param requiredTicketKind the kind (CHANGE) of the ticket the rule needs, or takes as its exception; null for any
      * @param actions            the actions it covers; empty for every action
      * @param categories         the resource categories it covers ({@code @Protectable(category = ...)}); empty for
      *                           every category
      * @param exceptions         when it needs no covering record: ASSIGNED (up to {@code limit} items when set),
      *                           ACCOUNT_MANAGER, RECENT_WORK (work on the target within {@code limit} days),
-     *                           TICKET_WHILE_ON_CALL
+     *                           TICKET (a ticket that covers the request), TICKET_WHILE_ON_CALL (one that covers it
+     *                           while the person is on call)
      * @param records            the record kinds a request under the rule is checked against; empty for those its
      *                           requirement and exceptions name, with TRAVEL
      * @param historyDays        the days of work history shown for a request under the rule; null for the

@@ -226,6 +226,49 @@ class CompanyRecordsContextProviderTest {
                 .isEqualTo(CompanyRecordsContextProvider.EXTERNAL_ZONE);
     }
 
+    @Test
+    @DisplayName("A ticket of the kind the rule names exempts a print from its approval; one of another kind does not")
+    void aTicketOfTheKindTheRuleNamesExemptsFromTheApproval() {
+        Ticket incident = printTicket("TCK-1", "INCIDENT", AT.plus(Duration.ofHours(4)));
+        Ticket change = printTicket("TCK-2", "CHANGE", AT.plus(Duration.ofHours(4)));
+        Ticket ended = printTicket("TCK-3", "CHANGE", AT.minus(Duration.ofMinutes(5)));
+
+        FrictionProfile profile = print(List.of(incident, change));
+
+        assertThat(profile.getCheckedRecordKinds()).contains("APPROVAL", "TICKET");
+        assertThat(profile.getTicketRecords()).extracting(CanonicalSecurityContext.TicketRecord::getTicketId)
+                .containsExactly("TCK-2");
+        assertThat(profile.getPolicies().get(0).getHostRequires()).isFalse();
+        assertThat(profile.getApprovalRequired()).isFalse();
+        assertThat(profile.getApprovalMissing()).isFalse();
+
+        for (List<Ticket> none : List.of(List.of(incident), List.of(ended), List.<Ticket>of())) {
+            FrictionProfile required = print(none);
+            assertThat(required.getPolicies().get(0).getHostRequires()).as("%s", none).isTrue();
+            assertThat(required.getApprovalMissing()).as("%s", none).isTrue();
+        }
+    }
+
+    private FrictionProfile print(List<Ticket> tickets) {
+        InMemoryCompanyRecordStore records = new InMemoryCompanyRecordStore();
+        records.put(null, new CompanyRecordSet(null, List.of("APPROVAL", "TICKET"), null, null, null, null, null, null,
+                null, List.of(new Policy("PRINT_APPROVAL", "A print needs an approval or a change ticket.", "APPROVAL",
+                "CHANGE", List.of("EXPORT"), List.of("PROJECT_DOCUMENTS"),
+                List.of(new Policy.Rule("TICKET", null)), null, null)), null), "integration", AT.minusSeconds(3600));
+        records.put(null, new CompanyRecordSet(List.of(new Person(ALICE, "eng-k", null)), null, null, null, tickets,
+                null, null, null, null, null, null), "integration", AT.minusSeconds(3600));
+        CanonicalSecurityContext context = new CanonicalSecurityContext();
+        SecurityEvent event = export(ALICE, "HX-310", 10, OFFICE_IP);
+        context.setResource(resource(event));
+        new CompanyRecordsContextProvider(records).enrich(event, context);
+        return context.getFrictionProfile();
+    }
+
+    private static Ticket printTicket(String id, String kind, Instant until) {
+        return new Ticket(id, ALICE, kind, "pm-11", "HX-310", "DOCUMENT_REVISION", List.of("EXPORT"), "APPROVED",
+                AT.minus(Duration.ofHours(1)), until, null, null);
+    }
+
     /** A trip to a company site is read on that site's company network, and the zone stays the company's. */
     @Test
     @DisplayName("Trips are read on a company network too: a trip holding that network is kept as a fact and the zone stays the company's")

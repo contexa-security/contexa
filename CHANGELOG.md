@@ -31,6 +31,10 @@ The format is based on Keep a Changelog and the project follows semantic version
   a rule asks for holds, nothing speaks against the request and the model still answered `CHALLENGE` or `BLOCK`, the
   decision says so on its detail screen and waits in the review queue. The action itself is not changed.
   **Check:** the review queue can hold more decisions than before, since a `CHALLENGE` of such work was not listed.
+- **A company rule can take a ticket in place of the approval it asks for.** The new exception `TICKET` holds when a ticket
+  covers the request, and `requiredTicketKind` limits it to one kind, for example `CHANGE`. Until now a rule asked for
+  either an approval or a ticket, so work under "an approval or a change ticket" was stated as breaking the rule although
+  its ticket was valid. Rules without the exception are checked as before.
 
 ## [0.4.0] - 2026-12-27
 

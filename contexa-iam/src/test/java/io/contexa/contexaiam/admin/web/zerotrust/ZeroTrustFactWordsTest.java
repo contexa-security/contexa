@@ -77,7 +77,8 @@ class ZeroTrustFactWordsTest {
         EVERY_KIND.put(DecisionFactsResolver.POLICY, "EXPORT_APPROVAL requires a covering approval (exceptions: assigned"
                 + " target up to 500 items; ticket while on call); company policy requires a covering CHANGE ticket"
                 + " (exceptions: assigned target; account manager; worked on the target in the last 14 days); P-9"
-                + " requires a covering record (SIGNOFF)");
+                + " requires a covering record (SIGNOFF); P-10 requires a covering approval (exceptions: covering ticket);"
+                + " P-11 requires a covering approval (exceptions: covering CHANGE ticket)");
         EVERY_KIND.put(DecisionFactsResolver.APPROVAL, "APR-1 by pm-11, APPROVED, PROJECT_TRANSFER, GB-500, up to 5,000"
                 + " items, used 120 before this request, valid 09-29 03:17..10-01 03:17 (from 24 h before to 24 h after"
                 + " this request), decided 09-29 03:10 (24 h before this request), pending lee, park, break-glass, the"
@@ -233,9 +234,11 @@ class ZeroTrustFactWordsTest {
         assertThat(korean.words(DecisionFactsResolver.POLICY, EVERY_KIND.get(DecisionFactsResolver.POLICY))).isEqualTo(
                 "\"export approval\" 정책: 이 일을 덮는 승인 필요 (예외: 담당 대상 최대 500건, 당직 중 티켓) · 회사 정책: 이"
                         + " 일을 덮는 change 티켓 필요 (예외: 담당 대상, 계정 담당자, 최근 14일 안에 이 대상을 작업함) · \"P-9\" 정책:"
-                        + " 이 일을 덮는 기록(signoff) 필요");
+                        + " 이 일을 덮는 기록(signoff) 필요 · \"P-10\" 정책: 이 일을 덮는 승인 필요 (예외: 이 일을 덮는 티켓) · \"P-11\""
+                        + " 정책: 이 일을 덮는 승인 필요 (예외: 이 일을 덮는 change 티켓)");
         assertThat(english.words(DecisionFactsResolver.POLICY, EVERY_KIND.get(DecisionFactsResolver.POLICY)))
-                .startsWith("policy \"export approval\" requires a covering approval");
+                .startsWith("policy \"export approval\" requires a covering approval")
+                .endsWith("requires a covering approval (exceptions: a covering change ticket)");
         assertThat(english.words(DecisionFactsResolver.DEVIATIONS_FROM_BASELINE,
                 EVERY_KIND.get(DecisionFactsResolver.DEVIATIONS_FROM_BASELINE))).isEqualTo("4 of 10 compared differ:"
                 + " Time of day 03:00 (seen 0 of 25) · Target projectKey (seen 0 of 25) · Resource class Critical (seen 0"
