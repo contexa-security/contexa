@@ -931,6 +931,12 @@ public class CoreAutonomousAutoConfiguration {
             public void leftOut(SecurityEvent event) {
                 queuedAgentEventRecheckProvider.ifAvailable(recheck -> recheck.leftOut(event));
             }
+
+            @Override
+            public boolean analysedOnItsOwn(SecurityEvent event) {
+                QueuedAgentEventRecheck recheck = queuedAgentEventRecheckProvider.getIfAvailable();
+                return recheck != null && recheck.analysedOnItsOwn(event);
+            }
         });
         agent.setAiSecurityDecisionObservationWriterSupplier(aiSecurityDecisionObservationWriterProvider::getIfAvailable);
         agent.setZeroTrustActionRepository(ShadowDecisionMemory.answersOf(shadowMemory.getIfAvailable(), zeroTrustActionRepository));

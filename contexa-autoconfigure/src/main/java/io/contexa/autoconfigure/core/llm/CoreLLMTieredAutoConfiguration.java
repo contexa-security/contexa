@@ -650,9 +650,13 @@ public class CoreLLMTieredAutoConfiguration {
             return model;
         }
 
+        /**
+         * The embedding model on the chat model's server, for a setup that names no server of its own for embeddings: beside
+         * the dedicated one it would be a second bean of the same model, on the server the embeddings were moved away from.
+         */
         @Bean(name = "contexaSharedOllamaEmbeddingModel", defaultCandidate = false)
         @ConditionalOnBean(name = "contexaOllamaChatApi")
-        @ConditionalOnMissingBean(name = "contexaSharedOllamaEmbeddingModel")
+        @ConditionalOnMissingBean(name = {"contexaSharedOllamaEmbeddingModel", "contexaDedicatedOllamaEmbeddingModel"})
         public OllamaEmbeddingModel contexaSharedOllamaEmbeddingModel(
                 @Qualifier("contexaOllamaChatApi") OllamaApi ollamaApi,
                 ObjectProvider<ObservationRegistry> observationRegistry,

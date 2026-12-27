@@ -93,6 +93,7 @@ import io.contexa.contexacore.autonomous.agent.AgentScopeStore;
 import io.contexa.contexacore.autonomous.agent.InMemoryAgentScopeStore;
 import io.contexa.contexaiam.agent.web.AgentConfirmationApiController;
 import io.contexa.contexaiam.agent.web.AgentConfirmationController;
+import io.contexa.contexaiam.agent.web.AgentNoticeWording;
 import io.contexa.contexaidentity.security.agent.OAuth2AgentConfirmationAuthorizer;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.OAuth2StateAdapter;
 import io.contexa.contexacore.autonomous.agent.AgentContainmentService;
@@ -541,8 +542,13 @@ public class IamAgentRegistryAutoConfiguration {
     @Bean(name = "contexaAgentStopController")
     @ConditionalOnMissingBean
     public AgentStopController agentStopController(AgentContainmentAdminService contexaAgentContainmentAdminService,
-                                                   MessageSource messageSource) {
-        return new AgentStopController(contexaAgentContainmentAdminService, messageSource);
+                                                   MessageSource messageSource,
+                                                   ObjectProvider<AgentConfirmationService> confirmations,
+                                                   ObjectProvider<AuditLogRepository> auditLogRepository) {
+        AgentStopController controller = new AgentStopController(contexaAgentContainmentAdminService, messageSource);
+        controller.setWording(new AgentNoticeWording(messageSource, confirmations.getIfAvailable(),
+                auditLogRepository.getIfAvailable()));
+        return controller;
     }
 
     @Bean(name = "contexaAgentStopApiController")
@@ -568,6 +574,8 @@ public class IamAgentRegistryAutoConfiguration {
         controller.setDelegations(delegations.getIfAvailable());
         controller.setDecisionRecords(auditLogRepository.getIfAvailable());
         controller.setNotices(contexaAgentNoticeStore);
+        controller.setWording(new AgentNoticeWording(messageSource, contexaAgentConfirmationService,
+                auditLogRepository.getIfAvailable()));
         // The accountable person releases their own stopped agent too.
         controller.setStops(stops.getIfAvailable());
         return controller;

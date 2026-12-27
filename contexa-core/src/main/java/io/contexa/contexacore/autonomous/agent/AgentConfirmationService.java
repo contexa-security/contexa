@@ -189,6 +189,11 @@ public class AgentConfirmationService {
                 .map(this::expireIfOverdue);
     }
 
+    /** The confirmation as it is kept: reading it ends none whose time ran out. */
+    public Optional<AgentConfirmation> kept(String confirmationId) {
+        return store.find(confirmationId);
+    }
+
     /** The person's confirmations, latest first, each as it stands now. */
     public List<AgentConfirmation> forRecipient(String recipientId, int limit) {
         return store.forRecipient(recipientId, limit).stream().map(this::expireIfOverdue).toList();

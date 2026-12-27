@@ -152,6 +152,19 @@ class AgentContainmentServiceTest {
         assertThat(registry.find(null, "sync-agent")).map(AgentRegistration::status).contains(AgentStatus.SUSPENDED);
     }
 
+    /** The notice and the audit record of a stop outside a request (a passed call limit) name each other too. */
+    @Test
+    @DisplayName("A stop without a request gives its notice and its record one id")
+    void aStopWithoutARequestGivesItsNoticeAndItsRecordOneId() {
+        containment.onBlock(new ZeroTrustSubject(null, "alice", SubjectKind.DELEGATED_AGENT, "report-agent", null),
+                null, null, "The agent made 31 calls in a minute", null);
+
+        String recorded = auditRecord().getCorrelationId();
+        assertThat(recorded).isNotBlank();
+        assertThat(noticeStore.list(null, 10)).singleElement()
+                .satisfies(notice -> assertThat(notice.correlationId()).isEqualTo(recorded));
+    }
+
     @Test
     @DisplayName("A reported agent is blocked at once and stopped as a block stops it")
     void aReportedAgentIsBlockedAtOnceAndStoppedAsABlockStopsIt() {

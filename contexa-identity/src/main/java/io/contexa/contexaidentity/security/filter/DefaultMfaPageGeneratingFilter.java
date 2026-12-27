@@ -2146,7 +2146,9 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
 
         String errorMessage = "";
         String submitButtonDisabled = "";
-        if (!this.mailConfigured) {
+        // Without a mail server the code service writes the code to the log when it may, and the sign-in goes on with it:
+        // the button is closed only where asking for a code would fail.
+        if (!this.mailConfigured && !this.codeToConsole) {
             errorMessage = "<div class=\"warning-message\">"
                     + msg(request, "mfa.ott.error.mail.not.configured", "Email sending is not configured. Please contact the administrator or check the server properties.")
                     + "</div>";

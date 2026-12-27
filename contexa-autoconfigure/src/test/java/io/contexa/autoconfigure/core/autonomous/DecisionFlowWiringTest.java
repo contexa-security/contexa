@@ -50,6 +50,7 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /** The settings and collaborators of the decision flow reach it through the auto-configuration, not through tests alone. */
 class DecisionFlowWiringTest {
@@ -139,8 +140,10 @@ class DecisionFlowWiringTest {
         SecurityPlaneAgent.QueuedEventRecheck wired = (SecurityPlaneAgent.QueuedEventRecheck)
                 ReflectionTestUtils.getField(agent, "queuedEventRecheck");
         wired.leftOut(event);
+        when(recheck.analysedOnItsOwn(event)).thenReturn(true);
 
         verify(recheck).leftOut(event);
+        assertThat(wired.analysedOnItsOwn(event)).isTrue();
     }
 
     private static SecurityPlaneAgent agentWith(ObjectProvider<ModelServerGates> gates) {

@@ -56,7 +56,9 @@ import java.util.Optional;
 /**
  * An agent of the person that was stopped: one that acted for the person ({@code DELEGATED}), or one the person
  * is the sponsor of ({@code AUTONOMOUS}). A stop by the kill switch is released by an administrator only.
+ * {@code narrowed} says what the agent may still do after a release and until when, in the language of the screen, or
+ * null when its scope is not narrowed.
  */
 public record StoppedAgent(String kind, String agentId, @Nullable String tenantId, @Nullable Temporal stoppedAt,
-                           @Nullable String reason, boolean killSwitch) {
+                           @Nullable String reason, boolean killSwitch, @Nullable String narrowed) {
 }

@@ -49,10 +49,11 @@
                             <span class="font-mono" th:text="${s.agentId}"></span>
                             <span class="text-xs ml-2" style="color: #94a3b8;" th:text="#{'agent.confirmations.stopped.' + ${s.kind}}">worked for you</span>
                             <div class="text-xs" style="color: #64748b;" th:text="${s.reason != null} ? ${s.reason} : '-'"></div>
+                            <div th:if="${s.narrowed != null}" class="text-xs" style="color: #fbbf24;" th:text="${s.narrowed}">Only reading passes for a while, also after a release.</div>
                         </div>
                         <form th:if="${releasable and !s.killSwitch}" method="post" th:action="@{/contexa/agent-confirmations/stops/release}"
                               class="flex gap-2 items-center release-form"
-                              th:data-confirm-msg="#{agent.confirmations.release.confirm}" onsubmit="return confirm(this.getAttribute('data-confirm-msg'));">
+                              th:data-confirm-msg="#{agent.confirmations.release.confirm} + (${s.narrowed != null} ? ' ' + ${s.narrowed} : '')" onsubmit="return confirm(this.getAttribute('data-confirm-msg'));">
                             <input type="hidden" name="kind" th:value="${s.kind}"/>
                             <input type="hidden" name="agentId" th:value="${s.agentId}"/>
                             <input type="text" name="reason" required maxlength="500" class="px-2 py-1 rounded text-sm"

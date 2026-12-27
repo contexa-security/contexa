@@ -244,6 +244,23 @@ class SecurityPlaneAgentFairShareTest {
         assertThat(agent.analysesInProgress()).isEqualTo(3);
     }
 
+    /** The analysis in line may end in an ALLOW, which does not answer a high-risk call: the call waits for its turn. */
+    @Test
+    @DisplayName("A high risk call of a session in line keeps a turn of its own")
+    void aHighRiskCallOfASessionInLineKeepsATurnOfItsOwn() {
+        SecurityEvent export = request("alice", "session-1");
+        SecurityPlaneAgent.QueuedEventRecheck recheck = mock(SecurityPlaneAgent.QueuedEventRecheck.class);
+        when(recheck.analysedOnItsOwn(any())).thenAnswer(call -> call.getArgument(0) == export);
+        agent.setQueuedEventRecheck(recheck);
+
+        batches.processBatch(List.of(request("alice", "session-1"), export, request("alice", "session-1")));
+
+        Awaitility.await().untilAsserted(() -> verify(recheck, times(1)).leftOut(any()));
+        assertThat(agent.analysesInProgress()).isEqualTo(2);
+        release.countDown();
+        Awaitility.await().untilAsserted(() -> assertThat(analysed).hasSize(2));
+    }
+
     @Test
     @DisplayName("The session takes a place again when its analysis is over")
     void theSessionTakesAPlaceAgainWhenItsAnalysisIsOver() {

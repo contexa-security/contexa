@@ -17,12 +17,14 @@ package io.contexa.contexaiam.admin.web.agent.controller;
 
 import io.contexa.contexaiam.admin.web.agent.service.AgentContainmentAdminService;
 import io.contexa.contexaiam.admin.web.auth.service.UnderOwnBlockException;
+import io.contexa.contexaiam.agent.web.AgentNoticeWording;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -52,10 +54,16 @@ public class AgentStopController {
 
     private final AgentContainmentAdminService stops;
     private final MessageSource messageSource;
+    private AgentNoticeWording wording;
 
     public AgentStopController(AgentContainmentAdminService stops, MessageSource messageSource) {
         this.stops = stops;
         this.messageSource = messageSource;
+    }
+
+    /** Says the notices in the language of the screen; without it they are shown as they were mailed. */
+    public void setWording(@Nullable AgentNoticeWording wording) {
+        this.wording = wording;
     }
 
     @GetMapping
@@ -66,7 +74,8 @@ public class AgentStopController {
         model.addAttribute("stoppedDelegations", stops.stoppedDelegations());
         model.addAttribute("narrowedAgents", stops.narrowedAgents());
         model.addAttribute("history", stops.history());
-        model.addAttribute("notices", stops.notices());
+        model.addAttribute("notices", wording != null ? wording.in(LocaleContextHolder.getLocale(), stops.notices())
+                : stops.notices());
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         model.addAttribute("underOwnBlock", authentication != null && stops.underOwnBlock(authentication.getName()));
         return "contexa/admin/agent-stops";

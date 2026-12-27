@@ -52,8 +52,8 @@ class ZeroTrustBlockedScreensNamedKeyTest {
                 new MockHttpServletRequest());
 
         verify(blockMfa).getFailCount(OWN);
-        verify(blockMfa).isVerified(OWN);
-        verify(blockMfa, never()).isVerified(NAME);
+        verify(blockMfa).isVerified(eq(OWN), any());
+        verify(blockMfa, never()).isVerified(eq(NAME), any());
         verify(blocks).hasLatestStatus(eq(OWN), any());
     }
 

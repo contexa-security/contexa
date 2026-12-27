@@ -25,8 +25,11 @@ import io.contexa.contexacore.autonomous.agent.AgentConfirmationService;
 import io.contexa.contexacore.autonomous.agent.AgentContainmentService;
 import io.contexa.contexacore.autonomous.agent.AgentDelegation;
 import io.contexa.contexacore.autonomous.agent.AgentDelegations;
+import io.contexa.contexacore.autonomous.agent.AgentNotice;
 import io.contexa.contexacore.autonomous.agent.AgentNoticeStore;
+import io.contexa.contexacore.autonomous.agent.AgentScopeRestriction;
 import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
+import io.contexa.contexacore.autonomous.baseline.LearningSubject;
 import io.contexa.contexacore.autonomous.utils.RequestInfoExtractor;
 import io.contexa.contexaiam.admin.web.agent.service.AgentContainmentAdminService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -50,11 +53,13 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * The pages a person confirms an agent's request on: the person's confirmations and
@@ -76,12 +81,14 @@ public class AgentConfirmationController {
 
     private static final String PAGE = "redirect:/contexa/agent-confirmations/";
     static final int LIST_LIMIT = 50;
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final AgentConfirmationService confirmations;
     private final MessageSource messageSource;
     private DelegationRegistry delegations;
     private AuditLogRepository decisionRecords;
     private AgentNoticeStore notices;
+    private AgentNoticeWording wording;
     private AgentContainmentAdminService stops;
 
     public AgentConfirmationController(AgentConfirmationService confirmations, MessageSource messageSource) {
@@ -101,6 +108,11 @@ public class AgentConfirmationController {
         this.notices = notices;
     }
 
+    /** Says the notices in the language of the screen; without it they are shown as they were mailed. */
+    public void setWording(@Nullable AgentNoticeWording wording) {
+        this.wording = wording;
+    }
+
     /** The stops of agents, which their accountable person may release too. */
     public void setStops(@Nullable AgentContainmentAdminService stops) {
         this.stops = stops;
@@ -114,9 +126,10 @@ public class AgentConfirmationController {
         model.addAttribute("confirmations", confirmations.forRecipient(person, LIST_LIMIT).stream()
                 .filter(c -> AgentConfirmationService.sameTenant(c.tenantId(), tenantId))
                 .toList());
-        model.addAttribute("notices", notices != null ? notices.forRecipient(person, LIST_LIMIT).stream()
+        List<AgentNotice> told = notices != null ? notices.forRecipient(person, LIST_LIMIT).stream()
                 .filter(n -> AgentConfirmationService.sameTenant(n.tenantId(), tenantId))
-                .toList() : List.of());
+                .toList() : List.of();
+        model.addAttribute("notices", wording != null ? wording.in(LocaleContextHolder.getLocale(), told) : told);
         model.addAttribute("stoppedAgents", stoppedAgents(person, tenantId));
         model.addAttribute("releasable", stops != null && stops.available());
         return "contexa/agent-confirmations";
@@ -149,7 +162,9 @@ public class AgentConfirmationController {
             } else {
                 stops.releaseAgent(stopped.get().tenantId(), agentId, person, reason.trim());
             }
-            redirectAttributes.addFlashAttribute("message", message("agent.confirmations.released"));
+            String narrowed = stopped.get().narrowed();
+            redirectAttributes.addFlashAttribute("message", message("agent.confirmations.released")
+                    + (narrowed != null ? " " + narrowed : ""));
         } catch (IllegalArgumentException | IllegalStateException e) {
             redirectAttributes.addFlashAttribute("errorMessage", message("agent.confirmations.release.refused"));
         }
@@ -163,21 +178,48 @@ public class AgentConfirmationController {
         }
         List<StoppedAgent> stopped = new ArrayList<>();
         try {
+            List<AgentScopeRestriction> narrowings = stops.narrowedAgents().stream()
+                    .filter(scope -> AgentConfirmationService.sameTenant(scope.tenantId(), tenantId))
+                    .toList();
             stops.stoppedDelegations().stream()
                     .filter(stop -> person.equals(stop.userId())
                             && AgentConfirmationService.sameTenant(stop.tenantId(), tenantId))
                     .forEach(stop -> stopped.add(new StoppedAgent("DELEGATED", stop.agentId(), stop.tenantId(),
-                            stop.stoppedAt(), stop.reason(), false)));
+                            stop.stoppedAt(), stop.reason(), false, narrowed(narrowings, person, stop.agentId()))));
             stops.suspendedAgents().stream()
                     .filter(agent -> person.equals(agent.sponsorId())
                             && AgentConfirmationService.sameTenant(agent.tenantId(), tenantId))
                     .forEach(agent -> stopped.add(new StoppedAgent("AUTONOMOUS", agent.agentId(), agent.tenantId(),
                             null, agent.statusReason(), agent.statusReason() != null
-                            && agent.statusReason().startsWith(AgentContainmentService.KILL_SWITCH_REASON))));
+                            && agent.statusReason().startsWith(AgentContainmentService.KILL_SWITCH_REASON),
+                            narrowed(narrowings, null, agent.agentId()))));
         } catch (RuntimeException e) {
             log.error("The person's stopped agents could not be read", e);
         }
         return stopped;
+    }
+
+    /**
+     * What a release leaves in force: a narrowing ends only when its period ends, so the released agent is refused
+     * every other operation until then.
+     *
+     * @param delegator the person the agent acted for, or null for the agent on its own
+     */
+    @Nullable
+    private String narrowed(List<AgentScopeRestriction> narrowings, @Nullable String delegator, String agentId) {
+        return narrowings.stream()
+                .filter(scope -> agentId.equals(scope.agentId()))
+                .filter(scope -> LearningSubject.agentKey(delegator != null ? delegator : scope.userId(), agentId)
+                        .equals(scope.subjectKey()) == (delegator != null))
+                .findFirst()
+                .map(scope -> {
+                    String until = TIME.format(scope.until().atZone(ZoneId.systemDefault()));
+                    return scope.allowed().isEmpty() ? message("agent.confirmations.narrowed.none", until)
+                            : message("agent.confirmations.narrowed", until, scope.allowed().stream()
+                            .map(operation -> message("zt.console.ui.decision.value.action." + operation.name()))
+                            .collect(Collectors.joining(", ")));
+                })
+                .orElse(null);
     }
 
     /** One confirmation: the request while it waits, its result once decided. */
@@ -298,7 +340,7 @@ public class AgentConfirmationController {
         }
     }
 
-    private String message(String key) {
-        return messageSource.getMessage(key, null, key, LocaleContextHolder.getLocale());
+    private String message(String key, Object... values) {
+        return messageSource.getMessage(key, values.length > 0 ? values : null, key, LocaleContextHolder.getLocale());
     }
 }

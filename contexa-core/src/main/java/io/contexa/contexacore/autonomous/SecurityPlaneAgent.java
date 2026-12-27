@@ -175,6 +175,11 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
         /** The event is past what its user may hold of the analysis and is not analysed. */
         default void leftOut(SecurityEvent event) {
         }
+
+        /** True when the analysis its session has in line may not answer the event, so that it takes a turn of its own. */
+        default boolean analysedOnItsOwn(SecurityEvent event) {
+            return false;
+        }
     }
 
     /**
@@ -394,12 +399,13 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
             boolean firstDecision = markFirstDecision(event, analysisKey);
             String share = shareOf(event);
             String inLine = share != null ? lineKeyOf(analysisKey, event) : null;
-            if (inLine != null && !comesBack(event) && analysesInContext.containsKey(inLine)) {
+            if (inLine != null && !comesBack(event) && analysesInContext.containsKey(inLine) && !analysedOnItsOwn(event)) {
                 // What waits behind a decision costs that decision and no turn of its own: the session has an
                 // analysis of this context in line or running, so this request is kept in its session without a place
                 // in the line, and the places go to the first decisions of other sessions. A decision is bound to its
                 // context, so a request of another context is no repeat of it and is analysed, and so is an event that
-                // comes back to be tried again. If that analysis decides nothing, the session stays without a decision
+                // comes back to be tried again. A high-risk call is no repeat either: an ALLOW of the analysis in line
+                // would not answer it. If that analysis decides nothing, the session stays without a decision
                 // and its next request is published and analysed again.
                 event.addMetadata("analysisSkipped", "SESSION_ALREADY_IN_LINE");
                 settledWithoutAnalysis(event, ZeroTrustCoverageCounter.SESSION_ALREADY_IN_LINE);
@@ -533,6 +539,21 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
     private boolean comesBack(SecurityEvent event) {
         return getIntegerMetadata(event, "deferredCount") > 0
                 || (event.getMetadata() != null && event.getMetadata().containsKey(JUDGED_AGAIN_EVENT));
+    }
+
+    /** Whether the event keeps its own turn behind the analysis its session has in line; a check that fails keeps it. */
+    private boolean analysedOnItsOwn(SecurityEvent event) {
+        QueuedEventRecheck recheck = queuedEventRecheck;
+        if (recheck == null) {
+            return false;
+        }
+        try {
+            return recheck.analysedOnItsOwn(event);
+        } catch (RuntimeException failure) {
+            log.error("[SecurityPlaneAgent] The risk of an event could not be read; the event is analysed: eventId={}",
+                    event.getEventId(), failure);
+            return true;
+        }
     }
 
     private void leaveTheContext(String inLine) {
