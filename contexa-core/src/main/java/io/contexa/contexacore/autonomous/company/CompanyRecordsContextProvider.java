@@ -384,7 +384,7 @@ public class CompanyRecordsContextProvider implements FrictionContextProvider {
                 checked.add(CompanyRecordKind.APPROVAL);
             }
             if (looksUp(consulted, CompanyRecordKind.TICKET) && target != null) {
-                ticket = closest(person.tickets().stream().map(record -> checkTicket(record, target)).toList());
+                ticket = closest(tickets().stream().map(record -> checkTicket(record, target)).toList());
                 claimedTicket = claimed(target);
                 checked.add(CompanyRecordKind.TICKET);
             }
@@ -471,6 +471,25 @@ public class CompanyRecordsContextProvider implements FrictionContextProvider {
                 mismatches.add(STATUS);
             }
             return new Check<>(record, mismatches);
+        }
+
+        /** The person's tickets; where a ticket exempts from a rule, those of the kind that rule names come first. */
+        private List<Ticket> tickets() {
+            Policy exempting = first(applying, policy -> policy.exceptions().stream()
+                    .anyMatch(rule -> "TICKET".equals(upper(rule.kind()))));
+            if (exempting == null) {
+                return person.tickets();
+            }
+            return person.tickets().stream()
+                    .sorted(Comparator.comparing(record -> !kindFits(exempting, record)))
+                    .toList();
+        }
+
+        /** Whether the ticket is of the kind the rule names; a ticket that states no kind counts as one. */
+        private static boolean kindFits(Policy policy, Ticket record) {
+            String required = upper(policy.requiredTicketKind());
+            String kind = upper(record.kind());
+            return required == null || kind == null || required.equals(kind);
         }
 
         private Check<Ticket> checkTicket(Ticket record, String target) {
@@ -620,7 +639,7 @@ public class CompanyRecordsContextProvider implements FrictionContextProvider {
         private Boolean requires(Policy policy) {
             boolean unknown = false;
             for (Policy.Rule rule : policy.exceptions()) {
-                Boolean holds = exceptionHolds(rule);
+                Boolean holds = exceptionHolds(policy, rule);
                 if (Boolean.TRUE.equals(holds)) {
                     return false;
                 }
@@ -630,7 +649,7 @@ public class CompanyRecordsContextProvider implements FrictionContextProvider {
         }
 
         @Nullable
-        private Boolean exceptionHolds(Policy.Rule rule) {
+        private Boolean exceptionHolds(Policy policy, Policy.Rule rule) {
             String kind = upper(rule.kind());
             if ("ASSIGNED".equals(kind) || CompanyRecordSet.ACCOUNT_MANAGER.equals(kind)) {
                 if (assignment == null) {
@@ -652,6 +671,12 @@ public class CompanyRecordsContextProvider implements FrictionContextProvider {
                 }
                 int window = rule.limit() != null ? rule.limit() : historyWindow;
                 return !workDays(history.getTarget(), window).isEmpty();
+            }
+            if ("TICKET".equals(kind)) {
+                if (!checked.contains(CompanyRecordKind.TICKET)) {
+                    return null;
+                }
+                return ticket != null && ticket.covers() && kindFits(policy, ticket.record());
             }
             if ("TICKET_WHILE_ON_CALL".equals(kind)) {
                 if (!checked.contains(CompanyRecordKind.TICKET) || onCall == null) {
@@ -875,6 +900,7 @@ public class CompanyRecordsContextProvider implements FrictionContextProvider {
                 switch (String.valueOf(upper(rule.kind()))) {
                     case "ASSIGNED", CompanyRecordSet.ACCOUNT_MANAGER -> kinds.add(CompanyRecordKind.ASSIGNMENT);
                     case "RECENT_WORK" -> kinds.add(CompanyRecordKind.ACCESS_HISTORY);
+                    case "TICKET" -> kinds.add(CompanyRecordKind.TICKET);
                     case "TICKET_WHILE_ON_CALL" -> {
                         kinds.add(CompanyRecordKind.TICKET);
                         kinds.add(CompanyRecordKind.ON_CALL);

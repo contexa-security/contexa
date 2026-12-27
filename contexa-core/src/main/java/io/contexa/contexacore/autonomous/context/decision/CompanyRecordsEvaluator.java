@@ -134,7 +134,8 @@ public final class CompanyRecordsEvaluator {
 
         /**
          * The record that covers the work at the request time. Where the host states its policies, only a record
-         * that satisfies them covers the work: a valid ticket where an approval is required covers nothing.
+         * that satisfies them covers the work: a valid ticket where an approval is required covers nothing, unless
+         * the policy takes it as an exception.
          * Without stated policies, the first valid approval, else the first valid ticket.
          */
         public Optional<RecordCheck> covering() {
@@ -439,7 +440,7 @@ public final class CompanyRecordsEvaluator {
         for (PolicyException exception : exceptions) {
             ExceptionCheck check = exceptionCheck(exception, profile, request, validTicket, onCall, target);
             if (check.met() != null) {
-                List<String> ids = "TICKET_WHILE_ON_CALL".equals(upper(exception.getKind())) && validTicket.isPresent()
+                List<String> ids = restsOnTicket(upper(exception.getKind())) && validTicket.isPresent()
                         ? List.of(validTicket.get().recordId()) : List.of();
                 return satisfied(check.met(), ids, policyIds);
             }
@@ -554,23 +555,28 @@ public final class CompanyRecordsEvaluator {
             return ExceptionCheck.met("worked on " + target + " on " + history.getDays() + " of the last "
                     + (history.getWindowDays() != null ? history.getWindowDays() : exception.getLimit()) + " days");
         }
-        if ("TICKET_WHILE_ON_CALL".equals(kind)) {
+        if (restsOnTicket(kind)) {
             if (validTicket.isEmpty()) {
                 return (profile.getTicketRecords() == null || profile.getTicketRecords().isEmpty())
                         && !checked(profile, FrictionProfile.RECORD_TICKET)
                         ? ExceptionCheck.unknown("tickets were not looked up") : ExceptionCheck.NOT_MET;
             }
-            if (onCall == null) {
-                return ExceptionCheck.unknown("ticket " + validTicket.get().recordId() + " covers "
-                        + ticketTarget(profile, validTicket.get().recordId(), target)
-                        + ", but whether the requester is on call is not reported");
+            String covers = "ticket " + validTicket.get().recordId() + " covers "
+                    + ticketTarget(profile, validTicket.get().recordId(), target);
+            if ("TICKET".equals(kind)) {
+                return ExceptionCheck.met(covers);
             }
-            return onCall
-                    ? ExceptionCheck.met("ticket " + validTicket.get().recordId() + " covers "
-                    + ticketTarget(profile, validTicket.get().recordId(), target) + " and the requester is on call")
-                    : ExceptionCheck.NOT_MET;
+            if (onCall == null) {
+                return ExceptionCheck.unknown(covers + ", but whether the requester is on call is not reported");
+            }
+            return onCall ? ExceptionCheck.met(covers + " and the requester is on call") : ExceptionCheck.NOT_MET;
         }
         return ExceptionCheck.NOT_MET;
+    }
+
+    /** Whether the exception rests on a ticket: on it alone, or while the requester is on call. */
+    private static boolean restsOnTicket(String exceptionKind) {
+        return "TICKET".equals(exceptionKind) || "TICKET_WHILE_ON_CALL".equals(exceptionKind);
     }
 
     private static boolean ticketKindFits(FrictionProfile profile, String ticketId, String requiredKind) {

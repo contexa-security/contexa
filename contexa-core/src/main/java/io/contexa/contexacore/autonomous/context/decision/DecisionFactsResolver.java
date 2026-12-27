@@ -564,6 +564,7 @@ public final class DecisionFactsResolver {
                     case "ACCOUNT_MANAGER" -> "account manager";
                     case "RECENT_WORK" -> "worked on the target in the last "
                             + (exception.getLimit() != null ? exception.getLimit() + " days" : "days the host sets");
+                    case "TICKET" -> "covering " + kind + "ticket";
                     case "TICKET_WHILE_ON_CALL" -> "ticket while on call";
                     default -> exception.getKind().trim().toLowerCase(Locale.ROOT).replace('_', ' ');
                 });

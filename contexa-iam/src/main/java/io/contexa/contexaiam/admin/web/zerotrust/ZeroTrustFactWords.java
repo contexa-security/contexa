@@ -108,6 +108,7 @@ final class ZeroTrustFactWords {
     private static final Pattern POLICY = Pattern.compile("^(.+?) requires (a covering approval"
             + "|a covering (?:([A-Z][A-Z0-9_]*) )?ticket|a covering record \\((.+?)\\))(?: \\(exceptions: (.+)\\))?$");
     private static final Pattern ASSIGNED_UP_TO = Pattern.compile("^assigned target up to ([0-9,]+) items$");
+    private static final Pattern COVERING_TICKET = Pattern.compile("^covering (?:([A-Z][A-Z0-9_]*) )?ticket$");
     private static final Pattern RECENT_WORK = Pattern.compile("^worked on the target in the last ([0-9]+) days$");
     private static final Pattern SATISFIED = Pattern.compile("^(yes|no|unknown)(?: — (.+))?$");
     private static final Pattern ON_CALL = Pattern.compile("^on call(?: \\((.+?)\\))?(?: until (.+))?$");
@@ -610,6 +611,11 @@ final class ZeroTrustFactWords {
         Matcher recent = RECENT_WORK.matcher(exception);
         if (recent.matches()) {
             return message(F + "policy.exception.recentWork", exception, recent.group(1));
+        }
+        Matcher ticket = COVERING_TICKET.matcher(exception);
+        if (ticket.matches()) {
+            return ticket.group(1) == null ? message(F + "policy.needs.ticket", exception)
+                    : message(F + "policy.needs.kindTicket", exception, word(TICKET_KIND_WORD, ticket.group(1)));
         }
         return switch (exception) {
             case "assigned target" -> message(F + "policy.exception.assigned", exception);
