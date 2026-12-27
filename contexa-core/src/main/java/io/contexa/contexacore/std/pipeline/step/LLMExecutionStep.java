@@ -457,7 +457,7 @@ public class LLMExecutionStep implements PipelineStep {
                     Inspection initialCheck = initial.inspection();
                     if (!initialCheck.requiresRetry()) {
                         context.addMetadata(SecurityDecisionV21OutputInspector.HYPOTHESES, initial.hypotheses());
-                        keepCitationCheck(context, initial);
+                        keepFindings(context, initial);
                         return Mono.just(rawResponse);
                     }
                     if (initial.unsupportedCodesOnly()) {
@@ -465,10 +465,8 @@ public class LLMExecutionStep implements PipelineStep {
                         // that they may not cite. Asking again would let the model choose another action (a retry turned a
                         // BLOCK into an ALLOW), so the answer is kept and the codes are recorded as not supported.
                         context.addMetadata(SecurityDecisionV21OutputInspector.HYPOTHESES, initial.hypotheses());
-                        context.addMetadata(SecurityDecisionV21OutputInspector.UNRESOLVED_FINDINGS,
-                                initialCheck.retryReason());
                         // The codes the answer is kept with are counted on the decision record too.
-                        keepCitationCheck(context, initial);
+                        keepFindings(context, initial);
                         return Mono.just(rawResponse);
                     }
                     recordInitialSecurityDecisionFailure(context, initialCheck, rawResponse);
@@ -542,17 +540,9 @@ public class LLMExecutionStep implements PipelineStep {
                                     // The answer is kept; the retry's fields name its failure as the retries do.
                                     context.addMetadata("securityDecisionOutputRetryFailureReason",
                                             retryCheck.retryReason());
-                                    context.addMetadata(SecurityDecisionV21OutputInspector.UNRESOLVED_FINDINGS,
-                                            retryCheck.retryReason());
-                                    if (retry.ruleViolation() != null) {
-                                        // v1.0 without the fallback: the model's answer stays and the breach is kept
-                                        // for a person's review.
-                                        context.addMetadata(SecurityDecisionV1OutputInspector.V1_RULE_BREACH,
-                                                retry.ruleViolation());
-                                    }
                                 }
                                 context.addMetadata(SecurityDecisionV21OutputInspector.HYPOTHESES, retry.hypotheses());
-                                keepCitationCheck(context, retry);
+                                keepFindings(context, retry);
                                 return retryResponse;
                             })
                             .doOnError(error -> {
@@ -565,12 +555,20 @@ public class LLMExecutionStep implements PipelineStep {
     }
 
     /**
-     * What the response check found of the reason codes of the answer that is kept goes with it, as
-     * its explanations do: an answer accepted as it came, one kept with reason codes the lines do not support
-     * and one kept after its retry. An answer that is replaced keeps none.
+     * What the response check found of the answer that is kept goes with it, as its explanations do: what it still
+     * says wrongly, the decision rule it breaks, for a person's review, and what was found of its reason codes. It is
+     * kept of an answer accepted as it came, one kept with reason codes the lines do not support and one kept after its
+     * retry. An answer that is replaced keeps none.
      */
-    private static void keepCitationCheck(PipelineExecutionContext context,
-                                          SecurityDecisionV1OutputInspector.V1Inspection kept) {
+    private static void keepFindings(PipelineExecutionContext context,
+                                     SecurityDecisionV1OutputInspector.V1Inspection kept) {
+        String unresolved = kept.unresolved();
+        if (unresolved != null) {
+            context.addMetadata(SecurityDecisionV21OutputInspector.UNRESOLVED_FINDINGS, unresolved);
+        }
+        if (kept.ruleViolation() != null) {
+            context.addMetadata(SecurityDecisionV1OutputInspector.V1_RULE_BREACH, kept.ruleViolation());
+        }
         if (kept.citationCheck() != null) {
             context.addMetadata(SecurityDecisionCitationCheck.METADATA_KEY, kept.citationCheck());
         }

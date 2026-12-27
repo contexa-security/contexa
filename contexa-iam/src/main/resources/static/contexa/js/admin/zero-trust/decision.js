@@ -111,7 +111,7 @@
     }
 
     /**
-     * The decision rules the answer of the model still broke after it was asked again, each in
+     * The decision rules the answer of the model that was kept does not follow, each in
      * words with the analysis that broke it; the record keeps the rule as the response check named it.
      */
     function breaches(detail) {

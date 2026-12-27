@@ -155,7 +155,7 @@ public final class DecisionConsoleColumns {
     }
 
     /**
-     * The decision rules the model's answers still broke after their retry, as the layers kept
+     * The decision rules the model's answers that were kept break, as the layers kept
      * them on the event; each with the layer, the rule as the response check named it and its codes.
      */
     static List<Map<String, Object>> ruleBreaches(Map<String, Object> meta) {

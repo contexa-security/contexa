@@ -26,6 +26,7 @@ import io.contexa.contexacore.std.llm.client.UnifiedLLMOrchestrator;
 import io.contexa.contexacore.std.llm.config.LLMClient;
 import io.contexa.contexacore.std.pipeline.PipelineConfiguration;
 import io.contexa.contexacore.std.pipeline.PipelineExecutionContext;
+import io.contexa.contexacore.std.pipeline.processor.SecurityDecisionV1OutputInspector;
 import io.contexa.contexacore.std.pipeline.processor.SecurityDecisionV21OutputInspector;
 import io.contexa.contexacore.std.pipeline.step.LLMExecutionStep;
 import io.contexa.contexacore.std.pipeline.step.ScriptedChatModel;
@@ -152,8 +153,20 @@ class V21RetryRecordTest {
         AnsweringClient blockClient = new AnsweringClient(UNSUPPORTED_CODE.replace("\"ESCALATE\"", "\"BLOCK\""));
         PipelineExecutionContext blockContext = contextOf(rendered, "exec-unsupported-codes-block");
         new LLMExecutionStep(blockClient).execute(requestOf(rendered), blockContext).block();
-        assertThat(blockClient.calls).as("the same codes on a BLOCK the boundaries turn").isEqualTo(2);
-        assertThat(blockContext.getMetadata("securityDecisionOutputRetryReason", String.class))
+        assertThat(blockClient.calls).as("the same codes on a BLOCK that rests on an adverse fact").isEqualTo(1);
+        assertThat(blockContext.getMetadata(SecurityDecisionV1OutputInspector.V1_RULE_BREACH, String.class))
+                .isEqualTo(SecurityDecisionFactChecks.BLOCK_WITHOUT_EVIDENCE);
+        assertThat(blockContext.getMetadata(SecurityDecisionV21OutputInspector.UNRESOLVED_FINDINGS, String.class))
+                .contains("DEVIATION_NETWORK F1").endsWith(SecurityDecisionFactChecks.BLOCK_WITHOUT_EVIDENCE);
+
+        // A version with the decision rules told the model of the boundary, so it asks again as before.
+        AnsweringClient rulesClient = new AnsweringClient(UNSUPPORTED_CODE.replace("\"ESCALATE\"", "\"BLOCK\""));
+        PipelineExecutionContext rulesContext = contextOf(rendered, "exec-unsupported-codes-block-rules");
+        SecurityDecisionRequest withRules = requestOf(rendered);
+        withRules.withParameter(SecurityDecisionV1OutputInspector.FALLBACK_PARAMETER, true);
+        new LLMExecutionStep(rulesClient).execute(withRules, rulesContext).block();
+        assertThat(rulesClient.calls).isEqualTo(2);
+        assertThat(rulesContext.getMetadata("securityDecisionOutputRetryReason", String.class))
                 .contains(SecurityDecisionFactChecks.BLOCK_WITHOUT_EVIDENCE);
     }
 

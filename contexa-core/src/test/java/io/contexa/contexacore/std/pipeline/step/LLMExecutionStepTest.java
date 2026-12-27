@@ -253,6 +253,77 @@ class LLMExecutionStepTest {
                 .isEqualTo("BLOCK");
     }
 
+    /**
+     * A version without the decision rules leaves a BLOCK that rests on an adverse fact to the model: it is kept at once
+     * with the finding for a person's review. A version that draws the rules asks again as it told the model of them.
+     */
+    @Test
+    @DisplayName("Security decision should keep a block that rests on an unmet policy without asking again")
+    void securityDecisionShouldKeepABlockThatRestsOnAnUnmetPolicyWithoutAskingAgain() {
+        CanonicalSecurityContext unmet = statedContext("SENSITIVE", "READ", policy(false));
+        RecordingLlmClient llmClient = blockThenAllow();
+        PipelineExecutionContext context = securityDecisionContext("exec-security-block-unmet-policy", POLICY_USER_PROMPT);
+
+        Object response = new LLMExecutionStep(llmClient).execute(requestOn(unmet), context).block();
+
+        assertThat(response).isEqualTo(llmClient.rawResponse);
+        assertThat(llmClient.rawExecutions).isEqualTo(1);
+        assertThat(context.getMetadata("securityDecisionOutputRetryAttempted", Boolean.class)).isNull();
+        assertThat(context.getMetadata(SecurityDecisionV1OutputInspector.V1_RULE_BREACH, String.class))
+                .isEqualTo("BLOCK_WITHOUT_DECISIVE_EVIDENCE");
+        assertThat(context.getMetadata(SecurityDecisionV21OutputInspector.UNRESOLVED_FINDINGS, String.class))
+                .isEqualTo("BLOCK_WITHOUT_DECISIVE_EVIDENCE");
+
+        RecordingLlmClient rulesClient = blockThenAllow();
+        PipelineExecutionContext rulesContext = securityDecisionContext("exec-security-block-unmet-policy-rules",
+                POLICY_USER_PROMPT);
+        new LLMExecutionStep(rulesClient).execute(withDecisionRules(requestOn(unmet)), rulesContext).block();
+        assertThat(rulesClient.rawExecutions).isEqualTo(2);
+        assertThat(rulesContext.getMetadata("securityDecisionOutputRetryReason", String.class))
+                .isEqualTo("BLOCK_WITHOUT_DECISIVE_EVIDENCE");
+    }
+
+    /** Work the conclusions find covered: a CHALLENGE is kept with the finding, a BLOCK is asked again first. */
+    @Test
+    @DisplayName("Security decision should record covered work the model stops")
+    void securityDecisionShouldRecordCoveredWorkTheModelStops() {
+        CanonicalSecurityContext covered = statedContext("SENSITIVE", "READ", policy(true));
+        RecordingLlmClient challenge = new RecordingLlmClient();
+        challenge.rawResponse = answer("CHALLENGE", "Fresh verification is required before allowing access.");
+        PipelineExecutionContext challenged = securityDecisionContext("exec-security-covered-challenge", POLICY_USER_PROMPT);
+        new LLMExecutionStep(challenge).execute(requestOn(covered), challenged).block();
+        assertThat(challenge.rawExecutions).isEqualTo(1);
+        assertThat(challenged.getMetadata(SecurityDecisionV1OutputInspector.V1_RULE_BREACH, String.class))
+                .isEqualTo("REQUIRED_COVERED_WORK_BOUNDARY_ACTION_MISMATCH");
+
+        RecordingLlmClient corrected = blockThenAllow();
+        PipelineExecutionContext allowed = securityDecisionContext("exec-security-covered-block", POLICY_USER_PROMPT);
+        Object response = new LLMExecutionStep(corrected).execute(requestOn(covered), allowed).block();
+        assertThat(response).isEqualTo(corrected.secondRawResponse);
+        assertThat(corrected.rawExecutions).isEqualTo(2);
+        assertThat(allowed.getMetadata("securityDecisionOutputRetryReason", String.class))
+                .isEqualTo("BLOCK_WITHOUT_DECISIVE_EVIDENCE");
+        assertThat(allowed.getMetadata(SecurityDecisionV1OutputInspector.V1_RULE_BREACH, String.class)).isNull();
+
+        RecordingLlmClient persistent = blockThenAllow();
+        persistent.secondRawResponse = persistent.rawResponse;
+        PipelineExecutionContext blocked = securityDecisionContext("exec-security-covered-block-kept", POLICY_USER_PROMPT);
+        new LLMExecutionStep(persistent).execute(requestOn(covered), blocked).block();
+        assertThat(blocked.getMetadata(SecurityDecisionV1OutputInspector.V1_RULE_BREACH, String.class))
+                .isEqualTo("REQUIRED_COVERED_WORK_BOUNDARY_ACTION_MISMATCH");
+    }
+
+    private static RecordingLlmClient blockThenAllow() {
+        RecordingLlmClient llmClient = new RecordingLlmClient();
+        llmClient.rawResponse = answer("BLOCK", "No record covers this sensitive document.");
+        llmClient.secondRawResponse = answer("ALLOW", "Authorization and the usual read support access.");
+        return llmClient;
+    }
+
+    private static PolicySatisfaction policy(boolean satisfied) {
+        return new PolicySatisfaction(satisfied, null, List.of(), null, List.of("DOC_APPROVAL"));
+    }
+
     /** A CHALLENGE no boundary of the conclusions turns (a SENSITIVE resource is no low risk) is kept at once. */
     @Test
     @DisplayName("Security decision should not retry legitimate verification challenge")
@@ -1009,6 +1080,9 @@ class LLMExecutionStepTest {
     /** The prompt of {@link #usualRead} on a SENSITIVE resource, which no low risk boundary covers. */
     private static final String SENSITIVE_USER_PROMPT = USER_PROMPT.replace("ResourceClass: NORMAL",
             "ResourceClass: SENSITIVE");
+    /** The prompt of a SENSITIVE read the company has a policy for; it states no conclusion on the policy. */
+    private static final String POLICY_USER_PROMPT = SENSITIVE_USER_PROMPT
+            + "[F3] Policy: DOC_APPROVAL requires a covering approval\n";
     /** The prompt of the CRITICAL export {@link #ruledRequest} decides. */
     private static final String CRITICAL_USER_PROMPT = USER_PROMPT.replace("ResourceClass: NORMAL",
             "ResourceClass: CRITICAL");

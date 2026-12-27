@@ -246,6 +246,62 @@ class SecurityDecisionFactChecksTest {
                 DrawnPrompt.of(prompt(0, 3, "CRITICAL", covered, null)), "CHALLENGE")).isNull();
     }
 
+    /**
+     * A prompt without the decision rules states the policy and its records, not the core's conclusion on them. The
+     * checks that only keep a finding with the answer read the conclusion beside the prompt.
+     */
+    @Test
+    @DisplayName("Covered work a prompt without the conclusion states is told from the conclusions")
+    void coveredWorkAPromptWithoutTheConclusionStatesIsToldFromTheConclusions() {
+        String lines = """
+                [F1] AuthorizationEffect: ALLOW
+                [F2] Policy: EXPORT_APPROVAL requires a covering approval
+                """;
+        DrawnPrompt drawn = DrawnPrompt.of(prompt(0, 3, "CRITICAL", lines, null));
+        DecisionFacts met = policy(true);
+        CanonicalSecurityContext context = context(0, 3, "CRITICAL", met);
+
+        assertThat(SecurityDecisionFactChecks.boundaryViolation(context, met, drawn, "CHALLENGE"))
+                .as("the boundary reads only what the prompt states").isNull();
+        assertThat(SecurityDecisionFactChecks.stopsCoveredWork(context, met, drawn, "CHALLENGE")).isTrue();
+        assertThat(SecurityDecisionFactChecks.stopsCoveredWork(context, met, drawn, "BLOCK")).isTrue();
+        assertThat(SecurityDecisionFactChecks.stopsCoveredWork(context, met, drawn, "ALLOW")).isFalse();
+        assertThat(SecurityDecisionFactChecks.stopsCoveredWork(context, met, drawn, "ESCALATE"))
+                .as("the second analysis still decides").isFalse();
+        assertThat(SecurityDecisionFactChecks.statesAdverseFact(context, met, drawn)).isFalse();
+
+        // Not met, not known, a difference left unexplained, a fact against the request, no policy stated.
+        assertThat(SecurityDecisionFactChecks.stopsCoveredWork(context, policy(false), drawn, "BLOCK")).isFalse();
+        assertThat(SecurityDecisionFactChecks.stopsCoveredWork(context, policy(null), drawn, "BLOCK")).isFalse();
+        DecisionFacts unexplained = new DecisionFacts(List.of(), List.of(unexplained(DeviationDimension.TIME)),
+                met.policy(), List.of());
+        assertThat(SecurityDecisionFactChecks.stopsCoveredWork(context, unexplained, drawn, "BLOCK")).isFalse();
+        assertThat(SecurityDecisionFactChecks.stopsCoveredWork(context, met, DrawnPrompt.of(prompt(0, 3, "CRITICAL",
+                lines + "ThreatMatch: campaign C-7 matches the request\n", null)), "BLOCK")).isFalse();
+        assertThat(SecurityDecisionFactChecks.stopsCoveredWork(context, met, DrawnPrompt.of(prompt(0, 3, "CRITICAL",
+                "[F1] AuthorizationEffect: ALLOW\n", null)), "BLOCK")).isFalse();
+    }
+
+    @Test
+    @DisplayName("An unmet policy, an unexplained difference and a threat speak against a request, an unknown does not")
+    void anUnmetPolicyAnUnexplainedDifferenceAndAThreatSpeakAgainstARequestAnUnknownDoesNot() {
+        String lines = """
+                [F1] AuthorizationEffect: ALLOW
+                [F2] Policy: EXPORT_APPROVAL requires a covering approval
+                [F3] DeviationsFromBaseline: time 03 seen 0 of 25
+                """;
+        DrawnPrompt drawn = DrawnPrompt.of(prompt(0, 3, "CRITICAL", lines, null));
+        CanonicalSecurityContext context = context(0, 3, "CRITICAL", facts(List.of()));
+
+        assertThat(SecurityDecisionFactChecks.statesAdverseFact(context, policy(false), drawn)).isTrue();
+        assertThat(SecurityDecisionFactChecks.statesAdverseFact(context, policy(null), drawn)).isFalse();
+        assertThat(SecurityDecisionFactChecks.statesAdverseFact(context, new DecisionFacts(List.of(),
+                List.of(unexplained(DeviationDimension.TIME)), PolicySatisfaction.UNKNOWN, List.of()), drawn)).isTrue();
+        assertThat(SecurityDecisionFactChecks.statesAdverseFact(context, policy(null), DrawnPrompt.of(prompt(0, 3,
+                "CRITICAL", lines + "ThreatMatch: campaign C-7 matches the request\n", null)))).isTrue();
+        assertThat(SecurityDecisionFactChecks.statesAdverseFact(context, null, drawn)).isFalse();
+    }
+
     @Test
     @DisplayName("A reason claim the stated facts contradict is pointed at")
     void aReasonClaimTheStatedFactsContradictIsPointedAt() {
@@ -333,6 +389,11 @@ class SecurityDecisionFactChecksTest {
         context.setContextTrustProfiles(new ArrayList<>(List.of(ContextTrustProfile.builder()
                 .profileKey("ROLE_SCOPE_PROFILE").overallQualityGrade(grade).build())));
         return context;
+    }
+
+    private static DecisionFacts policy(Boolean satisfied) {
+        return new DecisionFacts(List.of(), List.of(), new PolicySatisfaction(satisfied, null, List.of(), null,
+                List.of("EXPORT_APPROVAL")), List.of());
     }
 
     private static DecisionFacts facts(List<DecisionFact> facts) {

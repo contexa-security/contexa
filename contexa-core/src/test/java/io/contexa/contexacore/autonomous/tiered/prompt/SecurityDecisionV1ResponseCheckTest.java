@@ -71,6 +71,11 @@ class SecurityDecisionV1ResponseCheckTest {
                 new SecurityDecisionV1OutputInspector.V1Rules(conclusions, true, null, false));
 
         assertThat(block.ruleViolation()).isEqualTo(SecurityDecisionFactChecks.BLOCK_WITHOUT_EVIDENCE);
+        // The model asked again for something else is not told a rule its prompt does not have.
+        assertThat(block.inspection().retryReason()).contains(SecurityDecisionAnswerChecks.REASON_CODES_MISSING)
+                .doesNotContain(SecurityDecisionFactChecks.BLOCK_WITHOUT_EVIDENCE);
+        assertThat(block.unresolved()).isEqualTo(block.inspection().retryReason() + "; "
+                + SecurityDecisionFactChecks.BLOCK_WITHOUT_EVIDENCE);
         assertThat(render.userPrompt()).doesNotContain("PolicySatisfied: ");
     }
 
