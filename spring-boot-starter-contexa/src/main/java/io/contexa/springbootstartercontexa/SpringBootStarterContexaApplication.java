@@ -20,6 +20,8 @@ import io.contexa.contexacommon.security.bridge.SecurityMode;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 
+import java.util.Map;
+
 /**
  * Entry point of the standalone Contexa platform image built from this module (see the repository Dockerfile).
  *
@@ -34,13 +36,26 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 @EnableAISecurity(mode = SecurityMode.FULL)
 public class SpringBootStarterContexaApplication {
 
+    /**
+     * The image carries the clients of OpenAI, behind which the Contexa model runs, and of Ollama. The OpenAI client asks for
+     * an API key as soon as one of its models is created, so an image that is set up for Ollama creates none: chat, embedding
+     * and decision models come from Ollama unless a setting names another provider, and Contexa uses no other kind of model.
+     */
+    private static final Map<String, Object> MODEL_DEFAULTS = Map.of(
+            "spring.ai.model.chat", "ollama",
+            "spring.ai.model.embedding", "ollama",
+            "spring.ai.model.decision", "ollama",
+            "spring.ai.model.image", "none",
+            "spring.ai.model.moderation", "none",
+            "spring.ai.model.audio.speech", "none",
+            "spring.ai.model.audio.transcription", "none");
+
     public static void main(String[] args) {
-        SpringApplication.run(
-                new Class<?>[] {
-                        SpringBootStarterContexaApplication.class,
-                        ContexaPlatformHealthConfiguration.class
-                },
-                args);
+        SpringApplication application = new SpringApplication(
+                SpringBootStarterContexaApplication.class,
+                ContexaPlatformHealthConfiguration.class);
+        application.setDefaultProperties(MODEL_DEFAULTS);
+        application.run(args);
     }
 
 }
