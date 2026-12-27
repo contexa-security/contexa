@@ -164,6 +164,12 @@ class AgentCallLimitsTest {
         assertThat(notices.forRecipient("alice", 10)).singleElement()
                 .satisfies(notice -> assertThat(notice.kind()).isEqualTo(AgentNotice.DENIAL_RATE_ALARM));
         assertThat(categories()).containsExactly(AuditEventCategory.AGENT_DENIAL_RATE_ALARM);
+        // The notice and the record of the alarm name each other, and the record holds what the notice tells.
+        ArgumentCaptor<AuditRecord> alarm = ArgumentCaptor.forClass(AuditRecord.class);
+        verify(audit).recordSync(alarm.capture());
+        assertThat(alarm.getValue().getCorrelationId()).isNotBlank()
+                .isEqualTo(notices.forRecipient("alice", 10).get(0).correlationId());
+        assertThat(alarm.getValue().getDetails()).containsKeys("requests", "refused", "minutes");
         // An agent mostly let through raises none.
         for (int call = 0; call < 20; call++) {
             guard.outcome(BOB_AGENT, call % 5 == 0);

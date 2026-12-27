@@ -106,6 +106,27 @@ class DefaultMfaPageGeneratingFilterTest {
 
             assertThat(page).contains("error-message").contains("does not match");
         }
+
+        @Test
+        @DisplayName("Without a mail server a code can be asked for where it is written to the log")
+        void withoutAMailServerACodeCanBeAskedForWhereItIsWrittenToTheLog() throws Exception {
+            DefaultMfaPageGeneratingFilter filter = filter(false, AuthType.MFA_OTT);
+            filter.setCodeToConsole(true);
+
+            assertThat(render(filter, pageRequest(null)))
+                    .doesNotContain("Email sending is not configured")
+                    .doesNotContainPattern("<button[^>]*\\sdisabled")
+                    .contains("[OTT] Sign-in code");
+            assertThat(render(filter, pageRequest("user_not_found"))).contains("User not found");
+        }
+
+        @Test
+        @DisplayName("Without a mail server and without the log no code can be asked for")
+        void withoutAMailServerAndWithoutTheLogNoCodeCanBeAskedFor() throws Exception {
+            assertThat(render(filter(false, AuthType.MFA_OTT), pageRequest(null)))
+                    .contains("Email sending is not configured")
+                    .containsPattern("<button[^>]*\\sdisabled");
+        }
     }
 
     @Nested
@@ -233,6 +254,10 @@ class DefaultMfaPageGeneratingFilterTest {
     }
 
     private DefaultMfaPageGeneratingFilter filter(AuthType... factors) {
+        return filter(true, factors);
+    }
+
+    private DefaultMfaPageGeneratingFilter filter(boolean mailConfigured, AuthType... factors) {
         List<AuthenticationStepConfig> steps = new ArrayList<>();
         steps.add(new AuthenticationStepConfig("mfa", AuthType.MFA_FORM.name(), 0, true));
         Map<AuthType, AuthenticationProcessingOptions> factorOptions = new LinkedHashMap<>();
@@ -247,7 +272,7 @@ class DefaultMfaPageGeneratingFilterTest {
                 .registeredFactorOptions(factorOptions)
                 .build();
         return new DefaultMfaPageGeneratingFilter(flowConfig, stateMachineIntegrator, new AuthUrlProvider(properties),
-                properties.getMfa(), "sessionStorage", true);
+                properties.getMfa(), "sessionStorage", mailConfigured);
     }
 
     private void factorContext(Set<AuthType> availableFactors, Set<AuthType> remainingFactors) {

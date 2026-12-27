@@ -409,6 +409,26 @@ The format is based on Keep a Changelog and the project follows semantic version
   Contexa answers when the handler did not: it set no status and wrote no body, redirect or error. A body the handler wrote
   without flushing it stands alone; in an MFA flow Contexa's JSON was written behind it. **Check:** a handler of an MFA step
   with only Spring Security's method now answers in place of Contexa, and only Contexa's method is given the tokens.
+- The page that sends a sign-in code can be used without a mail server where the code is written to the log
+  (`contexa.auth.ott.code-to-console`). Before, its button was disabled while `contexa.auth.ott.fail-on-email-error` was
+  on, although the server would have written the code to the log and gone on.
+- An application with a server of its own for the embeddings (`contexa.llm.embedding.ollama.dedicated-runtime-enabled`)
+  beside `contexa.llm.chat.ollama.base-url` starts. Before, the embedding model was registered on both servers, and the
+  start ended because it could not be told which one was meant. The embeddings now run on their own server alone, and
+  `contexaSharedOllamaEmbeddingModel` is no longer registered there.
+- The screen of a `BLOCK` offers the verification first to a user who signed in again. Before, a verification passed in
+  another session counted on the screen, so it offered the request to unblock, which this session was then refused.
+- **A high-risk call made while its session is being analysed is analysed too.** Before, a call sent while another analysis
+  of the session waited or ran was left to that decision, a high-risk one (`exportSensitive`, privileged, `DELETE`,
+  `EXPORT` or a `CRITICAL` resource that is not read) as well, although an `ALLOW` does not answer such a call. It now waits
+  for its turn behind that analysis: a restriction made there answers it, and after an `ALLOW` it is analysed itself.
+  Ordinary calls are left to the decision as before. **Check:** an application whose users send many high-risk calls at
+  once makes more model calls.
+- The page of a person's agents tells that a release leaves the agent narrowed: which operations pass and until when, at the
+  stopped agent, before the release is confirmed and after it. Before, only the administrators' page showed it.
+- The notices about agents are told in the language of the screen, for the accountable person and the administrators. Before,
+  they were in English on every screen. The mail stays in English, and so do the reason as it was recorded and a notice whose
+  audit record is no longer kept.
 
 ### Changed
 

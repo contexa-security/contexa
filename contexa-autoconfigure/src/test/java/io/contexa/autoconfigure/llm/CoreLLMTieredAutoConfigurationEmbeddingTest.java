@@ -23,9 +23,12 @@ import io.contexa.contexacore.std.llm.runtime.LlmRuntimeCatalog;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.ollama.OllamaEmbeddingModel;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.ResponseErrorHandler;
 import org.springframework.web.client.RestClient;
@@ -40,6 +43,34 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class CoreLLMTieredAutoConfigurationEmbeddingTest {
+
+    @EnableConfigurationProperties(ContexaProperties.class)
+    static class BoundProperties {
+    }
+
+    private final ApplicationContextRunner ollama = new ApplicationContextRunner()
+            .withUserConfiguration(CoreLLMTieredAutoConfiguration.OllamaConfiguration.class,
+                    BoundProperties.class)
+            .withPropertyValues("contexa.llm.chat.ollama.base-url=http://127.0.0.1:11434");
+
+    /** Two beans of the one embedding model kept the application from starting: which one was meant could not be told. */
+    @Test
+    @DisplayName("A server of its own for the embeddings leaves the chat server without an embedding model")
+    void aDedicatedEmbeddingServerLeavesNoSharedEmbeddingModel() {
+        ollama.withPropertyValues("contexa.llm.embedding.ollama.dedicated-runtime-enabled=true",
+                "contexa.llm.embedding.ollama.base-url=http://127.0.0.1:11436").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBeanNamesForType(OllamaEmbeddingModel.class))
+                    .containsExactly("contexaDedicatedOllamaEmbeddingModel");
+        });
+    }
+
+    @Test
+    @DisplayName("Without a server of their own the embeddings run on the chat server")
+    void withoutADedicatedServerTheEmbeddingsRunOnTheChatServer() {
+        ollama.run(context -> assertThat(context.getBeanNamesForType(OllamaEmbeddingModel.class))
+                .containsExactly("contexaSharedOllamaEmbeddingModel"));
+    }
 
     @SuppressWarnings("unchecked")
     private static ObjectProvider<ModelServerGates> noGates() {

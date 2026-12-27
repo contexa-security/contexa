@@ -121,6 +121,17 @@ public class QueuedAgentEventRecheck implements SecurityPlaneAgent.QueuedEventRe
         unanalysedRequestRecorder.recordPassed(event);
     }
 
+    /**
+     * A person's high-risk call is analysed each time it is made
+     * ({@link ZeroTrustEventListener#requiresFreshAnalysisForHighRiskAsync}), also while an analysis of its session is in
+     * line. It waits for its turn, where a restriction that analysis left answers it and an ALLOW does not.
+     */
+    @Override
+    public boolean analysedOnItsOwn(@Nullable SecurityEvent event) {
+        return event != null && event.getMetadata() != null && !agent(event.getMetadata())
+                && ZeroTrustEventListener.requiresFreshAnalysisForHighRiskAsync(event.getMetadata(), securityZeroTrustProperties);
+    }
+
     private static boolean agent(Map<String, Object> metadata) {
         Object kind = metadata.get("executionSubjectKind");
         if (kind == null) {

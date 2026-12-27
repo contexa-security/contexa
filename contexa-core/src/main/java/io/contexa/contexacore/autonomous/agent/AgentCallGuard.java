@@ -37,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BooleanSupplier;
@@ -208,15 +209,18 @@ public class AgentCallGuard {
                 + " minutes were refused";
         log.warn("[AgentCallGuard] Denial rate alarm: agentId={}, subject={}, {}", subject.agentId(),
                 subject.storageKey(), why);
+        // The person's notice and the audit record of the alarm name each other by it.
+        String alarmId = UUID.randomUUID().toString();
         record(AuditEventCategory.AGENT_DENIAL_RATE_ALARM, subject, "ALARM", why,
-                Map.of("requests", String.valueOf(requests), "refused", String.valueOf(refused)));
+                Map.of("requests", String.valueOf(requests), "refused", String.valueOf(refused),
+                        "minutes", String.valueOf(alarm.getWindow().toMinutes())), alarmId);
         String recipient = accountable(subject);
         if (notices != null && recipient != null) {
             try {
                 notices.notify(AgentNotice.DENIAL_RATE_ALARM, subject.tenantId(), recipient, subject.agentId(),
                         subject.delegationId(), "The agent " + subject.agentId() + " is refused unusually often",
                         "Contexa refused " + why.toLowerCase(Locale.ROOT) + ". Check what the agent is doing; "
-                                + "report it from your confirmations to stop it.", null, null);
+                                + "report it from your confirmations to stop it.", null, alarmId);
             } catch (RuntimeException e) {
                 log.error("Denial rate alarm notice failed: agentId={}", subject.agentId(), e);
             }
@@ -241,6 +245,11 @@ public class AgentCallGuard {
 
     private void record(AuditEventCategory category, ZeroTrustSubject subject, String outcome, String reason,
                         Map<String, String> details) {
+        record(category, subject, outcome, reason, details, null);
+    }
+
+    private void record(AuditEventCategory category, ZeroTrustSubject subject, String outcome, String reason,
+                        Map<String, String> details, @Nullable String correlationId) {
         if (audit == null) {
             return;
         }
@@ -259,6 +268,7 @@ public class AgentCallGuard {
                     .delegatorId(subject.delegatedAgent() ? subject.userId() : null)
                     .delegationId(subject.delegationId())
                     .tenantId(subject.tenantId())
+                    .correlationId(correlationId)
                     .details(new LinkedHashMap<String, Object>(details))
                     .build());
         } catch (RuntimeException e) {

@@ -103,6 +103,7 @@ class ZeroTrustPageControllerTest {
         blockedScreen.blocked(new TestingAuthenticationToken(account, "x", "ROLE_BLOCKED"), model, request);
 
         assertThat(model.getAttribute("blockListOpen")).isEqualTo(true);
+        assertThat(model.getAttribute("mfaVerified")).isEqualTo(true);
     }
 
     @Test
@@ -121,6 +122,8 @@ class ZeroTrustPageControllerTest {
         blockedScreen.blocked(new TestingAuthenticationToken("rcboss", "x", "ROLE_ADMIN"), model, request);
 
         assertThat(model.getAttribute("blockListOpen")).isEqualTo(false);
+        // The request to unblock asks for the verification of this session, so the screen offers that one first.
+        assertThat(model.getAttribute("mfaVerified")).isEqualTo(false);
     }
 
     @Test

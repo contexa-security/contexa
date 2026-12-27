@@ -68,10 +68,11 @@ public class ZeroTrustPageController {
 
             mfaFailed = blockedUserService.hasLatestStatus(userId, BlockedUserStatus.MFA_FAILED);
 
-            mfaVerified = blockMfaStateStore.isVerified(userId);
+            // The verification of this session, as the request to unblock asks for it: one that another session passed is
+            // refused there, so this session is led to its own instead of a form that cannot be sent.
+            mfaVerified = blockMfaStateStore.isVerified(userId, SessionFingerprintUtil.verificationContext(request));
             mfaFailCount = blockMfaStateStore.getFailCount(userId);
-            blockListOpen = blockListOffered && administrator(principal)
-                    && blockMfaStateStore.isVerified(userId, SessionFingerprintUtil.verificationContext(request));
+            blockListOpen = mfaVerified && blockListOffered && administrator(principal);
         }
         int maxAttempts = securityZeroTrustProperties.getMaxBlockMfaAttempts();
         model.addAttribute("mfaVerified", mfaVerified);

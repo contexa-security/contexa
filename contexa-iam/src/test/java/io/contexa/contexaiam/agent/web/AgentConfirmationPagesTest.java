@@ -30,10 +30,14 @@ import io.contexa.contexacore.autonomous.agent.AgentDelegationRequest;
 import io.contexa.contexacore.autonomous.agent.AgentNotice;
 import io.contexa.contexacore.autonomous.agent.AgentNotices;
 import io.contexa.contexacore.autonomous.agent.AgentRequestBinding;
+import io.contexa.contexacore.autonomous.agent.AgentScopeRestriction;
+import io.contexa.contexacore.autonomous.agent.AgentScopeService;
 import io.contexa.contexacore.autonomous.agent.InMemoryAgentConfirmationStore;
 import io.contexa.contexacore.autonomous.agent.InMemoryAgentNoticeStore;
+import io.contexa.contexacore.autonomous.agent.InMemoryAgentScopeStore;
 import io.contexa.contexacore.autonomous.agent.InMemoryDelegationRegistry;
 import io.contexa.contexacore.autonomous.agent.SignedAgentConfirmationAuthorizer;
+import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.verification.evidence.HmacEvidenceSigner;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
@@ -75,12 +79,15 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -223,7 +230,19 @@ class AgentConfirmationPagesTest {
                 .timestamp(LocalDateTime.now().minusMinutes(5)).build()));
         AgentContainmentService containment = new AgentContainmentService(actions, registry, null, null, null,
                 mock(CentralAuditFacade.class));
-        pages.setStops(new AgentContainmentAdminService(containment, registry, records, null));
+        AgentContainmentAdminService stops = new AgentContainmentAdminService(containment, registry, records, null);
+        InMemoryAgentScopeStore scopes = new InMemoryAgentScopeStore();
+        Instant until = Instant.now().plusSeconds(1800);
+        scopes.merge("alice::agent::report-agent", Instant.now(), before -> new AgentScopeRestriction(
+                "alice::agent::report-agent", null, "alice", "report-agent", EnumSet.of(ActionFamily.READ),
+                "A BLOCK decision", "req-91", Instant.now(), until));
+        // Another person's narrowing of an agent alice sponsors is not hers.
+        scopes.merge("bob::agent::sync-agent", Instant.now(), before -> new AgentScopeRestriction(
+                "bob::agent::sync-agent", null, "bob", "sync-agent", EnumSet.of(ActionFamily.READ),
+                "A BLOCK decision", "req-92", Instant.now(), until));
+        stops.setScopes(new AgentScopeService(scopes, (subject, event, result) -> Optional.empty(), null, null));
+        pages.setStops(stops);
+        String end = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").format(until.atZone(ZoneId.systemDefault()));
         LocaleContextHolder.setLocale(Locale.ENGLISH);
         TestingAuthenticationToken alice = signedIn("alice");
 
@@ -234,6 +253,18 @@ class AgentConfirmationPagesTest {
                 .containsExactlyInAnyOrder(tuple("report-agent", false),
                         tuple("sync-agent", false),
                         tuple("kill-agent", true));
+        // A release leaves the narrowing in force, so the person is told until when before they release.
+        assertThat((List<StoppedAgent>) model.get("stoppedAgents"))
+                .extracting(StoppedAgent::agentId, StoppedAgent::narrowed)
+                .contains(tuple("report-agent", "After a release only these operations pass until " + end + ": Read."),
+                        tuple("sync-agent", null));
+        LocaleContextHolder.setLocale(Locale.KOREAN);
+        ExtendedModelMap inKorean = new ExtendedModelMap();
+        pages.list(alice, new MockHttpServletRequest(), inKorean);
+        String narrowed = "해제한 뒤에도 " + end + "까지는 다음 작업만 허용됩니다: 읽기.";
+        assertThat(render("contexa/agent-confirmations", Locale.KOREAN, inKorean)).contains(">" + narrowed + "<",
+                "다음 요청부터 다시 판정합니다. " + narrowed);
+        LocaleContextHolder.setLocale(Locale.ENGLISH);
         assertThat(render("contexa/agent-confirmations", Locale.KOREAN, model)).contains("정지된 내 에이전트",
                 "/contexa/agent-confirmations/stops/release", "킬 스위치로 정지됨");
 
@@ -248,7 +279,7 @@ class AgentConfirmationPagesTest {
 
         RedirectAttributesModelMap released = new RedirectAttributesModelMap();
         pages.release("DELEGATED", "report-agent", "trusted again", alice, new MockHttpServletRequest(), released);
-        assertThat(released.getFlashAttributes()).containsKey("message");
+        assertThat((String) released.getFlashAttributes().get("message")).startsWith("Released.").contains(end);
         assertThat(actions.getCurrentAction("alice::agent::report-agent")).isNotEqualTo(ZeroTrustAction.BLOCK);
         pages.release("AUTONOMOUS", "sync-agent", "reviewed", alice, new MockHttpServletRequest(),
                 new RedirectAttributesModelMap());

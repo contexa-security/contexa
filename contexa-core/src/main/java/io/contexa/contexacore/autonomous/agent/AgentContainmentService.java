@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Stops an agent and releases it (OWASP ASI10 #4). A BLOCK on an agent's request stops that
@@ -107,6 +108,8 @@ public class AgentContainmentService {
         }
         String agentId = subject.agentId();
         String tenantId = subject.tenantId();
+        // The person's notice and the audit record of the stop name each other by it, a stop without a request as well.
+        String stopId = StringUtils.hasText(correlationId) ? correlationId : UUID.randomUUID().toString();
         Optional<AgentRegistration> registration = registration(tenantId, agentId);
         String client = StringUtils.hasText(clientId) ? clientId.trim()
                 : registration.map(AgentRegistration::clientId).filter(StringUtils::hasText).orElse(null);
@@ -136,7 +139,7 @@ public class AgentContainmentService {
                     resolvedDelegationId, "The agent " + agentId + " was stopped while it worked for you",
                     "Contexa stopped the agent " + agentId + " acting for you: " + why + ". " + delegationEffect
                             + " Your own work is not affected. Delegate again once the agent is trusted.",
-                    correlationId, "DELEGATOR_NOTIFIED")
+                    stopId, "DELEGATOR_NOTIFIED")
                     .ifPresent(steps::add);
         } else {
             // The registration found may be the single-tenant one; it is suspended where it is kept.
@@ -150,13 +153,12 @@ public class AgentContainmentService {
             notifyStop(tenantId, sponsor, agentId, null,
                     "The agent " + agentId + " you are accountable for was suspended",
                     "Contexa suspended the agent " + agentId + ": " + why + ". Every token issued to it is refused "
-                            + "until an administrator releases it.", correlationId, "SPONSOR_NOTIFIED")
+                            + "until an administrator releases it.", stopId, "SPONSOR_NOTIFIED")
                     .ifPresent(steps::add);
         }
         record(AuditEventCategory.AGENT_STOPPED, REVOKED_BY, agentId, "AGENT_STOPPED", why, subject.kind().name(),
                 subject.delegatedAgent() ? subject.userId() : null, resolvedDelegationId, tenantId,
-                Map.of("user", subject.userId(), "steps", String.join(", ", steps), "correlationId",
-                        Objects.toString(correlationId, "")));
+                Map.of("user", subject.userId(), "steps", String.join(", ", steps), "correlationId", stopId));
         return steps;
     }
 

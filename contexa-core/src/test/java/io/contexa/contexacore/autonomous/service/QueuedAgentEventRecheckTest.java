@@ -155,6 +155,23 @@ class QueuedAgentEventRecheckTest {
         }
     }
 
+    /** An ALLOW does not answer a person's high-risk call, so an analysis in line of its session does not stand for it. */
+    @Test
+    @DisplayName("A persons high risk call is analysed on its own and an ordinary one is not")
+    void aPersonsHighRiskCallIsAnalysedOnItsOwnAndAnOrdinaryOneIsNot() {
+        when(repository.getCurrentAction(SUBJECT, CONTEXT)).thenReturn(ZeroTrustAction.ALLOW);
+        SecurityEvent export = personsRequest();
+        export.addMetadata("exportSensitive", true);
+        SecurityEvent ofAnAgent = event("DELEGATED_AGENT", "/api/docs/1", null);
+        ofAnAgent.addMetadata("exportSensitive", true);
+
+        assertThat(recheck.analysedOnItsOwn(export)).isTrue();
+        assertThat(recheck.answeredWithoutAnalysis(export)).isFalse();
+        assertThat(recheck.analysedOnItsOwn(personsRequest())).isFalse();
+        assertThat(recheck.analysedOnItsOwn(ofAnAgent)).isFalse();
+        assertThat(recheck.analysedOnItsOwn(null)).isFalse();
+    }
+
     @Test
     @DisplayName("A persons request nothing answers is analysed")
     void aPersonsRequestNothingAnswersIsAnalysed() {
