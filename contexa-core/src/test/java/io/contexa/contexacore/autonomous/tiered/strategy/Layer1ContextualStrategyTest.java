@@ -417,6 +417,10 @@ class Layer1ContextualStrategyTest {
         });
     }
 
+    /**
+     * The search has a limit of its own inside the interactive wait, of at least 50 ms. The wait is shorter here, so that it
+     * is always the wait that ends and never the search.
+     */
     @Test
     @DisplayName("Runtime RAG timeout should return after the hot-path wait and continue cache warmup")
     void analyzeWithContext_runtimeRagTimeout_shouldCancelSlowLookup() throws InterruptedException {
@@ -425,7 +429,7 @@ class Layer1ContextualStrategyTest {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         AtomicBoolean interrupted = new AtomicBoolean(false);
         properties.getLayer1().getTimeout().setRagMs(500);
-        properties.getLayer1().getTimeout().setInteractiveRagWaitMs(50);
+        properties.getLayer1().getTimeout().setInteractiveRagWaitMs(10);
 
         when(vectorService.searchSimilar(ArgumentMatchers.any(SearchRequest.class))).thenAnswer(invocation -> {
             try {
@@ -479,8 +483,8 @@ class Layer1ContextualStrategyTest {
             assertThat(assessment.getAction()).isEqualTo("ALLOW");
             assertThat(event.getMetadata()).containsEntry("ragUnavailable", true);
             assertThat(event.getMetadata()).containsEntry("ragTimedOut", true);
-            assertThat(event.getMetadata()).containsEntry("ragTimeoutMs", 50L);
-            assertThat(event.getMetadata()).containsEntry("ragInteractiveWaitMs", 50L);
+            assertThat(event.getMetadata()).containsEntry("ragTimeoutMs", 10L);
+            assertThat(event.getMetadata()).containsEntry("ragInteractiveWaitMs", 10L);
             assertThat(event.getMetadata()).containsEntry("ragFullTimeoutMs", 500L);
             assertThat(event.getMetadata()).containsEntry("ragRuntimeBudgetPolicy", "INTERACTIVE_WAIT_WITH_BACKGROUND_WARMUP");
             assertThat(event.getMetadata()).containsEntry("ragBackgroundWarmup", true);
