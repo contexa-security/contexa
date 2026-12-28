@@ -337,6 +337,6 @@ These modules are the open-source runtime. Commercial and enterprise operational
 
 Contexa is at an early stage (`0.4.x`) and licensed under [Apache 2.0](LICENSE).
 
-- **Contribute:** [Contributing guide](CONTRIBUTING.md), [issues](https://github.com/contexa-security/contexa/issues), [maintainers](MAINTAINERS.md), [governance](GOVERNANCE.md), [code of conduct](CODE_OF_CONDUCT.md).
+- **Contribute:** [Contributing guide](CONTRIBUTING.md) ([한국어](CONTRIBUTING.ko.md)), [issues](https://github.com/contexa-security/contexa/issues), [maintainers](MAINTAINERS.md), [governance](GOVERNANCE.md), [code of conduct](CODE_OF_CONDUCT.md).
 - **Report a vulnerability:** follow [SECURITY.md](SECURITY.md).
 - **History:** [Changelog](CHANGELOG.md), [release notes](RELEASE_NOTES.md).
