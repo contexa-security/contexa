@@ -1,7 +1,7 @@
 {
   "promptKey" : "cortex.security-decision",
   "bundleVersion" : "2026.11.16-v1.0",
-  "bundleHash" : "ad247f7e8abcde5b4eb93bfaa43203dd64ee95e293f25c5e24ce57004a225f29",
+  "bundleHash" : "a82cc2697aefbc6c41ac8dc5961a30c8965690ef974895ccd63aa0458c7e4e8e",
   "elements" : [ {
     "id" : "B1",
     "state" : "PRESENT",
@@ -30,7 +30,7 @@
   }, {
     "id" : "B6",
     "state" : "PRESENT",
-    "hash" : "791cc074095c04e2077caa237a95fffc531694ace77b42b1d58ed31ae7a5a11b",
+    "hash" : "0230335826dfd38f241969989ec01020c58ca2fd30344645993a8e188accf1ed",
     "detail" : "v1.0 response check sources: the v21 check, the past record claim, the boundaries and the floors, and the fallback actions, read through the short answer's adapter"
   }, {
     "id" : "B7",
