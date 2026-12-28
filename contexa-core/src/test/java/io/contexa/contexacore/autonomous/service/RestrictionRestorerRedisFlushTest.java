@@ -51,6 +51,8 @@ class RestrictionRestorerRedisFlushTest {
 
     private static final String CONTEXT = "context-1";
     private static final Duration LOOK = Duration.ofMillis(80);
+    /** A key nobody writes back: it tells that the Redis was emptied, however soon the restorer has written the block again. */
+    private static final String MARKER = "restriction-restorer-flush-marker";
 
     private static LettuceConnectionFactory connectionFactory;
     private static RedisTemplate<String, Object> redis;
@@ -130,8 +132,9 @@ class RestrictionRestorerRedisFlushTest {
         start();
         assertThat(actionOf(blocked)).isEqualTo(ZeroTrustAction.BLOCK);
 
+        strings.opsForValue().set(MARKER, "here");
         flushAll();
-        assertThat(actionOf(blocked)).as("the Redis was emptied").isNotEqualTo(ZeroTrustAction.BLOCK);
+        assertThat(strings.hasKey(MARKER)).as("the Redis was emptied, and the block with it").isFalse();
 
         Awaitility.await().atMost(Duration.ofSeconds(10))
                 .untilAsserted(() -> assertThat(actionOf(blocked)).isEqualTo(ZeroTrustAction.BLOCK));

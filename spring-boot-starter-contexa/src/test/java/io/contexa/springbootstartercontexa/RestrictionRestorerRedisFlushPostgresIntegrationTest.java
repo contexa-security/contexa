@@ -133,8 +133,7 @@ class RestrictionRestorerRedisFlushPostgresIntegrationTest {
             assertThat(carol.get("/h/ping").status()).as("carol is released").isEqualTo(200);
             assertThat(redis.blockedUsers()).containsExactly("alice");
 
-            redis.flushAll();
-            assertThat(redis.blockedUsers()).as("the store was emptied").isEmpty();
+            redis.emptyAndCheck();
 
             long emptied = System.nanoTime();
             awaitBlockedUsers(redis, Set.of("alice"), RESTORED_WITHIN);
@@ -269,9 +268,7 @@ class RestrictionRestorerRedisFlushPostgresIntegrationTest {
             block(app, "admin");
             assertThat(actions.getCurrentAction("admin", "context-1")).isEqualTo(ZeroTrustAction.BLOCK);
 
-            redis.flushAll();
-            assertThat(actions.getCurrentAction("admin", "context-1")).as("the store was emptied")
-                    .isNotEqualTo(ZeroTrustAction.BLOCK);
+            redis.emptyAndCheck();
 
             awaitBlockedUsers(redis, Set.of("admin"), RESTORED_WITHIN);
             assertThat(actions.getCurrentAction("admin", "context-1")).isEqualTo(ZeroTrustAction.BLOCK);
@@ -602,6 +599,17 @@ class RestrictionRestorerRedisFlushPostgresIntegrationTest {
             try (RedisConnection connection = factory.getConnection()) {
                 connection.serverCommands().flushAll();
             }
+        }
+
+        /**
+         * Empties the store and sees that it was, by a key nobody writes back: the restorer may have written the blocks again before the test
+         * looks at them.
+         */
+        void emptyAndCheck() {
+            String marker = "restriction-restorer-flush-marker";
+            strings.opsForValue().set(marker, "here");
+            flushAll();
+            assertThat(strings.hasKey(marker)).as("the store was emptied, and the blocks with it").isFalse();
         }
 
         /** The users whose BLOCK flag the store holds. */
