@@ -21,7 +21,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -34,16 +36,23 @@ class AsyncConfigLifecycleTest {
 
     private static final String POOL = "contexa-llm-analysis-";
 
-    private static long poolThreads() {
-        return Thread.getAllStackTraces().keySet().stream().filter(t -> t.isAlive() && t.getName().startsWith(POOL)).count();
+    private static Set<Thread> poolThreads() {
+        return Thread.getAllStackTraces().keySet().stream().filter(t -> t.isAlive() && t.getName().startsWith(POOL)).collect(Collectors.toSet());
     }
 
-    private static boolean awaitPoolThreads(long expected) throws InterruptedException {
+    /** The pool threads that were not there before: a thread another test of this JVM left ending is in {@code before} and gone a moment later. */
+    private static Set<Thread> startedSince(Set<Thread> before) {
+        Set<Thread> started = poolThreads();
+        started.removeAll(before);
+        return started;
+    }
+
+    private static boolean awaitStartedSince(Set<Thread> before, int expected) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
-        while (poolThreads() != expected && System.nanoTime() < deadline) {
+        while (startedSince(before).size() != expected && System.nanoTime() < deadline) {
             Thread.sleep(25);
         }
-        return poolThreads() == expected;
+        return startedSince(before).size() == expected;
     }
 
     private static AnnotationConfigApplicationContext contextWith(int coreThreads, boolean prestart) {
@@ -61,25 +70,25 @@ class AsyncConfigLifecycleTest {
     @Test
     @DisplayName("the prestarted threads are the threads of the pool the bean holds, and they stop with the context")
     void thePrestartedThreadsStopWithTheContext() throws Exception {
-        long before = poolThreads();
+        Set<Thread> before = poolThreads();
         AnnotationConfigApplicationContext context = contextWith(3, true);
         try {
             ThreadPoolTaskExecutor executor = context.getBean("contexaLlmAnalysisExecutor", ThreadPoolTaskExecutor.class);
-            assertThat(awaitPoolThreads(before + 3)).as("the core threads are started, once").isTrue();
+            assertThat(awaitStartedSince(before, 3)).as("the core threads are started, once").isTrue();
             assertThat(executor.getThreadPoolExecutor().getPoolSize()).as("and they are the pool of the bean").isEqualTo(3);
         } finally {
             context.close();
         }
-        assertThat(awaitPoolThreads(before)).as("no thread outlives the context").isTrue();
+        assertThat(awaitStartedSince(before, 0)).as("no thread outlives the context").isTrue();
     }
 
     @Test
     @DisplayName("without the prestart the pool starts no thread until it is used")
     void withoutThePrestartNoThreadIsStarted() throws Exception {
-        long before = poolThreads();
+        Set<Thread> before = poolThreads();
         AnnotationConfigApplicationContext context = contextWith(3, false);
         try {
-            assertThat(poolThreads()).isEqualTo(before);
+            assertThat(startedSince(before)).isEmpty();
             assertThat(context.getBean("contexaLlmAnalysisExecutor", ThreadPoolTaskExecutor.class).getThreadPoolExecutor().getPoolSize()).isZero();
         } finally {
             context.close();
