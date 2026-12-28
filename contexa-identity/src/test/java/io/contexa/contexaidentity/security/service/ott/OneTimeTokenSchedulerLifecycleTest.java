@@ -25,7 +25,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.ott.JdbcOneTimeTokenService;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -40,68 +42,78 @@ class OneTimeTokenSchedulerLifecycleTest {
 
     private static final String SCHEDULER_THREADS = "spring-one-time-tokens-";
 
-    private static long schedulerThreads() {
+    private static Set<Thread> schedulerThreads() {
         return Thread.getAllStackTraces().keySet().stream()
                 .filter(t -> t.isAlive() && t.getName().startsWith(SCHEDULER_THREADS))
-                .count();
+                .collect(Collectors.toSet());
     }
 
-    private static boolean awaitSchedulerThreads(long expected) throws InterruptedException {
+    /**
+     * The scheduler threads that were not there before. Other tests of this JVM build and destroy the same service, and {@code destroy()} does not
+     * wait for its thread: one that is still ending is in {@code before} and gone a moment later, so the total number says nothing about this test.
+     */
+    private static Set<Thread> startedSince(Set<Thread> before) {
+        Set<Thread> started = schedulerThreads();
+        started.removeAll(before);
+        return started;
+    }
+
+    private static boolean awaitStartedSince(Set<Thread> before, int expected) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
-        while (schedulerThreads() != expected && System.nanoTime() < deadline) {
+        while (startedSince(before).size() != expected && System.nanoTime() < deadline) {
             Thread.sleep(25);
         }
-        return schedulerThreads() == expected;
+        return startedSince(before).size() == expected;
     }
 
     @Test
     @DisplayName("control: a one-time token service built outside of the context keeps its thread until it is destroyed")
     void anUnmanagedServiceKeepsItsSchedulerThread() throws Exception {
-        long before = schedulerThreads();
+        Set<Thread> before = schedulerThreads();
         JdbcOneTimeTokenService unmanaged = new JdbcOneTimeTokenService(mock(JdbcOperations.class));
         try {
-            assertThat(awaitSchedulerThreads(before + 1)).as("the service starts a scheduler thread when it is built").isTrue();
+            assertThat(awaitStartedSince(before, 1)).as("the service starts a scheduler thread when it is built").isTrue();
             AnnotationConfigApplicationContext unrelated = new AnnotationConfigApplicationContext();
             unrelated.refresh();
             unrelated.close();
-            assertThat(schedulerThreads()).as("closing a context does not stop a service it does not manage").isEqualTo(before + 1);
+            assertThat(startedSince(before)).as("closing a context does not stop a service it does not manage").hasSize(1);
         } finally {
             unmanaged.destroy();
         }
-        assertThat(awaitSchedulerThreads(before)).as("destroy() stops it").isTrue();
+        assertThat(awaitStartedSince(before, 0)).as("destroy() stops it").isTrue();
     }
 
     @Test
     @DisplayName("the e-mail one-time token service stops the scheduler of its delegate when the context closes")
     void theEmailServiceStopsItsSchedulerWithTheContext() throws Exception {
-        long before = schedulerThreads();
+        Set<Thread> before = schedulerThreads();
         AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
         context.registerBean("emailService", EmailOneTimeTokenService.class, () -> new EmailOneTimeTokenService(
                 mock(EmailService.class), mock(JdbcTemplate.class), new TransactionTemplate(), new AuthContextProperties(), false));
         context.refresh();
         try {
-            assertThat(awaitSchedulerThreads(before + 1)).as("the delegate runs one scheduler").isTrue();
+            assertThat(awaitStartedSince(before, 1)).as("the delegate runs one scheduler").isTrue();
         } finally {
             context.close();
         }
-        assertThat(awaitSchedulerThreads(before)).as("the scheduler is stopped with the context").isTrue();
+        assertThat(awaitStartedSince(before, 0)).as("the scheduler is stopped with the context").isTrue();
     }
 
     @Test
     @DisplayName("the host-owned step-up service stops the scheduler of its code service when the context closes")
     void theStepUpServiceStopsItsCodeServiceWithTheContext() throws Exception {
-        long before = schedulerThreads();
+        Set<Thread> before = schedulerThreads();
         AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
         context.registerBean("stepUp", SandboxStepUpService.class, () -> new SandboxStepUpService(
                 null, null, null, "contexa.invalid", null, new JdbcOneTimeTokenService(mock(JdbcOperations.class)),
                 null, null, null, null, null, null, 5));
         context.refresh();
         try {
-            assertThat(awaitSchedulerThreads(before + 1)).as("the code service runs one scheduler").isTrue();
+            assertThat(awaitStartedSince(before, 1)).as("the code service runs one scheduler").isTrue();
         } finally {
             context.close();
         }
-        assertThat(awaitSchedulerThreads(before)).as("the scheduler is stopped with the context").isTrue();
+        assertThat(awaitStartedSince(before, 0)).as("the scheduler is stopped with the context").isTrue();
     }
 
     @Test
