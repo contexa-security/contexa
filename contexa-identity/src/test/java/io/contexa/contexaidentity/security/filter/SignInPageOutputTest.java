@@ -78,6 +78,7 @@ class SignInPageOutputTest {
         assertThat(page).contains("id=\"loginButton\"");
         assertThat(markupBuiltFromValues("form sign-in page", inlineScripts(page))).isEmpty();
         assertThat(page).contains("error.message", "supportContact", "createElement('br')");
+        assertSaysABlockInItsOwnLanguage(page);
     }
 
     @Test
@@ -93,6 +94,7 @@ class SignInPageOutputTest {
         assertThat(page).contains("id=\"loginButton\"");
         assertThat(markupBuiltFromValues("REST sign-in page", inlineScripts(page))).isEmpty();
         assertThat(page).contains("error.message", "supportContact", "createElement('br')");
+        assertSaysABlockInItsOwnLanguage(page);
     }
 
     @Test
@@ -119,6 +121,18 @@ class SignInPageOutputTest {
         }
 
         assertThat(offenders).isEmpty();
+    }
+
+    /** A refused sign-in is told by its code in the words of the page, and nothing is left on the page as if it went on. */
+    private static void assertSaysABlockInItsOwnLanguage(String page) {
+        assertThat(page).contains(
+                "data-msg-error-blocked=\"Authentication has been blocked by security policy. Please contact the administrator.\"",
+                "data-msg-contact=\"Contact\"", "data-msg-contact-default=\"Administrator\"",
+                "=== 'AUTHENTICATION_BLOCKED'", "msgContact + ': ' + supportContact");
+        assertThat(page).doesNotContain("'Contact: '", "|| 'Administrator'");
+        assertThat(page.indexOf("spinner.classList.remove('active')"))
+                .isPositive()
+                .isLessThan(page.indexOf("error.response.blocked === true"));
     }
 
     /** Each write of markup whose value is anything but a fixed string or a template of bundled wording. */

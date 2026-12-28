@@ -36,6 +36,13 @@ The format is based on Keep a Changelog and the project follows semantic version
   either an approval or a ticket, so work under "an approval or a change ticket" was stated as breaking the rule although
   its ticket was valid. Rules without the exception are checked as before.
 
+### Fixed
+
+- **The sign-in page tells a blocked sign-in in its own language.** The Korean page showed the server's English sentence and
+  "Contact: Administrator", and "Authenticating..." stayed under the button after the answer. The page now takes the words
+  from `mfa.login.error.blocked`, `mfa.login.contact` and `mfa.login.contact.default` (English and Korean) and ends the
+  progress line. Who is blocked, and the answer of the server, are as before.
+
 ## [0.4.0] - 2026-12-27
 
 ### Fixed
