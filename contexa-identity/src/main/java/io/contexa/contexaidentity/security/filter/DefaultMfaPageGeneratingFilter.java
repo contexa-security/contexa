@@ -1630,6 +1630,10 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
         String errorInputText = msg(request, "mfa.login.error.input", "Please enter username and password.");
         String errorFailedText = msg(request, "mfa.login.error.failed", "Login failed: Please check your username or password.");
         String errorMfaText = msg(request, "mfa.login.error.mfa", "An error occurred during MFA processing. Please sign in again.");
+        String errorBlockedText = msg(request, "mfa.login.error.blocked",
+                "Authentication has been blocked by security policy. Please contact the administrator.");
+        String contactText = msg(request, "mfa.login.contact", "Contact");
+        String contactDefaultText = msg(request, "mfa.login.contact.default", "Administrator");
         String expiredText = msg(request, "password.change.subtitle", "Your password has expired. Please set a new password.");
         String successText = msg(request, "mfa.login.success", "Login successful!");
         String successRedirectText = msg(request, "mfa.login.success.redirect", "Login successful! Redirecting to home...");
@@ -1702,6 +1706,9 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                          data-msg-error-input="%s"
                          data-msg-error-failed="%s"
                          data-msg-error-mfa="%s"
+                         data-msg-error-blocked="%s"
+                         data-msg-contact="%s"
+                         data-msg-contact-default="%s"
                          data-msg-expired="%s"
                          data-msg-success-redirect="%s"
                          data-msg-success-mfa="%s"
@@ -1735,6 +1742,9 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                             const msgErrorInput = container.dataset.msgErrorInput;
                             const msgErrorFailed = container.dataset.msgErrorFailed;
                             const msgErrorMfa = container.dataset.msgErrorMfa;
+                            const msgErrorBlocked = container.dataset.msgErrorBlocked;
+                            const msgContact = container.dataset.msgContact;
+                            const msgContactDefault = container.dataset.msgContactDefault;
                             const msgExpired = container.dataset.msgExpired;
                             const msgSuccessRedirect = container.dataset.msgSuccessRedirect;
                             const msgSuccessMfa = container.dataset.msgSuccessMfa;
@@ -1793,7 +1803,9 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                                     const said = (refused.error === 'PRIMARY_AUTH_FAILED' || refused.errorCode === 'PRIMARY_AUTH_FAILED')
                                             ? msgErrorFailed
                                             : (refused.error === 'MFA_GLOBAL_FAILURE' || refused.errorCode === 'MFA_GLOBAL_FAILURE')
-                                                    ? msgErrorMfa : error.message;
+                                                    ? msgErrorMfa
+                                                    : (refused.error === 'AUTHENTICATION_BLOCKED' || refused.errorCode === 'AUTHENTICATION_BLOCKED')
+                                                            ? msgErrorBlocked : error.message;
                                     if ((refused.error === 'CREDENTIALS_EXPIRED' || refused.errorCode === 'CREDENTIALS_EXPIRED')
                                             && refused.nextStepUrl) {
                                         // The password is right and has expired: on to the page that changes it.
@@ -1803,15 +1815,15 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                                         }, 800);
                                         return;
                                     }
+                                    spinner.classList.remove('active');
                                     if (error.response && error.response.blocked === true) {
-                                        const supportContact = error.response.supportContact || 'Administrator';
-                                        showMessage('error', said, 'Contact: ' + supportContact);
+                                        const supportContact = error.response.supportContact || msgContactDefault;
+                                        showMessage('error', said, msgContact + ': ' + supportContact);
                                         formFooter.style.display = 'none';
                                         loginButton.disabled = true;
                                     } else {
                                         showMessage('error', said);
                                         loginButton.disabled = false;
-                                        spinner.classList.remove('active');
                                     }
                                 }
                             });
@@ -1833,6 +1845,9 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                 errorInputText,
                 errorFailedText,
                 errorMfaText,
+                errorBlockedText,
+                contactText,
+                contactDefaultText,
                 expiredText,
                 successRedirectText,
                 successMfaText,
@@ -1885,6 +1900,10 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
         String errorInputText = msg(request, "mfa.login.error.input", "Please enter username and password.");
         String errorFailedText = msg(request, "mfa.login.error.failed", "Login failed: Please check your username or password.");
         String errorMfaText = msg(request, "mfa.login.error.mfa", "An error occurred during MFA processing. Please sign in again.");
+        String errorBlockedText = msg(request, "mfa.login.error.blocked",
+                "Authentication has been blocked by security policy. Please contact the administrator.");
+        String contactText = msg(request, "mfa.login.contact", "Contact");
+        String contactDefaultText = msg(request, "mfa.login.contact.default", "Administrator");
         String expiredText = msg(request, "password.change.subtitle", "Your password has expired. Please set a new password.");
         String successText = msg(request, "mfa.login.success", "Login successful!");
         String successRedirectText = msg(request, "mfa.login.success.redirect", "Login successful! Redirecting to home...");
@@ -1957,6 +1976,9 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                          data-msg-error-input="%s"
                          data-msg-error-failed="%s"
                          data-msg-error-mfa="%s"
+                         data-msg-error-blocked="%s"
+                         data-msg-contact="%s"
+                         data-msg-contact-default="%s"
                          data-msg-expired="%s"
                          data-msg-success-redirect="%s"
                          data-msg-success-mfa="%s"
@@ -1990,6 +2012,9 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                             const msgErrorInput = container.dataset.msgErrorInput;
                             const msgErrorFailed = container.dataset.msgErrorFailed;
                             const msgErrorMfa = container.dataset.msgErrorMfa;
+                            const msgErrorBlocked = container.dataset.msgErrorBlocked;
+                            const msgContact = container.dataset.msgContact;
+                            const msgContactDefault = container.dataset.msgContactDefault;
                             const msgExpired = container.dataset.msgExpired;
                             const msgSuccessRedirect = container.dataset.msgSuccessRedirect;
                             const msgSuccessMfa = container.dataset.msgSuccessMfa;
@@ -2048,7 +2073,9 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                                     const said = (refused.error === 'PRIMARY_AUTH_FAILED' || refused.errorCode === 'PRIMARY_AUTH_FAILED')
                                             ? msgErrorFailed
                                             : (refused.error === 'MFA_GLOBAL_FAILURE' || refused.errorCode === 'MFA_GLOBAL_FAILURE')
-                                                    ? msgErrorMfa : error.message;
+                                                    ? msgErrorMfa
+                                                    : (refused.error === 'AUTHENTICATION_BLOCKED' || refused.errorCode === 'AUTHENTICATION_BLOCKED')
+                                                            ? msgErrorBlocked : error.message;
                                     if ((refused.error === 'CREDENTIALS_EXPIRED' || refused.errorCode === 'CREDENTIALS_EXPIRED')
                                             && refused.nextStepUrl) {
                                         // The password is right and has expired: on to the page that changes it.
@@ -2058,15 +2085,15 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                                         }, 800);
                                         return;
                                     }
+                                    spinner.classList.remove('active');
                                     if (error.response && error.response.blocked === true) {
-                                        const supportContact = error.response.supportContact || 'Administrator';
-                                        showMessage('error', said, 'Contact: ' + supportContact);
+                                        const supportContact = error.response.supportContact || msgContactDefault;
+                                        showMessage('error', said, msgContact + ': ' + supportContact);
                                         formFooter.style.display = 'none';
                                         loginButton.disabled = true;
                                     } else {
                                         showMessage('error', said);
                                         loginButton.disabled = false;
-                                        spinner.classList.remove('active');
                                     }
                                 }
                             });
@@ -2088,6 +2115,9 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                 errorInputText,
                 errorFailedText,
                 errorMfaText,
+                errorBlockedText,
+                contactText,
+                contactDefaultText,
                 expiredText,
                 successRedirectText,
                 successMfaText,
