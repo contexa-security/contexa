@@ -1,5 +1,7 @@
 # Contributing to CONTEXA
 
+[한국어](CONTRIBUTING.ko.md)
+
 Thank you for your interest in contributing to CONTEXA.
 
 This repository contains the open-source core platform. Commercial and enterprise operational surfaces may be developed separately, but contributions to the runtime control engine, shared contracts, Spring integrations, and public OSS experience are welcome here.
@@ -7,6 +9,8 @@ This repository contains the open-source core platform. Commercial and enterpris
 ## How to Contribute
 
 ### Report Bugs
+
+Do not open a public issue for a security vulnerability: follow the [security policy](SECURITY.md).
 
 1. Check existing issues first
 2. Use the bug report template
@@ -118,7 +122,7 @@ CONTEXA embraces AI technologies to accelerate software development and innovati
 
 1. **Principle of Verification and Responsibility:** Contributors are welcome to utilize AI coding assistants (e.g., GitHub Copilot, ChatGPT) to draft code. However, the final responsibility for the correctness, design patterns, and security of the submitted code rests solely with the human contributor. The contributor must fully understand and be able to explain the mechanics of the submitted patch.
 2. **Automated Quality Assurance Standards:** To control the operational overhead of pull request reviews, all submissions must satisfy our automated quality gates. Pull requests must pass all static analysis checks, dependency scanning, and maintain full unit/integration test coverage before they will be queued for manual maintainer review. Unverified or raw AI-generated code that fails automated testing will be automatically rejected.
-3. **Supply Chain Security and Licensing:** Contributors must ensure that AI-generated code does not violate third-party intellectual property or copy copyrighted patterns without proper attribution. All contributions require signing the [Contexa Contributor License Agreement (CLA)](https://gist.github.com/contexa73/a038b6d725006372253e3ca9c7cd046d) to ensure clean origin tracing, ensuring the codebase remains safe for commercial, enterprise, and open-source distribution alike.
+3. **Supply Chain Security and Licensing:** Contributors must ensure that AI-generated code does not violate third-party intellectual property or copy copyrighted patterns without proper attribution. All contributions require signing the [Contexa Contributor License Agreement (CLA)](https://gist.github.com/contexa73/a038b6d725006372253e3ca9c7cd046d) to ensure clean origin tracing, ensuring the codebase remains safe for commercial, enterprise, and open-source distribution alike. After you open a pull request, CLA assistant shows where to sign.
 
 ## Public Project Positioning
 
