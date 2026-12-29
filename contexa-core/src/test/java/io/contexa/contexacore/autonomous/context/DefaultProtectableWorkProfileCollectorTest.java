@@ -24,6 +24,7 @@ import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.service.VerificationLearningService;
 import io.contexa.contexacore.autonomous.store.InMemorySecurityContextDataStore;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
+import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import io.contexa.contexacore.std.rag.constants.VectorDocumentMetadata;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -38,6 +39,7 @@ import java.util.Base64;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import io.contexa.contexacore.autonomous.context.collector.ProtectableWorkProfileSnapshot;
@@ -788,6 +790,41 @@ class DefaultProtectableWorkProfileCollectorTest {
             event.addMetadata("methodName", "handle");
         }
         return event;
+    }
+
+    @Test
+    @DisplayName("The requests of a breach leave the work profile, with their session or without one")
+    void forgottenRequestsLeaveTheWorkProfile() {
+        SecurityEvent own = request("own-1", "session-own", 9, "/api/customer/list");
+        SecurityEvent breach = request("breach-1", "session-breach", 10, "/api/payroll/export");
+        SecurityEvent sameSession = request("breach-2", "session-breach", 11, "/api/payroll/list");
+        SecurityEvent sessionless = request("breach-3", null, 12, "/api/ledger/list");
+        for (SecurityEvent event : List.of(own, breach, sameSession, sessionless)) {
+            collect(event);
+        }
+        // As the decision's record gives the requests back: the session as its reference, no time of the observation.
+        SecurityEvent recorded = recorded(breach, RequestFactRedaction.sessionReference("session-breach"));
+        SecurityEvent recordedSessionless = recorded(sessionless, null);
+
+        collector.forget(List.of(recorded, recordedSessionless));
+
+        ProtectableWorkProfileSnapshot left = collector.collect(request("own-2", "session-own", 13, "/api/customer/list"))
+                .orElseThrow();
+        assertThat(left.getObservationCount()).isEqualTo(1);
+        assertThat(dataStore.getRecentWorkProfileObservations("tenant-acme", "alice", 10)).hasSize(1);
+    }
+
+    private SecurityEvent request(String eventId, String sessionId, int hour, String path) {
+        SecurityEvent event = event("alice", "tenant-acme", LocalDateTime.of(2026, 3, 24, hour, 0), path, "GET", "READ",
+                "REPORT", "HIGH", true, true, null);
+        event.setEventId(eventId);
+        event.setSessionId(sessionId);
+        return event;
+    }
+
+    private static SecurityEvent recorded(SecurityEvent event, String sessionReference) {
+        return SecurityEvent.builder().eventId(event.getEventId()).userId(event.getUserId()).sessionId(sessionReference)
+                .description(event.getDescription()).metadata(Map.of("tenantId", "tenant-acme")).build();
     }
 
     /** One request seen through to an enforced ALLOW, the way the pipeline records it. */

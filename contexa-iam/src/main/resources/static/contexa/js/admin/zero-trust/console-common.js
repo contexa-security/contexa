@@ -320,6 +320,21 @@
         container.append(choose, from, to, apply);
     }
 
+    /**
+     * The decisions of the period the screen's numbers leave out, as they were made in another mode: each a link to
+     * their list. SHADOW stops nothing and ENFORCE does, so the two are never added up.
+     */
+    function otherModes(value, params) {
+        return (value.otherModes || []).map(other => {
+            const key = 'zt.console.ui.band.other.' + (messages['zt.console.ui.band.other.' + other.mode] == null
+                ? 'NONE' : other.mode);
+            const text = t(key, count(other.decisions), count(other.stopped));
+            const known = other.mode === 'SHADOW' || other.mode === 'ENFORCE';
+            return el('span', {class: 'zt-band-note', 'data-zt': 'other-mode'}, known ? el('a', {class: 'zt-link',
+                href: global.ZT.consoleLink('/decisions', Object.assign({mode: other.mode}, params)), text}) : text);
+        });
+    }
+
     function header(band, value) {
         band.replaceChildren();
         if (!value) {
@@ -338,12 +353,14 @@
             band.append(el('span', {text: t('zt.console.ui.band.model', value.models[0].key)}));
         }
         // How the decisions are counted is the band's tooltip, not a sentence on every screen.
-        band.append(el('span', {class: 'zt-band-info', title: t('zt.console.ui.band.note'), tabindex: '0',
-            role: 'note', 'aria-label': t('zt.console.ui.band.note')}, el('i', {class: 'fas fa-info-circle',
-            'aria-hidden': 'true'})));
-        if (mode === 'SHADOW') {
+        const note = t('zt.console.ui.band.note')
+            + (value.countedMode ? ' ' + t('zt.console.ui.band.noteMode', value.countedMode) : '');
+        band.append(el('span', {class: 'zt-band-info', title: note, tabindex: '0', role: 'note', 'aria-label': note},
+            el('i', {class: 'fas fa-info-circle', 'aria-hidden': 'true'})));
+        if ((value.countedMode || mode) === 'SHADOW') {
             band.append(el('span', {class: 'zt-band-note', text: t('zt.console.ui.band.shadow')}));
         }
+        band.append(...otherModes(value));
         if (value.standalone) {
             band.append(el('span', {class: 'zt-warning', role: 'note', text: t('zt.console.ui.band.standalone')}));
         }
@@ -782,6 +799,7 @@
     titleCutsOf(document.getElementById('zt-console'));
 
     global.ZT = {
+        otherModes,
         t, el, svg, count, shortCount, percent, seconds, time, shortTime, day, metric, ranged, metricText, reason, load, post, apiUrl, query,
         header, title, card, empty, chip, statusChip, rows, chart, legend, bar, stacked, gauge, sparkline, funnel, heatmap,
         waterfall, failed, start, titleCut, COLORS, SERIES

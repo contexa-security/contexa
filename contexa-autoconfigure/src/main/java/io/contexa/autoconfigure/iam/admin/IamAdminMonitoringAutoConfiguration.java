@@ -53,6 +53,9 @@ import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleService;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustDecisionRecords;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
 import io.contexa.contexacore.autonomous.repository.ShadowDecisionMemory;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
+import io.contexa.contexacore.autonomous.service.RecordedDecisionLearning;
+import io.contexa.contexacommon.store.ContexaStores;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
 import io.contexa.contexacommon.json.ContexaJsonMappers;
 import tools.jackson.databind.ObjectMapper;
@@ -132,11 +135,16 @@ public class IamAdminMonitoringAutoConfiguration {
             MessageSource messageSource,
             @Qualifier("contexaObjectMapper") ObjectProvider<ObjectMapper> objectMapper,
             ObjectProvider<SecurityPlaneAgent> securityPlaneAgent,
+            ObjectProvider<ContexaStores> contexaStores,
             Environment environment) {
         // The standalone mode keeps the decisions in force and the baselines in memory.
         boolean standalone = !"distributed".equalsIgnoreCase(environment.getProperty("contexa.infrastructure.mode"));
-        return new ZeroTrustConsoleService(jdbcOperationsProvider::getIfAvailable, zeroTrustProperties, messageSource,
-                objectMapper.getIfAvailable(), securityPlaneAgent::getIfAvailable, standalone, null);
+        ZeroTrustConsoleService service = new ZeroTrustConsoleService(jdbcOperationsProvider::getIfAvailable,
+                zeroTrustProperties, messageSource, objectMapper.getIfAvailable(), securityPlaneAgent::getIfAvailable,
+                standalone, null);
+        // Whether the store of the decisions in force answers, as the request path finds it.
+        service.setStores(contexaStores::getIfAvailable);
+        return service;
     }
 
     /** The decision records, the review queue and the evaluations. */
@@ -148,12 +156,17 @@ public class IamAdminMonitoringAutoConfiguration {
             MessageSource messageSource,
             @Qualifier("contexaObjectMapper") ObjectProvider<ObjectMapper> objectMapper,
             ObjectProvider<ShadowDecisionMemory> shadowDecisionMemory,
+            ObjectProvider<ZeroTrustActionRepository> actionRepository,
+            ObjectProvider<RecordedDecisionLearning> recordedDecisionLearning,
             Environment environment) {
         ZeroTrustDecisionRecords records = new ZeroTrustDecisionRecords(jdbcOperationsProvider::getIfAvailable,
                 decisionOutcomes.getIfAvailable(), messageSource, objectMapper.getIfAvailable(), null);
         // The decision detail warns of the standalone mode as every screen's band does.
         records.setStandalone(!"distributed".equalsIgnoreCase(environment.getProperty("contexa.infrastructure.mode")));
         records.setShadowMemory(shadowDecisionMemory.getIfAvailable());
+        // A confirmed breach ends the allowance it left and what its session's requests taught.
+        records.setDecisionsInForce(actionRepository.getIfAvailable());
+        records.setRecordedLearning(recordedDecisionLearning.getIfAvailable());
         return records;
     }
 

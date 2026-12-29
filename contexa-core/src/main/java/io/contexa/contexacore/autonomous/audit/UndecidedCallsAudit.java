@@ -27,6 +27,11 @@ import java.util.function.Consumer;
  */
 public final class UndecidedCallsAudit implements Consumer<ContexaStores.UndecidedCalls> {
 
+    /** The action the record is found by. */
+    public static final String ACTION = "PROTECTED_CALLS_WITHOUT_DECISION";
+    /** The detail that holds how many calls there were. */
+    public static final String CALLS = "calls";
+
     private final CentralAuditFacade audit;
 
     public UndecidedCallsAudit(CentralAuditFacade audit) {
@@ -41,12 +46,12 @@ public final class UndecidedCallsAudit implements Consumer<ContexaStores.Undecid
                 .eventSource("CORE")
                 .resourceIdentifier("ContexaStores")
                 .resourceUri("/errors/ContexaStores")
-                .action("PROTECTED_CALLS_WITHOUT_DECISION")
+                .action(ACTION)
                 .decision("NO_DECISION")
                 .outcome("STORE_UNAVAILABLE")
                 .reason(calls.calls() + " protected calls went on without a decision between " + calls.from()
                         + " and " + calls.to() + ": a store Contexa decides with did not answer.")
-                .details(Map.of("from", calls.from().toString(), "to", calls.to().toString(), "calls", calls.calls()))
+                .details(Map.of("from", calls.from().toString(), "to", calls.to().toString(), CALLS, calls.calls()))
                 .build());
     }
 }

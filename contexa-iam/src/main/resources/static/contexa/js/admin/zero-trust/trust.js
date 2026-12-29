@@ -19,6 +19,8 @@
     /** The screen the business records are connected on (company records). */
     const COMPANY_RECORDS = '/contexa/admin/company-records';
 
+    /** The mode whose decisions the screen counts. */
+    let counted = null;
     let shadow = false;
     let decided = 0;
     let charts = [];
@@ -47,7 +49,8 @@
     }
 
     function decisions(params) {
-        return ZT.consoleLink('/decisions', params);
+        // The screen counts the decisions of one mode, so a number opens the decisions of that mode.
+        return ZT.consoleLink('/decisions', Object.assign({mode: counted}, params));
     }
 
     function none(text) {
@@ -298,7 +301,8 @@
 
     function render(content, value) {
         const header = value.header || {};
-        shadow = header.mode === 'SHADOW';
+        counted = header.countedMode || null;
+        shadow = (counted || header.mode) === 'SHADOW';
         decided = header.decisions || 0;
         drawn.forEach(chart => chart && chart.destroy());
         drawn = [];

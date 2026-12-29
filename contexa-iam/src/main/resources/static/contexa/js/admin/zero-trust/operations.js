@@ -66,7 +66,7 @@
                 value: total.p95Ms != null ? ZT.seconds(total.p95Ms) : null,
                 sub: total.p50Ms != null ? t(P + 'kpi.totalP50', ZT.seconds(total.p50Ms)) : ZT.reason('NO_DECISIONS')}),
             ZT.kpi({tone: failures > 0 ? 'red' : 'green', icon: 'fa-exclamation-triangle', label: t(P + 'kpi.failures'),
-                // the number counts both kinds of failure the failure card draws, and opens them both
+                // the number counts every kind of failure the failure card draws, and opens them all
                 value: ZT.count(failures), sub: t(P + 'kpi.failuresSub'), href: decisionsUrl({action: 'FAILED'})}),
             ZT.kpiMetric(cost.tokensPerDecision, {tone: 'purple', icon: 'fa-coins',
                 sub: t(P + 'kpi.costPerDay', ZT.metricText(cost.costPerDay))}));
@@ -317,7 +317,8 @@
         }));
         const kinds = Array.from(totals.entries()).sort((one, other) => other[1] - one[1] || one[0].localeCompare(other[0]));
         const total = kinds.reduce((sum, [, count]) => sum + count, 0);
-        const links = foot(link(decisionsUrl({action: 'NO_DECISION'}), t(P + 'failure.openNoDecision')),
+        const links = foot(link(decisionsUrl({action: 'FAILED'}), t(P + 'failure.openAll')),
+            link(decisionsUrl({action: 'NO_DECISION'}), t(P + 'failure.openNoDecision')),
             link(decisionsUrl({source: 'MODEL_LESS'}), t(P + 'failure.openModelLess')));
         let body;
         if (!kinds.length) {

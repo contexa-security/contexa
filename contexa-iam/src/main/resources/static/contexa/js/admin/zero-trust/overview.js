@@ -19,6 +19,8 @@
     /** The longest calendar the trend is drawn on: the console's longest period is 400 days. */
     const MAX_DAYS = 400;
 
+    /** The mode whose decisions the screen counts. */
+    let counted = null;
     let shadow = false;
     let charts = [];
     let drawn = [];
@@ -57,7 +59,8 @@
     }
 
     function decisions(params) {
-        return ZT.consoleLink('/decisions', params);
+        // The screen counts the decisions of one mode, so a number opens the decisions of that mode.
+        return ZT.consoleLink('/decisions', Object.assign({mode: counted}, params));
     }
 
     function ordered(shares, keys) {
@@ -310,7 +313,8 @@
 
     function render(content, value) {
         const header = value.header || {};
-        shadow = header.mode === 'SHADOW';
+        counted = header.countedMode || null;
+        shadow = (counted || header.mode) === 'SHADOW';
         drawn.forEach(chart => chart && chart.destroy());
         drawn = [];
         charts = [];

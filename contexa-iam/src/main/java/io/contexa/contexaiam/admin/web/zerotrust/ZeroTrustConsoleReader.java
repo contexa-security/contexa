@@ -15,6 +15,9 @@
  */
 package io.contexa.contexaiam.admin.web.zerotrust;
 
+import io.contexa.contexacommon.enums.AuditEventCategory;
+import io.contexa.contexacore.autonomous.audit.UndecidedCallsAudit;
+import io.contexa.contexacore.monitoring.ai.DecisionConsoleColumns;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.PastWindow;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.UserChallenges;
 import org.springframework.dao.DataAccessException;
@@ -67,9 +70,13 @@ final class ZeroTrustConsoleReader {
     record LatencyRow(String stage, long measured, long sumMs, long[] buckets) {
     }
 
-    /** One day, action, source and cause of the trend. */
+    /** One day, action, source, cause and mode of the trend. */
     record DayRow(LocalDate day, String action, String source, String cause, long decisions, long established,
-                  long passed, long tokens, long protectedDecisions) {
+                  long passed, long tokens, long protectedDecisions, String mode) {
+    }
+
+    /** One item of a dimension on one day. */
+    record ItemDay(LocalDate day, String item, long counted) {
     }
 
     private final Supplier<JdbcOperations> jdbc;
@@ -122,7 +129,12 @@ final class ZeroTrustConsoleReader {
                 dimension);
     }
 
+    /** The groups of the hourly decision table in the period, of every mode. Read once per screen. */
     List<StatsRow> stats(ZeroTrustConsoleRange range, String tenant) {
+        return read(key("stats", range, tenant, null, null), () -> readStats(range, tenant));
+    }
+
+    private List<StatsRow> readStats(ZeroTrustConsoleRange range, String tenant) {
         JdbcOperations operations = jdbc.get();
         if (operations == null) {
             return List.of();
@@ -213,6 +225,25 @@ final class ZeroTrustConsoleReader {
         });
     }
 
+    /** The items of a dimension on each day of the period, of every mode. */
+    List<ItemDay> itemDays(ZeroTrustConsoleRange range, String tenant, String dimension) {
+        JdbcOperations operations = jdbc.get();
+        if (operations == null) {
+            return List.of();
+        }
+        List<Object> args = new ArrayList<>(List.of(dimension, range.fromHour(), range.toTimestamp()));
+        String tenantClause = tenantClause(tenant, args);
+        return operations.query("""
+                SELECT CAST(date_trunc('day', bucket_start) AS DATE), item, SUM(counted)
+                  FROM ctxa_zt_item_hourly
+                 WHERE dimension = ? AND bucket_start >= ? AND bucket_start < ?""" + tenantClause + """
+
+                 GROUP BY 1, 2
+                 ORDER BY 1, 2
+                """, (rs, row) -> new ItemDay(rs.getDate(1).toLocalDate(), rs.getString(2), rs.getLong(3)),
+                args.toArray());
+    }
+
     /**
      * The items of a dimension counted most often in the period, for the details given (all when none): the most
      * counted first, an item before the ones after it in the items' order on a tie. Read from the screen's items
@@ -276,13 +307,13 @@ final class ZeroTrustConsoleReader {
      * with whether its status is the one asked ({@code hour * 10^13 + count * 10 + 1}), in place of a sort of every
      * hour's rows. Of two statuses as counted in the latest hour, the asked one is taken (the sort took either).
      */
-    long usersWithLatestBaseline(ZeroTrustConsoleRange range, String tenant, String status) {
+    long usersWithLatestBaseline(ZeroTrustConsoleRange range, String tenant, String mode, String status) {
         JdbcOperations operations = jdbc.get();
         if (operations == null) {
             return 0;
         }
         List<Object> args = new ArrayList<>(List.of(status, range.fromHour(), range.toTimestamp()));
-        String tenantClause = tenantClause(tenant, args);
+        String clauses = tenantClause(tenant, args) + modeClause(mode, args);
         Long count = operations.queryForObject("""
                 SELECT COUNT(*)
                   FROM (SELECT item,
@@ -290,7 +321,7 @@ final class ZeroTrustConsoleReader {
                                    + LEAST(counted, 999999999999) * 10
                                    + CASE WHEN detail = ? THEN 1 ELSE 0 END) AS latest
                           FROM ctxa_zt_item_hourly
-                         WHERE dimension = 'USER_BASELINE' AND bucket_start >= ? AND bucket_start < ?""" + tenantClause
+                         WHERE dimension = 'USER_BASELINE' AND bucket_start >= ? AND bucket_start < ?""" + clauses
                 + """
 
                          GROUP BY item) users
@@ -306,19 +337,19 @@ final class ZeroTrustConsoleReader {
      * established reads ESTABLISHED in the impact screen's list and every other user does not. A user without a
      * decided hour in the period has no status.
      */
-    Map<String, String> latestBaselines(ZeroTrustConsoleRange range, String tenant, List<String> users) {
+    Map<String, String> latestBaselines(ZeroTrustConsoleRange range, String tenant, String mode, List<String> users) {
         JdbcOperations operations = jdbc.get();
         if (operations == null || users == null || users.isEmpty()) {
             return Map.of();
         }
         List<Object> args = new ArrayList<>(List.of(range.fromHour(), range.toTimestamp()));
-        String tenantClause = tenantClause(tenant, args);
+        String clauses = tenantClause(tenant, args) + modeClause(mode, args);
         args.addAll(users);
         Map<String, String> latest = new LinkedHashMap<>();
         operations.query("""
                 SELECT DISTINCT ON (item) item, detail
                   FROM ctxa_zt_item_hourly
-                 WHERE dimension = 'USER_BASELINE' AND bucket_start >= ? AND bucket_start < ?""" + tenantClause
+                 WHERE dimension = 'USER_BASELINE' AND bucket_start >= ? AND bucket_start < ?""" + clauses
                 + " AND item IN (" + String.join(", ", users.stream().map(user -> "?").toList()) + ")" + """
 
                  ORDER BY item, bucket_start DESC, LEAST(counted, 999999999999) DESC,
@@ -352,10 +383,6 @@ final class ZeroTrustConsoleReader {
         }, args.toArray());
     }
 
-    List<DayRow> days(ZeroTrustConsoleRange range, String tenant) {
-        return days(range, tenant, null);
-    }
-
     List<DayRow> days(ZeroTrustConsoleRange range, String tenant, String mode) {
         JdbcOperations operations = jdbc.get();
         if (operations == null) {
@@ -367,15 +394,15 @@ final class ZeroTrustConsoleReader {
                 SELECT CAST(date_trunc('day', bucket_start) AS DATE), final_action, decision_source,
                        decision_change_cause, SUM(decision_count), SUM(baseline_established_count),
                        SUM(challenge_passed_count), SUM(prompt_tokens_sum + output_tokens_sum),
-                       SUM(protected_decision_count)
+                       SUM(protected_decision_count), decision_boundary_mode
                   FROM ctxa_zt_stats_hourly
                  WHERE bucket_start >= ? AND bucket_start < ?""" + tenantClause + """
 
-                 GROUP BY 1, 2, 3, 4
+                 GROUP BY 1, 2, 3, 4, decision_boundary_mode
                  ORDER BY 1
                 """, (rs, row) -> new DayRow(rs.getDate(1).toLocalDate(), rs.getString(2), rs.getString(3),
-                rs.getString(4), rs.getLong(5), rs.getLong(6), rs.getLong(7), rs.getLong(8), rs.getLong(9)),
-                args.toArray());
+                rs.getString(4), rs.getLong(5), rs.getLong(6), rs.getLong(7), rs.getLong(8), rs.getLong(9),
+                rs.getString(10)), args.toArray());
     }
 
     /** The coverage counts of each day, by kind; the nodes' counts over every tenant. */
@@ -424,19 +451,19 @@ final class ZeroTrustConsoleReader {
     }
 
     /** The stopped decisions by ISO weekday (1 to 7) and four-hour band (0 to 5) of their hour. */
-    List<long[]> stoppedByWeekdayAndBand(ZeroTrustConsoleRange range, String tenant) {
+    List<long[]> stoppedByWeekdayAndBand(ZeroTrustConsoleRange range, String tenant, String mode) {
         JdbcOperations operations = jdbc.get();
         if (operations == null) {
             return List.of();
         }
         List<Object> args = new ArrayList<>(List.of(range.fromHour(), range.toTimestamp()));
-        String tenantClause = tenantClause(tenant, args);
+        String clauses = tenantClause(tenant, args) + modeClause(mode, args);
         return operations.query("""
                 SELECT CAST(EXTRACT(ISODOW FROM bucket_start) AS INTEGER),
                        CAST(FLOOR(EXTRACT(HOUR FROM bucket_start) / 4) AS INTEGER), SUM(decision_count)
                   FROM ctxa_zt_stats_hourly
                  WHERE bucket_start >= ? AND bucket_start < ?
-                   AND final_action IN ('CHALLENGE', 'ESCALATE', 'BLOCK')""" + tenantClause + """
+                   AND final_action IN ('CHALLENGE', 'ESCALATE', 'BLOCK')""" + clauses + """
 
                  GROUP BY 1, 2
                 """, (rs, row) -> new long[] {rs.getInt(1), rs.getInt(2), rs.getLong(3)}, args.toArray());
@@ -483,19 +510,25 @@ final class ZeroTrustConsoleReader {
         return last == null ? null : last.toInstant();
     }
 
-    /** The evaluations an administrator found invalid in the period, by reason. */
-    Map<String, Long> invalidReasons(ZeroTrustConsoleRange range, String tenant) {
+    /** The evaluations an administrator found invalid in the period, by reason, of the decisions of the mode given. */
+    Map<String, Long> invalidReasons(ZeroTrustConsoleRange range, String tenant, String mode) {
         JdbcOperations operations = jdbc.get();
         Map<String, Long> reasons = new LinkedHashMap<>();
         if (operations == null) {
             return reasons;
         }
         List<Object> args = new ArrayList<>(List.of(range.fromTimestamp(), range.toTimestamp()));
-        String tenantClause = tenantClause(tenant, args);
+        String clauses = tenantClause(tenant, args);
+        if (mode != null) {
+            // The outcome does not keep the mode; its decision does.
+            clauses += " AND EXISTS (SELECT 1 FROM ctxa_ai_security_decision_observation d"
+                    + " WHERE d.observation_id = ctxa_zt_decision_outcome.observation_id AND d.decision_boundary_mode = ?)";
+            args.add(mode);
+        }
         operations.query("""
                 SELECT COALESCE(evaluation_reason, 'OTHER'), COUNT(*)
                   FROM ctxa_zt_decision_outcome
-                 WHERE outcome_kind = 'EVALUATED_INVALID' AND occurred_at >= ? AND occurred_at < ?""" + tenantClause
+                 WHERE outcome_kind = 'EVALUATED_INVALID' AND occurred_at >= ? AND occurred_at < ?""" + clauses
                 + """
 
                  GROUP BY 1
@@ -535,26 +568,32 @@ final class ZeroTrustConsoleReader {
     }
 
     /**
-     * The users challenged at least {@code atLeast} times in the period, in every tenant and mode, the most
-     * challenged first and a tie by name, at most {@code limit}. With the moment of each one's latest challenge,
+     * The users challenged at least {@code atLeast} times in the period, in every tenant, by the decisions of the mode
+     * given (every mode's for null), the most challenged first and a tie by name, at most {@code limit}. With the moment of each one's latest challenge,
      * read from the decisions of those users alone (the index on user and time); the start of the latest hour of a
      * challenge when the decisions no longer hold it.
      */
-    List<UserChallenges> challengedAtLeast(ZeroTrustConsoleRange range, long atLeast, int limit) {
+    List<UserChallenges> challengedAtLeast(ZeroTrustConsoleRange range, String mode, long atLeast, int limit) {
         JdbcOperations operations = jdbc.get();
         if (operations == null || limit <= 0) {
             return List.of();
         }
+        List<Object> counted = new ArrayList<>(List.of(range.fromHour(), range.toTimestamp()));
+        String countedClause = modeClause(mode, counted);
+        counted.add(Math.max(1, atLeast));
+        counted.add(limit);
         List<UserChallenges> users = operations.query("""
                 SELECT item, SUM(counted), MAX(bucket_start)
                   FROM ctxa_zt_item_hourly
-                 WHERE dimension = 'USER' AND detail = 'CHALLENGE' AND bucket_start >= ? AND bucket_start < ?
+                 WHERE dimension = 'USER' AND detail = 'CHALLENGE' AND bucket_start >= ? AND bucket_start < ?"""
+                + countedClause + """
+
                  GROUP BY item
                 HAVING SUM(counted) >= ?
                  ORDER BY SUM(counted) DESC, item
                  LIMIT ?
                 """, (rs, row) -> new UserChallenges(rs.getString(1), rs.getLong(2), String.valueOf(instant(rs, 3))),
-                range.fromHour(), range.toTimestamp(), Math.max(1, atLeast), limit);
+                counted.toArray());
         if (users.isEmpty()) {
             return users;
         }
@@ -562,10 +601,15 @@ final class ZeroTrustConsoleReader {
         List<Object> args = new ArrayList<>(users.stream().map(UserChallenges::user).toList());
         args.add(range.fromHour());
         args.add(range.toTimestamp());
+        String observedMode = mode == null ? "" : " AND o.decision_boundary_mode = ?";
+        if (mode != null) {
+            args.add(mode);
+        }
         Map<String, Instant> latest = new HashMap<>();
         operations.query("SELECT o.user_id, MAX(o.created_at) FROM ctxa_ai_security_decision_observation o"
                 + " WHERE o.user_id IN (" + String.join(", ", users.stream().map(user -> "?").toList()) + ")"
-                + " AND o.created_at >= ? AND o.created_at < ? AND o.attempt_kind = 'FIRST'"
+                + " AND o.created_at >= ? AND o.created_at < ?" + observedMode + " AND "
+                + DecisionConsoleColumns.decisionRows("o")
                 + " AND o.final_action = 'CHALLENGE' AND o.test_run_id IS NULL GROUP BY o.user_id", (ResultSet rs) -> {
                     Instant at = instant(rs, 2);
                     if (at != null) {
@@ -574,6 +618,23 @@ final class ZeroTrustConsoleReader {
                 }, args.toArray());
         return users.stream().map(user -> latest.containsKey(user.user()) ? new UserChallenges(user.user(),
                 user.challenges(), String.valueOf(latest.get(user.user()))) : user).toList();
+    }
+
+    /**
+     * The protected calls on record since the moment given that went on without a decision while a store did not answer,
+     * as {@code ContexaStores} counted and the audit log keeps them, one record's details each.
+     */
+    List<String> undecidedCalls(Instant since) {
+        JdbcOperations operations = jdbc.get();
+        if (operations == null) {
+            return List.of();
+        }
+        return operations.queryForList("""
+                SELECT details
+                  FROM ctxa_audit_log
+                 WHERE event_category = ? AND timestamp >= ? AND action = ? AND details IS NOT NULL
+                """, String.class, AuditEventCategory.SECURITY_ERROR.name(), Timestamp.from(since),
+                UndecidedCallsAudit.ACTION);
     }
 
     /** The mode changes an operator made, latest first. */

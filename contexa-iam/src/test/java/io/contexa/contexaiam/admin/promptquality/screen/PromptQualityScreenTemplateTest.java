@@ -168,12 +168,12 @@ class PromptQualityScreenTemplateTest {
                 found.add(assets.group(1));
             }
             assertThat(found).hasSizeGreaterThanOrEqualTo(5).allSatisfy(asset -> assertThat(asset).contains("?v="));
-            assertThat(found).contains("/contexa/js/admin/prompt-version/pv-common.js?v=20261122-s2b",
+            assertThat(found).contains("/contexa/js/admin/prompt-version/pv-common.js?v=20261229-m2",
                     "/contexa/js/admin/prompt-quality/pqa-common.js?v=20261122-s1",
                     "/contexa/js/admin/prompt-quality/" + screen + ".js?v=" + marks.get(screen));
         }
         assertThat(read("templates/contexa/admin/prompt-quality/measure.html"))
-                .contains("/contexa/js/admin/prompt-quality/measure-trials.js?v=20261123-sup1")
+                .contains("/contexa/js/admin/prompt-quality/measure-trials.js?v=20261229-m2")
                 .contains("/contexa/js/admin/prompt-quality/case-answer.js?v=20261123-sup3")
                 .contains("th:each=\"extra : ${viewScripts}\"");
         String cases = read("templates/contexa/admin/prompt-quality/cases.html");

@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.monitoring.zerotrust;
 
+import io.contexa.contexacore.monitoring.ai.DecisionConsoleColumns;
 import io.contexa.contexacore.monitoring.ai.DecisionRiskSignals;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import lombok.extern.slf4j.Slf4j;
@@ -65,8 +66,8 @@ public class ZeroTrustReviewSampler {
 
     private static final String STOPPED_ACTIONS = "('CHALLENGE', 'ESCALATE', 'BLOCK')";
 
-    /** A decision of a person: a first attempt that is no test run. */
-    private static final String FIRST_DECISION = "o.attempt_kind = 'FIRST' AND o.test_run_id IS NULL";
+    /** A decision, as the console counts one, that is no test run. */
+    private static final String DECISION = DecisionConsoleColumns.decisionRows("o") + " AND o.test_run_id IS NULL";
 
     /** The decision row is sealed: its package is in the store, sealed. */
     private static final String SEALED = "EXISTS (SELECT 1 FROM ctxa_sealed_evidence_package p"
@@ -76,20 +77,20 @@ public class ZeroTrustReviewSampler {
             + " WHERE q.observation_id = o.observation_id)";
 
     /**
-     * The users blocked in the day, with the time of their last block there: a first decision that blocked, which no
+     * The users blocked in the day, with the time of their last block there: a decision that blocked, which no
      * administrator released or judged wrong. Its parameters are the start and the end of the day.
      */
     private static final String BLOCKED = """
             WITH blocked AS (
                 SELECT b.user_id, COALESCE(b.tenant_id, '') AS tenant, MAX(b.created_at) AS last_block
                   FROM ctxa_ai_security_decision_observation b
-                 WHERE b.final_action = 'BLOCK' AND b.attempt_kind = 'FIRST' AND b.test_run_id IS NULL
+                 WHERE b.final_action = 'BLOCK' AND %s AND b.test_run_id IS NULL
                    AND b.user_id IS NOT NULL AND b.created_at >= ? AND b.created_at < ?
                    AND NOT EXISTS (SELECT 1 FROM ctxa_zt_decision_outcome d
                                     WHERE d.observation_id = b.observation_id
                                       AND d.outcome_kind IN ('ADMIN_RELEASED', 'EVALUATED_INVALID'))
                  GROUP BY b.user_id, COALESCE(b.tenant_id, ''))
-            """;
+            """.formatted(DecisionConsoleColumns.decisionRows("b"));
 
     private final Supplier<JdbcOperations> jdbcOperationsSupplier;
     private final SecurityZeroTrustProperties properties;
@@ -185,7 +186,7 @@ public class ZeroTrustReviewSampler {
                    AND %s
                  ORDER BY random()
                  LIMIT ?
-                """.formatted(STOPPED_ACTIONS, FIRST_DECISION, NOT_QUEUED, sealed ? SEALED : "TRUE"),
+                """.formatted(STOPPED_ACTIONS, DECISION, NOT_QUEUED, sealed ? SEALED : "TRUE"),
                 Date.valueOf(day), Timestamp.from(clock.instant()), from, to, missing);
     }
 
@@ -226,8 +227,8 @@ public class ZeroTrustReviewSampler {
                           FROM candidates GROUP BY observation_id) c
                  ORDER BY c.later_blocked DESC, c.signals DESC, random()
                  LIMIT ?
-                """.formatted(signals, DecisionRiskSignals.sqlCondition("o", unknownFactThreshold), FIRST_DECISION,
-                NOT_QUEUED, sealedRow, signals, FIRST_DECISION, NOT_QUEUED, sealedRow),
+                """.formatted(signals, DecisionRiskSignals.sqlCondition("o", unknownFactThreshold), DECISION,
+                NOT_QUEUED, sealedRow, signals, DECISION, NOT_QUEUED, sealedRow),
                 from, to, from, to, lookback, Date.valueOf(day), Timestamp.from(clock.instant()),
                 console.getReviewRiskSample());
     }
@@ -252,7 +253,7 @@ public class ZeroTrustReviewSampler {
                    AND %s
                  ORDER BY random()
                  LIMIT ?
-                """.formatted(DecisionRiskSignals.sqlCondition("o", unknownFactThreshold), FIRST_DECISION,
+                """.formatted(DecisionRiskSignals.sqlCondition("o", unknownFactThreshold), DECISION,
                 NOT_QUEUED, sealed ? SEALED : "TRUE"),
                 from, to, Date.valueOf(day), Timestamp.from(clock.instant()), from, to,
                 console.getReviewAllowedSample());

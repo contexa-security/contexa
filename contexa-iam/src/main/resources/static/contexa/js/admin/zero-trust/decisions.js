@@ -11,8 +11,8 @@
     const PAGES = '/contexa/admin/zero-trust';
     // A challenge's code request is an outcome of its own
     const OUTCOMES = ['CHALLENGE_CODE_REQUESTED', 'CHALLENGE_PASSED', 'CHALLENGE_FAILED', 'CHALLENGE_EXPIRED',
-        'UNBLOCK_REQUESTED', 'ADMIN_RELEASED', 'BLOCK_KEPT', 'EVALUATED_VALID', 'EVALUATED_INVALID',
-        'ALLOWED_BREACH_CONFIRMED'];
+        'UNBLOCK_REQUESTED', 'ADMIN_RELEASED', 'BLOCK_KEPT', 'OBSERVED_AGAIN', 'EVALUATED_VALID',
+        'EVALUATED_INVALID', 'ALLOWED_BREACH_CONFIRMED'];
     /** The filters of the list, in the order they are shown; each names a parameter of /decisions. */
     const FILTERS = [
         {key: 'action', values: ['ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK', 'NO_DECISION'],
@@ -217,7 +217,8 @@
     function tabsRow(state) {
         const node = el('div', {class: 'zt-tabs', role: 'tablist', 'aria-label': t(P + 'tabs.label')});
         const buttons = {};
-        const decisions = state.overview && state.overview.header ? state.overview.header.decisions : null;
+        // The list shows the decisions of every mode, the band counts those of one.
+        const decisions = state.overview && state.overview.listed ? state.overview.listed.decisions : null;
         [['all', t(P + 'tab.all', ZT.count(decisions))], ['review', t(P + 'tab.review', '…')],
             ['unreviewed', t(P + 'tab.unreviewed', '…')], ['slowest', t(P + 'tab.slowest')]].forEach(([key, text]) => {
             const button = el('button', {type: 'button', role: 'tab', 'aria-selected': 'false', text});
@@ -264,21 +265,13 @@
 
     // ----- filters -----
 
-    /** The counts of the period beside the actions: from the overview's summary, over all other filters. */
+    /** The counts of the period beside the actions: what the list holds of each, over all other filters. */
     function actionCounts(overview) {
         const counts = {};
-        if (!overview) {
-            return counts;
-        }
-        if (overview.summary) {
-            counts.ALLOW = Math.max(0, overview.summary.decisions - overview.summary.stopped);
-        }
-        ((overview.stopped && overview.stopped.byAction) || []).forEach(share => {
-            counts[share.key] = share.count;
-        });
-        if (overview.header && !overview.header.tenant && overview.coverage) {
-            const failures = (overview.coverage.noDecisionReasons || []).find(share => share.key === 'TECHNICAL_FAILURE');
-            counts.NO_DECISION = failures ? failures.count : 0;
+        if (overview && overview.listed) {
+            FILTERS[0].values.forEach(action => {
+                counts[action] = overview.listed.byAction[action] || 0;
+            });
         }
         return counts;
     }

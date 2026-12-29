@@ -49,6 +49,7 @@ import io.contexa.contexacore.autonomous.context.support.SecuritySemanticNormali
 import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
 import io.contexa.contexacore.autonomous.tiered.util.SecurityEventEnricher;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
+import io.contexa.contexacore.std.components.prompt.PromptRuntimeTelemetrySupport;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -303,6 +304,8 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
 
         CanonicalSecurityContext.Session session = resolveSession(event, metadata);
         Map<String, Object> attributes = new LinkedHashMap<>(metadata);
+        // The second analysis resolves the context again, with the first one's prompt on the event.
+        attributes.keySet().removeAll(PromptRuntimeTelemetrySupport.analysisOnlyKeys());
         applyCanonicalAliasDiagnostics(event, metadata, attributes);
 
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()

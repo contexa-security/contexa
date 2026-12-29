@@ -17,6 +17,7 @@ package io.contexa.contexacore.autonomous.context.collector;
 
 import io.contexa.contexacommon.domain.SecurityEvent;
 
+import java.util.Collection;
 import java.util.Optional;
 
 public interface RoleScopeCollector {
@@ -26,5 +27,12 @@ public interface RoleScopeCollector {
     /** Reads the last stored scope and its bounded history without collecting a new event. */
     default StoredRoleScopeHistory inspectStoredHistory(String tenantId, String userId) {
         throw new UnsupportedOperationException("Stored role scope inspection is not supported");
+    }
+
+    /**
+     * Takes back the observations of these recorded requests from the history of their role scope: they are found to be
+     * no work of the role. A collector that keeps no observations takes back none.
+     */
+    default void forget(Collection<SecurityEvent> requests) {
     }
 }

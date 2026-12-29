@@ -1935,6 +1935,10 @@ ALTER TABLE ctxa_ai_security_decision_observation
     ADD COLUMN IF NOT EXISTS citation_undecided_count INTEGER,
     ADD COLUMN IF NOT EXISTS citation_unsupported BOOLEAN;
 
+-- When what an allowed request taught (the baselines, the past records, the work profile) was taken back, because the
+-- request, or another of its session, was confirmed a breach; NULL while it is part of the user's usual behaviour.
+ALTER TABLE ctxa_ai_security_decision_observation ADD COLUMN IF NOT EXISTS learning_reversed_at TIMESTAMP(6);
+
 CREATE INDEX IF NOT EXISTS ctxa_idx_ai_sec_decision_user_created
     ON ctxa_ai_security_decision_observation (user_id, created_at);
 

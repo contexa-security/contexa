@@ -59,6 +59,8 @@ public class ZeroTrustDecisionOutcomes {
         EVALUATED_VALID,
         /** An administrator judged the decision wrong, with a reason. */
         EVALUATED_INVALID,
+        /** An administrator ended a block SHADOW would have kept, so its user is decided on again. */
+        OBSERVED_AGAIN,
         /**
          * An administrator found that the request the decision allowed was a breach after all. It is
          * kept only on a decision that allowed; such a decision is a miss seen in operation.

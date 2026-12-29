@@ -358,9 +358,9 @@ class DashboardServiceImplTest {
     private void stubTheWholeAnswer() {
         when(console.period(anyString())).thenAnswer(call -> new Period(call.getArgument(0),
                 now.minusSeconds(7 * 86400).toString(), now.toString()));
-        Header header = new Header(null, "ENFORCE", null, 0, 0, List.of(), List.of(), false, null);
+        Header header = new Header(null, "ENFORCE", null, 0, 0, List.of(), List.of(), false, null, "ENFORCE", List.of());
         when(console.overview(anyString(), isNull(), isNull(), isNull(), any())).thenReturn(new Overview(header, null,
-                null, null, null, null, List.of(), List.of(), List.of(), null));
+                null, null, null, null, List.of(), List.of(), List.of(), null, null));
         when(console.components(anyString(), any())).thenReturn(List.of());
         when(resources.countGroupByStatus()).thenReturn(List.<Object[]>of(
                 new Object[] {ManagedResource.Status.POLICY_CONNECTED, 5L},

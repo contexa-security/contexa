@@ -410,7 +410,8 @@ public class PromptQualityCases {
     /**
      * Deletes a kept case with what holds its data: the changes of its answer, the answers measured
      * on it and the prompts drawn from it that nothing else names. A published set that held it keeps its key and
-     * content hash, and reads it as missing. A case of the default set cannot be deleted.
+     * content hash, and reads it as missing. A case of the default set cannot be deleted. The deletion is audited,
+     * since the measurements that read the case count without it from then on.
      *
      * @return whether there was such a case
      */
@@ -421,6 +422,8 @@ public class PromptQualityCases {
         Optional<Kept> kept = kept(scope, prompt, key);
         kept.ifPresent(found -> {
             purge(List.of(found));
+            audit.record(PromptVersionAudit.CASE_DELETED, found.scope(), found.prompt(), found.key(), actorOf(actor),
+                    found.item().contentHash());
             log.info("[PromptQualityCase] Case {} of {} deleted by {}", found.key(), found.scope(), actorOf(actor));
         });
         return kept.isPresent();
@@ -439,6 +442,8 @@ public class PromptQualityCases {
                 userId.trim());
         if (!found.isEmpty()) {
             purge(found);
+            found.forEach(item -> audit.record(PromptVersionAudit.CASE_DELETED, item.scope(), item.prompt(), item.key(),
+                    null, item.item().contentHash() + " deleted user"));
             log.info("[PromptQualityCase] {} cases of a deleted user removed", found.size());
         }
         return found.size();

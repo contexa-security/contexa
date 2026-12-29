@@ -16,6 +16,7 @@
 package io.contexa.contexacore.monitoring.zerotrust;
 
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacore.monitoring.ai.DecisionConsoleColumns;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -38,9 +39,9 @@ import java.util.function.Supplier;
  * dimensions the screens filter by, with the counts, the latency and wait buckets the p50 and p95 come from, the
  * token sums and the outcome counts. Every interval it rebuilds the current and the previous hour and every hour
  * whose decisions got an outcome since its last run, so a late outcome (a release days later) reaches its hour. It
- * also records the challenges nobody answered in time as expired. A decision is a first attempt that reached an
- * action: a retry, a re-judgement, a timeout and a rejection are no decisions of their own, and a
- * test run is not counted.
+ * also records the challenges nobody answered in time as expired. A decision is an attempt that reached an action, the
+ * first of its request or a later one the model answered after a failure ({@link DecisionConsoleColumns#isDecision}): a
+ * retry, a timeout and a rejection are no decisions of their own, and a test run is not counted.
  */
 @Slf4j
 public class ZeroTrustHourlyStats {
@@ -48,12 +49,19 @@ public class ZeroTrustHourlyStats {
     /** The hours a first run after a start rebuilds, so a gap while the application was down is filled. */
     static final int FIRST_RUN_HOURS = 48;
 
-    /** The rows of an hour that are decisions: first attempts that reached an action, test runs aside. */
-    private static final String DECIDED = """
-            o.created_at >= ? AND o.created_at < ?
-               AND o.attempt_kind = 'FIRST'
+    /** The item of the requests asked about again after a failure whose analysis failed too, by the cause. */
+    public static final String ASKED_AGAIN_FAILED = "ASKED_AGAIN_FAILED";
+
+    /** The rows that are decisions, test runs aside. */
+    private static final String DECISION = DecisionConsoleColumns.decisionRows("o") + """
+
                AND o.final_action IN ('ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK')
                AND o.test_run_id IS NULL""";
+
+    /** The rows of an hour that are decisions. */
+    private static final String DECIDED = """
+            o.created_at >= ? AND o.created_at < ?
+               AND""" + " " + DECISION;
 
     /**
      * A timed-out or rejected try whose request never got a decision is a technical failure, a
@@ -212,6 +220,23 @@ public class ZeroTrustHourlyStats {
             """;
 
     /**
+     * A request the model failed on is asked about again a few times. A question that failed too changed nothing, so it
+     * is no decision; it is counted here, so an outage shows in as many failures as there were.
+     */
+    private static final String ITEM_ASKED_AGAIN_FAILED = """
+            INSERT INTO ctxa_zt_item_hourly (bucket_start, tenant_id, decision_boundary_mode, dimension, item, detail,
+                                             counted, computed_at)
+            SELECT ?, COALESCE(o.tenant_id, ''), COALESCE(o.decision_boundary_mode, ''), '%s',
+                   LEFT(COALESCE(NULLIF(o.decision_change_cause, ''), 'UNKNOWN'), 512), '', COUNT(*), ?
+              FROM ctxa_ai_security_decision_observation o
+             WHERE o.created_at >= ? AND o.created_at < ?
+               AND %s
+               AND o.test_run_id IS NULL
+             GROUP BY COALESCE(o.tenant_id, ''), COALESCE(o.decision_boundary_mode, ''),
+                      LEFT(COALESCE(NULLIF(o.decision_change_cause, ''), 'UNKNOWN'), 512)
+            """.formatted(ASKED_AGAIN_FAILED, DecisionConsoleColumns.askedAgainInVain("o"));
+
+    /**
      * The time each stage of a decision took, in buckets an hour can be added to another with, so
      * the screen reads a median and a 95th percentile of any period from the buckets.
      */
@@ -267,7 +292,8 @@ public class ZeroTrustHourlyStats {
                    COALESCE(o.resource_class, ''), COALESCE(o.actor_kind, ''), COALESCE(o.enforcement_timing, ''),
                    COALESCE(o.prompt_bundle_version, ''), COALESCE(o.model_id, ''),
                    COUNT(*),
-                   SUM(CASE WHEN o.trigger_source = 'PROTECTABLE' THEN 1 ELSE 0 END),
+                   -- The coverage's share of the protected calls: a call is answered once, by its first decision.
+                   SUM(CASE WHEN o.trigger_source = 'PROTECTABLE' AND o.attempt_kind = 'FIRST' THEN 1 ELSE 0 END),
                    SUM(CASE WHEN o.baseline_status = 'ESTABLISHED' THEN 1 ELSE 0 END),
                    SUM(CASE WHEN o.baseline_status = 'PROVISIONAL' THEN 1 ELSE 0 END),
                    SUM(CASE WHEN o.baseline_status = 'NONE' THEN 1 ELSE 0 END),
@@ -336,17 +362,14 @@ public class ZeroTrustHourlyStats {
                       JOIN ctxa_ai_security_decision_observation od ON od.observation_id = d.observation_id
                      WHERE od.created_at >= ? AND od.created_at < ?
                      GROUP BY d.observation_id) r ON r.observation_id = o.observation_id
-             WHERE o.created_at >= ? AND o.created_at < ?
-               AND o.attempt_kind = 'FIRST'
-               AND o.final_action IN ('ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK')
-               AND o.test_run_id IS NULL
+             WHERE %s
              GROUP BY COALESCE(o.tenant_id, ''), COALESCE(o.decision_boundary_mode, ''), COALESCE(o.final_action, ''),
                       COALESCE(o.decision_source, ''), COALESCE(o.decision_change_cause, ''),
                       COALESCE(o.decision_stage, ''),
                       COALESCE(o.most_likely_hypothesis, ''), COALESCE(o.resource_class, ''),
                       COALESCE(o.actor_kind, ''), COALESCE(o.enforcement_timing, ''),
                       COALESCE(o.prompt_bundle_version, ''), COALESCE(o.model_id, '')
-            """.formatted(ZeroTrustDecisionOutcomes.REVIEWS_SQL);
+            """.formatted(ZeroTrustDecisionOutcomes.REVIEWS_SQL, DECIDED);
 
     /**
      * The hours whose rows were kept before a column of them was counted (the unreviewed blocks, the code
@@ -372,10 +395,7 @@ public class ZeroTrustHourlyStats {
                               FROM ctxa_zt_decision_outcome d
                              WHERE d.observation_id IS NOT NULL
                              GROUP BY d.observation_id) r ON r.observation_id = o.observation_id
-                     WHERE o.created_at >= ? AND o.created_at < ?
-                       AND o.attempt_kind = 'FIRST'
-                       AND o.final_action IN ('ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK')
-                       AND o.test_run_id IS NULL
+                     WHERE %s
                        AND (o.final_action = 'BLOCK' OR r.observation_id IS NOT NULL)
                      GROUP BY date_trunc('hour', o.created_at)) h
               JOIN (SELECT s.bucket_start, SUM(s.block_unreviewed_count) AS unreviewed,
@@ -389,7 +409,27 @@ public class ZeroTrustHourlyStats {
              WHERE (h.unreviewed > 0 AND s.unreviewed = 0)
                 OR (h.code_requested > 0 AND s.code_requested = 0)
                 OR (h.released > 0 AND s.released = 0)
-            """.formatted(ZeroTrustDecisionOutcomes.REVIEWS_SQL);
+            """.formatted(ZeroTrustDecisionOutcomes.REVIEWS_SQL, DECIDED);
+
+    /**
+     * The hours kept before a decision the model made when it was asked again was counted, found the same way: an hour
+     * that holds one while its rows count fewer decisions than it has.
+     */
+    static final String HOURS_WITHOUT_LATER_DECISIONS = """
+            SELECT h.hour
+              FROM (SELECT DISTINCT date_trunc('hour', o.created_at) AS hour
+                      FROM ctxa_ai_security_decision_observation o
+                     WHERE %s
+                       AND o.attempt_kind = 'AGAIN') h
+              JOIN (SELECT s.bucket_start, SUM(s.decision_count) AS counted
+                      FROM ctxa_zt_stats_hourly s
+                     WHERE s.bucket_start >= ? AND s.bucket_start < ? AND s.final_action <> 'NO_DECISION'
+                     GROUP BY s.bucket_start) s ON s.bucket_start = h.hour
+             WHERE s.counted < (SELECT COUNT(*)
+                                  FROM ctxa_ai_security_decision_observation o
+                                 WHERE o.created_at >= h.hour AND o.created_at < h.hour + INTERVAL '1 hour'
+                                   AND %s)
+            """.formatted(DECIDED, DECISION);
 
     private final Supplier<JdbcOperations> jdbcOperationsSupplier;
     private final SecurityZeroTrustProperties properties;
@@ -466,9 +506,9 @@ public class ZeroTrustHourlyStats {
     }
 
     /**
-     * The hours to rebuild once, as {@link #HOURS_TO_CORRECT} finds them. Only the hours whose decisions are all
-     * still kept are read: the decisions of an hour at the end of their retention go a batch at a time, and a rebuild
-     * of an hour that lost some would count fewer than its rows do.
+     * The hours to rebuild once, as {@link #HOURS_TO_CORRECT} and {@link #HOURS_WITHOUT_LATER_DECISIONS} find them.
+     * Only the hours whose decisions are all still kept are read: the decisions of an hour at the end of their
+     * retention go a batch at a time, and a rebuild of an hour that lost some would count fewer than its rows do.
      */
     List<Instant> hoursToCorrect(JdbcOperations jdbc, Instant now) {
         int retentionDays = properties != null && properties.getConsole() != null
@@ -476,13 +516,15 @@ public class ZeroTrustHourlyStats {
         Timestamp from = Timestamp.from(now.minus(Duration.ofDays(retentionDays)).plus(Duration.ofDays(1))
                 .truncatedTo(ChronoUnit.HOURS));
         Timestamp to = Timestamp.from(now);
-        List<Instant> hours = jdbc.queryForList(HOURS_TO_CORRECT, Timestamp.class, from, to, from, to).stream()
-                .map(Timestamp::toInstant).toList();
-        if (!hours.isEmpty()) {
-            log.info("[ZeroTrustHourlyStats] Rebuilding {} hours kept before their unreviewed blocks, code requests or"
-                    + " release times were counted", hours.size());
+        TreeSet<Instant> hours = new TreeSet<>();
+        for (String kept : List.of(HOURS_TO_CORRECT, HOURS_WITHOUT_LATER_DECISIONS)) {
+            jdbc.queryForList(kept, Timestamp.class, from, to, from, to).forEach(hour -> hours.add(hour.toInstant()));
         }
-        return hours;
+        if (!hours.isEmpty()) {
+            log.info("[ZeroTrustHourlyStats] Rebuilding {} hours kept before their unreviewed blocks, code requests,"
+                    + " release times or later decisions were counted", hours.size());
+        }
+        return List.copyOf(hours);
     }
 
     /** Rebuilds one hour of the table from the decision rows and their outcomes. */
@@ -496,7 +538,8 @@ public class ZeroTrustHourlyStats {
         jdbc.update(REBUILD, from, at, from, to, from, to);
         jdbc.update(NO_DECISION, from, at, from, to);
         for (String items : List.of(ITEM_USERS, ITEM_PASSED, ITEM_USER_BASELINES, ITEM_USER_REASONS, ITEM_RESOURCES,
-                ITEM_FIRST_REASONS, ITEM_UNKNOWN_FACTS, ITEM_PROVIDERS, ITEM_TRIGGERS, ITEM_FAILED_PATHS)) {
+                ITEM_FIRST_REASONS, ITEM_UNKNOWN_FACTS, ITEM_PROVIDERS, ITEM_TRIGGERS, ITEM_FAILED_PATHS,
+                ITEM_ASKED_AGAIN_FAILED)) {
             jdbc.update(items, from, at, from, to);
         }
         jdbc.update(LATENCY, from, at, from, to);
@@ -534,13 +577,13 @@ public class ZeroTrustHourlyStats {
                 SELECT o.observation_id, o.request_id, o.user_id, o.tenant_id
                   FROM ctxa_ai_security_decision_observation o
                  WHERE o.final_action = 'CHALLENGE'
-                   AND o.attempt_kind = 'FIRST'
+                   AND %s
                    AND o.enforcement_result = 'APPLIED'
                    AND o.created_at < ? AND o.created_at >= ?
                    AND NOT EXISTS (SELECT 1 FROM ctxa_zt_decision_outcome d
                                     WHERE d.observation_id = o.observation_id
                                       AND d.outcome_kind IN ('CHALLENGE_PASSED', 'CHALLENGE_FAILED', 'CHALLENGE_EXPIRED'))
-                """, (rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)},
+                """.formatted(DecisionConsoleColumns.decisionRows("o")), (rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)},
                 before, after);
         Timestamp at = Timestamp.from(now);
         for (String[] row : expired) {

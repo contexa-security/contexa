@@ -276,9 +276,9 @@
             const shut = el('button', {type: 'button', class: 'modal-close-x', 'aria-label': options.cancelLabel,
                 text: '×'});
             shut.addEventListener('click', () => close(null));
-            modal.replaceChildren(shut, el('h4', {class: 'pv-confirm-title', id: 'pqa-confirm-title',
+            modal.replaceChildren(...[shut, el('h4', {class: 'pv-confirm-title', id: 'pqa-confirm-title',
                 text: options.title}), rows, ...(options.content || []),
-            el('div', {class: 'ai-confirm-actions'}, confirm, cancel));
+                el('div', {class: 'ai-confirm-actions'}, confirm, cancel)].filter(Boolean));
             overlay.setAttribute('aria-labelledby', 'pqa-confirm-title');
             overlay.classList.remove('hidden');
             document.addEventListener('keydown', escape);

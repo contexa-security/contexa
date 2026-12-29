@@ -430,8 +430,13 @@ class PromptQualityCasesPostgresTest {
         assertThat(jdbc.queryForObject("select count(*) from ctxa_prompt_version_case_set_member where case_key = ?"
                 + " and expectation is null and case_id is null", Integer.class, alice.key())).isEqualTo(1);
 
+        // What the measurements no longer count is told: the cases a deleted account took with it, and one deleted.
+        assertThat(audited).endsWith(PromptVersionAudit.CASE_DELETED + " platform " + alice.key() + " null",
+                PromptVersionAudit.CASE_DELETED + " tenant-b " + aliceAgain.key() + " null");
         assertThat(cases.delete("tenant-b", PROMPT, bob.key(), "admin-a")).isTrue();
         assertThat(cases.delete("tenant-b", PROMPT, bob.key(), "admin-a")).isFalse();
+        assertThat(audited).filteredOn(line -> line.contains(" " + bob.key() + " ")).last()
+                .isEqualTo(PromptVersionAudit.CASE_DELETED + " tenant-b " + bob.key() + " admin-a");
         assertThat(jdbc.queryForObject("select count(*) from ctxa_prompt_version_case", Integer.class)).isZero();
     }
 

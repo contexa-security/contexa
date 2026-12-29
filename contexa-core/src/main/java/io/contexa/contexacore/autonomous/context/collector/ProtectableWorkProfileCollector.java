@@ -17,6 +17,7 @@ package io.contexa.contexacore.autonomous.context.collector;
 
 import io.contexa.contexacommon.domain.SecurityEvent;
 
+import java.util.Collection;
 import java.util.Optional;
 
 public interface ProtectableWorkProfileCollector {
@@ -28,5 +29,13 @@ public interface ProtectableWorkProfileCollector {
      * user was verified. A collector that keeps no observations records nothing.
      */
     default void recordVerified(SecurityEvent event, double weight) {
+    }
+
+    /**
+     * Takes back the observations of these recorded requests, and of every request of the sessions they were made in:
+     * they are found to be no work of their user. The session of a recorded request is its reference. A collector that
+     * keeps no observations takes back none.
+     */
+    default void forget(Collection<SecurityEvent> requests) {
     }
 }

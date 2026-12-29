@@ -110,6 +110,14 @@ public class SecurityLearningService {
         learnRecorded(userId, decision, event, LearnedBy.VERIFIED);
     }
 
+    /**
+     * Baseline learning and vector storage of a request SHADOW would have blocked, once an administrator found the block
+     * wrong. The session context is not updated: the request was recorded in its session when it was decided.
+     */
+    public void learnReleased(String userId, SecurityDecision decision, SecurityEvent event) {
+        learnRecorded(userId, decision, event, LearnedBy.ADMIN_RELEASE);
+    }
+
     /** Baseline learning and vector storage of a request its session already recorded, learned by the given source. */
     private void learnRecorded(String userId, SecurityDecision decision, SecurityEvent event, LearnedBy source) {
         long takenInAt = takenInAt(event);

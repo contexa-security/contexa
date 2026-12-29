@@ -121,6 +121,13 @@ public final class RequestFactRedaction {
         }
     }
 
+    /** What a session is told apart by in what is learned of it, the same for its id and its reference; null without one. */
+    @Nullable
+    public static String sessionKey(@Nullable String sessionId) {
+        String reference = sessionReference(sessionId);
+        return reference != null ? reference.substring(SESSION_REFERENCE_PREFIX.length()) : null;
+    }
+
     /**
      * A request's path and query as a person reads them to confirm the request: as it came, but for the values that open
      * something, by the name of their parameter or by their own shape, an escaped or nested value included. Only what the

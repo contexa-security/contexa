@@ -25,6 +25,8 @@ import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.repository.ShadowDecisionMemory;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
+import io.contexa.contexacore.autonomous.service.RecordedDecisionLearning;
+import io.contexa.contexacore.autonomous.service.RecordedDecisionLearning.RecordedRequest;
 import io.contexa.contexacore.autonomous.tiered.prompt.PromptFactLines;
 import io.contexa.contexacore.monitoring.ai.DecisionConsoleColumns;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
@@ -35,8 +37,10 @@ import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.DecisionPa
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.DecisionRow;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Evaluation;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.EvaluationSaved;
+import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.ObservedAgain;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.OutcomeView;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.ReasonView;
+import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.RequestDecision;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.ReviewItem;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.ReviewPage;
 import lombok.extern.slf4j.Slf4j;
@@ -99,9 +103,20 @@ public class ZeroTrustDecisionRecords {
     static final String STOPPED = "STOPPED";
     /**
      * The action filter of the failures the operations screen counts: the requests no decision
-     * answered for a technical failure and the decisions set without the model.
+     * answered for a technical failure, the decisions set without the model and the requests asked about again in vain.
      */
     static final String FAILED = "FAILED";
+    /** The allowed requests of a breach's session, the breach among them, whose learning stands; takes its observation. */
+    private static final String LEARNED_OF_A_BREACH = """
+             FROM ctxa_ai_security_decision_observation o
+             JOIN ctxa_ai_security_decision_observation b ON b.observation_id = ?
+            WHERE o.user_id = b.user_id AND o.tenant_id IS NOT DISTINCT FROM b.tenant_id
+              AND o.actor_kind IS NOT DISTINCT FROM b.actor_kind
+              AND (o.observation_id = b.observation_id OR o.session_id = b.session_id)
+              AND o.success = TRUE AND o.final_action = 'ALLOW'
+              AND o.enforcement_result IN ('APPLIED', 'SHADOW_APPLIED')
+              AND o.learning_reversed_at IS NULL
+            """;
     /**
      * A request no decision answered, as the hourly table counts it: a try that timed out or was
      * rejected, of a request that got no decision of its own.
@@ -109,9 +124,9 @@ public class ZeroTrustDecisionRecords {
     private static final String NO_DECISION_ROWS = "o.attempt_kind IN ('TIMEOUT', 'REJECTED')"
             + " AND NOT EXISTS (SELECT 1 FROM ctxa_ai_security_decision_observation n WHERE n.event_id = o.event_id"
             + " AND n.attempt_kind = 'FIRST' AND n.final_action IN ('ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK'))";
-    /** A decision: a first attempt that reached an action. */
-    private static final String DECISION_ROWS =
-            "o.attempt_kind = 'FIRST' AND o.final_action IN ('ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK')";
+    /** A decision, as the hourly table counts it: an attempt of a request that decided it and reached an action. */
+    private static final String DECISION_ROWS = DecisionConsoleColumns.decisionRows("o")
+            + " AND o.final_action IN ('ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK')";
     /**
      * The outcome filter of the decisions no administrator has reviewed, no release,
      * no kept block and no evaluation; a user's request to be unblocked is no review. The overview's unreviewed blocks
@@ -125,6 +140,8 @@ public class ZeroTrustDecisionRecords {
     static final int PAGE = 20;
     /** The slowest decisions the list shows in its slowest-first order. */
     static final int SLOWEST = 20;
+    /** The most other judgements of its request a decision's detail lists. */
+    private static final int SAME_REQUEST = 10;
     /** The most rows one CSV carries. */
     static final int CSV_LIMIT = 10_000;
     private static final Set<String> ACTIONS = Set.of("ALLOW", "CHALLENGE", "ESCALATE", "BLOCK",
@@ -141,7 +158,9 @@ public class ZeroTrustDecisionRecords {
      */
     static final Set<String> OUTCOMES = Set.of("NONE", UNREVIEWED, "CHALLENGE_CODE_REQUESTED",
             "CHALLENGE_PASSED", "CHALLENGE_FAILED", "CHALLENGE_EXPIRED", "UNBLOCK_REQUESTED", "ADMIN_RELEASED",
-            "BLOCK_KEPT", "EVALUATED_VALID", "EVALUATED_INVALID", "ALLOWED_BREACH_CONFIRMED");
+            "BLOCK_KEPT", "EVALUATED_VALID", "EVALUATED_INVALID", "ALLOWED_BREACH_CONFIRMED", "OBSERVED_AGAIN");
+    /** The requests of a breach's session one reversal of their learning takes at once. */
+    private static final int REVERSED_AT_ONCE = 500;
 
     /** The most audit records of one request the detail reads to find its decision's (a request judged again has two). */
     private static final int AUDIT_RECORDS_OF_A_REQUEST = 20;
@@ -168,6 +187,10 @@ public class ZeroTrustDecisionRecords {
     private volatile boolean standalone;
     /** What SHADOW remembers of the users it decided on; null where there is none. */
     private volatile ShadowDecisionMemory shadowMemory;
+    /** Where the decisions in force are kept; null where there is none. */
+    private volatile ZeroTrustActionRepository decisionsInForce;
+    /** Changes what a decision taught once it is found wrong; null where nothing is learned. */
+    private volatile RecordedDecisionLearning recordedLearning;
 
     public ZeroTrustDecisionRecords(Supplier<JdbcOperations> jdbc, ZeroTrustDecisionOutcomes outcomes,
                                     MessageSource messages, ObjectMapper objectMapper, Clock clock) {
@@ -185,6 +208,16 @@ public class ZeroTrustDecisionRecords {
     /** The memory an evaluated block of SHADOW is lifted from, so its user is decided on again. */
     public void setShadowMemory(ShadowDecisionMemory shadowMemory) {
         this.shadowMemory = shadowMemory;
+    }
+
+    /** Where the allowance of a confirmed breach is ended, so its user is decided on again. */
+    public void setDecisionsInForce(ZeroTrustActionRepository decisionsInForce) {
+        this.decisionsInForce = decisionsInForce;
+    }
+
+    /** What the requests of a confirmed breach, or of a block found wrong in SHADOW, taught is changed here. */
+    public void setRecordedLearning(RecordedDecisionLearning recordedLearning) {
+        this.recordedLearning = recordedLearning;
     }
 
     // ----- the list -----
@@ -233,7 +266,8 @@ public class ZeroTrustDecisionRecords {
             where.append(" AND ").append(NO_DECISION_ROWS);
         } else if (FAILED.equals(action)) {
             where.append(" AND ((").append(NO_DECISION_ROWS).append(") OR (").append(DECISION_ROWS)
-                    .append(" AND o.decision_source = 'MODEL_LESS'))");
+                    .append(" AND o.decision_source = 'MODEL_LESS') OR ")
+                    .append(DecisionConsoleColumns.askedAgainInVain("o")).append(")");
         } else {
             where.append(" AND ").append(DECISION_ROWS);
             if (STOPPED.equals(action)) {
@@ -245,7 +279,8 @@ public class ZeroTrustDecisionRecords {
         }
         equal(where, args, "o.decision_source", allowed(given.source(), SOURCES));
         equal(where, args, "o.actor_kind", allowed(given.actor(), ACTORS));
-        equal(where, args, "o.decision_boundary_mode", allowed(given.mode(), MODES));
+        String mode = allowed(given.mode(), MODES);
+        equal(where, args, "o.decision_boundary_mode", mode);
         equal(where, args, "o.most_likely_hypothesis", code(given.hypothesis(), 16));
         equal(where, args, "o.resource_class", code(given.resourceClass(), 32));
         equal(where, args, "o.user_id", exact(given.user()));
@@ -268,14 +303,18 @@ public class ZeroTrustDecisionRecords {
         if (given.challengedAtLeast() != null && given.challengedAtLeast() > 0) {
             // The users of the burden bar, challenged at least so often in the period
             where.append(" AND o.user_id IN (SELECT c.user_id FROM ctxa_ai_security_decision_observation c"
-                    + " WHERE c.created_at >= ? AND c.created_at < ? AND c.attempt_kind = 'FIRST'"
+                    + " WHERE c.created_at >= ? AND c.created_at < ? AND " + DecisionConsoleColumns.decisionRows("c")
                     + " AND c.final_action = 'CHALLENGE' AND c.test_run_id IS NULL"
                     + (tenant != null ? " AND c.tenant_id = ?" : "")
+                    + (mode != null ? " AND c.decision_boundary_mode = ?" : "")
                     + " GROUP BY c.user_id HAVING COUNT(*) >= ?)");
             args.add(range.fromHour());
             args.add(range.toTimestamp());
             if (tenant != null) {
                 args.add(tenant);
+            }
+            if (mode != null) {
+                args.add(mode);
             }
             args.add(given.challengedAtLeast());
         }
@@ -323,7 +362,7 @@ public class ZeroTrustDecisionRecords {
 
     private DecisionRow row(ResultSet rs, int index) throws SQLException {
         String reason = rs.getString(10);
-        boolean noDecision = !"FIRST".equals(rs.getString(14));
+        boolean noDecision = undecided(rs.getString(14));
         long total = rs.getLong(11);
         Long totalMs = rs.wasNull() ? null : total;
         return new DecisionRow(rs.getString(1), instant(rs, 2), rs.getString(3), rs.getString(4), rs.getString(5),
@@ -332,11 +371,18 @@ public class ZeroTrustDecisionRecords {
                 rs.getString(15), totalMs, rs.getString(12), rs.getString(13));
     }
 
+    /** Whether an attempt ended without an action: it timed out or was rejected. */
+    private static boolean undecided(String attemptKind) {
+        return DecisionConsoleColumns.ATTEMPT_TIMEOUT.equals(attemptKind)
+                || DecisionConsoleColumns.ATTEMPT_REJECTED.equals(attemptKind);
+    }
+
     // ----- one decision -----
 
     /**
      * The decision row of a request, for the screens that know a request and not its row (the security event log, the
-     * blocked users): its latest first decision, else its latest row. Null when the request has no decision row.
+     * blocked users): its latest decision, which is the one that applies, else its latest row. Null when the request
+     * has no decision row.
      */
     public String observationOfRequest(String requestId) {
         JdbcOperations operations = jdbc.get();
@@ -344,12 +390,12 @@ public class ZeroTrustDecisionRecords {
             return null;
         }
         List<String> found = operations.queryForList("""
-                SELECT observation_id
-                  FROM ctxa_ai_security_decision_observation
-                 WHERE request_id = ?
-                 ORDER BY CASE WHEN attempt_kind = 'FIRST' THEN 0 ELSE 1 END, created_at DESC
+                SELECT o.observation_id
+                  FROM ctxa_ai_security_decision_observation o
+                 WHERE o.request_id = ?
+                 ORDER BY CASE WHEN %s THEN 0 ELSE 1 END, o.created_at DESC
                  LIMIT 1
-                """, String.class, requestId);
+                """.formatted(DecisionConsoleColumns.decisionRows("o")), String.class, requestId);
         return found.isEmpty() ? null : found.get(0);
     }
 
@@ -365,7 +411,7 @@ public class ZeroTrustDecisionRecords {
                        prompt_bundle_version, model_id, decision_summary_json, baseline_status, context_coverage_level,
                        queue_wait_ms, prompt_build_ms, rag_vector_ms, llm_latency_ms, parse_ms, persist_ms, user_wait_ms,
                        user_id, COALESCE(NULLIF(resource_id, ''), request_path) AS resource, resource_class, attempt_kind,
-                       decision_stage, model_call_count, prompt_tokens, output_tokens
+                       decision_stage, model_call_count, prompt_tokens, output_tokens, learning_reversed_at
                   FROM ctxa_ai_security_decision_observation
                  WHERE observation_id = ?
                 """, observationId);
@@ -431,8 +477,8 @@ public class ZeroTrustDecisionRecords {
         timings.put("PARSE", number(row.get("parse_ms")));
         timings.put("PERSIST", number(row.get("persist_ms")));
         timings.put("USER_WAIT", number(row.get("user_wait_ms")));
-        String action = "FIRST".equals(text(row.get("attempt_kind"))) ? text(row.get("final_action"))
-                : ZeroTrustConsoleService.NO_DECISION;
+        String attempt = text(row.get("attempt_kind"));
+        String action = undecided(attempt) ? ZeroTrustConsoleService.NO_DECISION : text(row.get("final_action"));
         String lastOutcome = outcomeViews.isEmpty() ? null : outcomeViews.get(outcomeViews.size() - 1).kind();
         String mainReason = reasons.isEmpty() ? null : reasons.get(0).code();
         String source = text(row.get("decision_source"));
@@ -460,7 +506,38 @@ public class ZeroTrustDecisionRecords {
                 // A passed step-up and a release learn the request into the baseline
                 outcomeViews.stream().anyMatch(outcome -> "CHALLENGE_PASSED".equals(outcome.kind())
                         || "ADMIN_RELEASED".equals(outcome.kind())),
-                bundle == null ? null : PromptVersionNames.number(bundle).stream().boxed().findFirst().orElse(null));
+                bundle == null ? null : PromptVersionNames.number(bundle).stream().boxed().findFirst().orElse(null),
+                attempt, sameRequest(operations, requestId, observationId), standingShadowBlock(operations, observationId,
+                text(row.get("decision_boundary_mode")), action) != null, instantText(row.get("learning_reversed_at")),
+                breachStillLearned(operations, observationId, outcomeViews));
+    }
+
+    /** Whether a decision confirmed a breach left something learned: its reversal failed, or was never made. */
+    private boolean breachStillLearned(JdbcOperations operations, String observationId, List<OutcomeView> outcomeViews) {
+        String breach = ZeroTrustDecisionOutcomes.Kind.ALLOWED_BREACH_CONFIRMED.name();
+        return recordedLearning != null && outcomeViews.stream().anyMatch(outcome -> breach.equals(outcome.kind()))
+                && Boolean.TRUE.equals(operations.queryForObject("SELECT EXISTS (SELECT 1" + LEARNED_OF_A_BREACH + ")",
+                Boolean.class, observationId));
+    }
+
+    /**
+     * The other judgements of the decision's request, the earliest first: a request whose analysis failed is asked
+     * about again, and the answer is a decision of its own that applies from then on.
+     */
+    private List<RequestDecision> sameRequest(JdbcOperations operations, String requestId, String observationId) {
+        if (requestId == null || requestId.isBlank()) {
+            return List.of();
+        }
+        return List.copyOf(operations.query("""
+                SELECT o.observation_id, o.created_at, o.final_action, o.decision_source, o.attempt_kind
+                  FROM ctxa_ai_security_decision_observation o
+                 WHERE o.request_id = ? AND o.observation_id <> ? AND o.test_run_id IS NULL
+                   AND (%s OR o.attempt_kind IN ('TIMEOUT', 'REJECTED'))
+                 ORDER BY o.created_at
+                 LIMIT ?
+                """.formatted(DecisionConsoleColumns.decisionRows("o")), (rs, n) -> new RequestDecision(rs.getString(1),
+                instant(rs, 2), undecided(rs.getString(5)) ? ZeroTrustConsoleService.NO_DECISION : rs.getString(3),
+                rs.getString(4), rs.getString(5)), requestId, observationId, SAME_REQUEST));
     }
 
     /**
@@ -624,7 +701,7 @@ public class ZeroTrustDecisionRecords {
             // A block of SHADOW whose answer also broke a decision rule is queued for the rule: the queue keeps one
             // reason a decision, so the blocks are found by the decision itself.
             where.append(" AND o.decision_boundary_mode = 'SHADOW' AND o.final_action = 'BLOCK'"
-                    + " AND o.attempt_kind = 'FIRST'");
+                    + " AND " + DecisionConsoleColumns.decisionRows("o"));
         } else if (why != null) {
             where.append(" AND q.review_reason = ?");
             args.add(why);
@@ -709,7 +786,7 @@ public class ZeroTrustDecisionRecords {
             return null;
         }
         List<Map<String, Object>> found = operations.queryForList(
-                "SELECT request_id, user_id, tenant_id, decision_boundary_mode, final_action, metadata_json"
+                "SELECT request_id, user_id, tenant_id, decision_boundary_mode, final_action"
                         + " FROM ctxa_ai_security_decision_observation WHERE observation_id = ?", observationId);
         if (found.isEmpty()) {
             return null;
@@ -728,45 +805,117 @@ public class ZeroTrustDecisionRecords {
                 """, truncate(reviewer, 255), Timestamp.from(clock.instant()), observationId);
         log.info("[ZeroTrustConsole] Decision {} evaluated {} by {}", observationId,
                 evaluation.valid() ? "valid" : "invalid", reviewer);
+        // A block found wrong is lifted, as ENFORCE's release of it; a block found right is kept, as ENFORCE keeps it.
+        String standing = standingShadowBlock(operations, observationId, text(row.get("decision_boundary_mode")),
+                text(row.get("final_action")));
+        boolean lifted = standing != null && !evaluation.valid() && liftShadowBlock(standing);
+        if (lifted) {
+            learnReleased(operations, observationId);
+        }
         return new EvaluationSaved(outcomeId, observationId, evaluation.valid() ? "EVALUATED_VALID" : "EVALUATED_INVALID",
-                observeAgain(row));
+                lifted, standing != null && !lifted);
     }
 
     /**
      * A user SHADOW would have blocked is not analysed again, as ENFORCE would not: the block stands until an
-     * administrator handles it. In ENFORCE that is the release or the block kept; in SHADOW, which stops nobody, it is
-     * the evaluation, whichever way it finds the decision. The block it evaluates is lifted from the memory of SHADOW,
-     * so the user's next request is decided on again; a block of another decision stays.
+     * administrator handles it. A block that was right and is over (the account was secured) is ended here, so the
+     * user's next request is decided on again. It is kept as an outcome of the decision, with who ended it.
      *
-     * @return whether the user is decided on again from now on
+     * @return the outcome kept, or null when there is no such decision
+     * @throws IllegalArgumentException when the block of the decision does not stand in SHADOW
      */
-    private boolean observeAgain(Map<String, Object> decision) {
-        ShadowDecisionMemory memory = shadowMemory;
-        if (memory == null || !"SHADOW".equals(text(decision.get("decision_boundary_mode")))
-                || !ZeroTrustAction.BLOCK.name().equals(text(decision.get("final_action")))) {
-            return false;
+    public ObservedAgain observeAgain(String observationId, String actor) {
+        JdbcOperations operations = jdbc.get();
+        if (operations == null || outcomes == null || observationId == null) {
+            return null;
         }
+        List<Map<String, Object>> found = operations.queryForList(
+                "SELECT request_id, user_id, tenant_id, decision_boundary_mode, final_action"
+                        + " FROM ctxa_ai_security_decision_observation WHERE observation_id = ?", observationId);
+        if (found.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> row = found.get(0);
+        String standing = standingShadowBlock(operations, observationId, text(row.get("decision_boundary_mode")),
+                text(row.get("final_action")));
+        if (standing == null) {
+            throw new IllegalArgumentException("No block of this decision stands in SHADOW");
+        }
+        if (!liftShadowBlock(standing)) {
+            throw new IllegalStateException("The block could not be lifted");
+        }
+        String outcomeId = outcomes.record(observationId, text(row.get("request_id")), text(row.get("user_id")),
+                text(row.get("tenant_id")), ZeroTrustDecisionOutcomes.Kind.OBSERVED_AGAIN, null, actor, null);
+        log.info("[ZeroTrustConsole] The SHADOW block of decision {} was ended by {}", observationId, actor);
+        return new ObservedAgain(outcomeId, observationId);
+    }
+
+    /**
+     * The key SHADOW remembers the block of this decision under while it stands; null when the decision is no block of
+     * SHADOW, or another decision or none stands for its user.
+     */
+    private String standingShadowBlock(JdbcOperations operations, String observationId, String mode, String action) {
+        ShadowDecisionMemory memory = shadowMemory;
+        if (memory == null || !ZeroTrustConsoleService.SHADOW.equals(mode)
+                || !ZeroTrustAction.BLOCK.name().equals(action)) {
+            return null;
+        }
+        List<Map<String, Object>> found = operations.queryForList("SELECT request_id, user_id, metadata_json"
+                + " FROM ctxa_ai_security_decision_observation WHERE observation_id = ?", observationId);
+        if (found.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> decision = found.get(0);
         ZeroTrustSubject subject = ZeroTrustSubject.ofFacts(text(decision.get("user_id")),
                 summary(text(decision.get("metadata_json"))));
         if (subject == null) {
-            return false;
+            return null;
         }
         ZeroTrustActionRepository remembered = memory.remembers();
         String key = subject.storageKey();
         try {
             if (remembered.getCurrentAction(key) != ZeroTrustAction.BLOCK) {
-                return false;
+                return null;
             }
             ZeroTrustActionRepository.ZeroTrustAnalysisData standing = remembered.getAnalysisData(key);
             String standingRequest = standing != null ? standing.requestId() : null;
-            if (standingRequest != null && !standingRequest.isBlank()
-                    && !standingRequest.equals(text(decision.get("request_id")))) {
-                return false;
-            }
-            remembered.removeAllUserData(key);
+            return standingRequest == null || standingRequest.isBlank()
+                    || standingRequest.equals(text(decision.get("request_id"))) ? key : null;
+        } catch (RuntimeException unavailable) {
+            log.error("[ZeroTrustConsole] Whether the SHADOW block of decision {} stands could not be read",
+                    observationId, unavailable);
+            return null;
+        }
+    }
+
+    /** A block of SHADOW found wrong is learned as ENFORCE learns the request of a block an administrator releases. */
+    private void learnReleased(JdbcOperations operations, String observationId) {
+        RecordedDecisionLearning learning = recordedLearning;
+        if (learning == null) {
+            return;
+        }
+        try {
+            operations.query("SELECT event_id, user_id, session_id, created_at, metadata_json"
+                            + " FROM ctxa_ai_security_decision_observation WHERE observation_id = ?",
+                    (row, index) -> recordedRequest(row), observationId).forEach(learning::learnReleased);
+        } catch (RuntimeException failed) {
+            log.error("[ZeroTrustConsole] The request of the lifted SHADOW block {} could not be learned", observationId,
+                    failed);
+        }
+    }
+
+    private RecordedRequest recordedRequest(ResultSet row) throws SQLException {
+        Timestamp createdAt = row.getTimestamp("created_at");
+        return new RecordedRequest(row.getString("event_id"), row.getString("user_id"), row.getString("session_id"),
+                createdAt == null ? null : createdAt.toInstant(), summary(row.getString("metadata_json")));
+    }
+
+    /** Lifts a block from the memory of SHADOW; false when the memory did not answer and the block stays. */
+    private boolean liftShadowBlock(String key) {
+        try {
+            shadowMemory.remembers().removeAllUserData(key);
             return true;
         } catch (RuntimeException unavailable) {
-            // The evaluation is kept; the user stays out of the observation until the block is evaluated again.
             log.error("[ZeroTrustConsole] The SHADOW block of an evaluated decision could not be lifted", unavailable);
             return false;
         }
@@ -788,8 +937,10 @@ public class ZeroTrustDecisionRecords {
 
     /**
      * An administrator found that the request a decision allowed was a breach. The outcome is kept on
-     * the request's latest successful first decision, which must have allowed; the decision is a miss seen in
-     * operation. A decision that has the outcome already keeps the one it has.
+     * the request's latest successful decision, which must have allowed; the decision is a miss seen in
+     * operation. A decision that has the outcome already keeps the one it has. The request, and every request allowed
+     * in its session, stop being the user's usual behaviour; what a store could not take back is taken back when the
+     * breach is confirmed once more.
      *
      * @return the outcome kept, or null when the request has no decision
      * @throws IllegalArgumentException when no request is named, or its decision did not allow
@@ -803,12 +954,12 @@ public class ZeroTrustDecisionRecords {
             return null;
         }
         List<Map<String, Object>> found = operations.queryForList("""
-                SELECT observation_id, request_id, user_id, tenant_id, final_action
-                  FROM ctxa_ai_security_decision_observation
-                 WHERE request_id = ? AND success = TRUE AND attempt_kind = 'FIRST'
-                 ORDER BY created_at DESC
+                SELECT o.observation_id, o.request_id, o.user_id, o.tenant_id, o.final_action
+                  FROM ctxa_ai_security_decision_observation o
+                 WHERE o.request_id = ? AND o.success = TRUE AND %s
+                 ORDER BY o.created_at DESC
                  LIMIT 1
-                """, requestId.trim());
+                """.formatted(DecisionConsoleColumns.decisionRows("o")), requestId.trim());
         if (found.isEmpty()) {
             return null;
         }
@@ -823,7 +974,9 @@ public class ZeroTrustDecisionRecords {
                 + " WHERE observation_id = ? AND outcome_kind = ? ORDER BY occurred_at LIMIT 1", String.class,
                 observationId, kind));
         if (existing != null) {
-            return new BreachConfirmed(existing, observationId, text(row.get("request_id")), true);
+            Reversal reversal = reverseLearning(operations, observationId, actor);
+            return new BreachConfirmed(existing, observationId, text(row.get("request_id")), true, reversal.requests(),
+                    reversal.complete());
         }
         String text = note == null || note.isBlank() ? null : note.trim();
         String outcomeId = outcomes.record(observationId, text(row.get("request_id")), text(row.get("user_id")),
@@ -833,7 +986,76 @@ public class ZeroTrustDecisionRecords {
         }
         log.warn("[ZeroTrustConsole] The request {} decision {} allowed was confirmed a breach by {}", requestId,
                 observationId, actor);
-        return new BreachConfirmed(outcomeId, observationId, text(row.get("request_id")), false);
+        Reversal reversal = reverseLearning(operations, observationId, actor);
+        return new BreachConfirmed(outcomeId, observationId, text(row.get("request_id")), false, reversal.requests(),
+                reversal.complete());
+    }
+
+    /** What the requests of a breach taught: how many were taken back, and whether all of them were. */
+    private record Reversal(int requests, boolean complete) {
+    }
+
+    /**
+     * Takes back what the breach and the requests allowed in its session taught, each request once: a request is marked
+     * before it is taken back and unmarked when that fails, so confirming the breach again takes up what was left. The
+     * allowance they left standing ends too, so the user's next request is decided on.
+     */
+    private Reversal reverseLearning(JdbcOperations operations, String observationId, String actor) {
+        endStandingAllowance(operations, observationId);
+        RecordedDecisionLearning learning = recordedLearning;
+        if (learning == null) {
+            return new Reversal(0, true);
+        }
+        int reversed = 0;
+        while (true) {
+            Timestamp now = Timestamp.from(clock.instant());
+            List<String> observations = new ArrayList<>();
+            List<RecordedRequest> requests = operations.query("""
+                    UPDATE ctxa_ai_security_decision_observation
+                       SET learning_reversed_at = ?
+                     WHERE observation_id IN (
+                           SELECT o.observation_id %s
+                            ORDER BY o.created_at
+                            LIMIT %d)
+                    RETURNING observation_id, event_id, user_id, session_id, created_at, metadata_json
+                    """.formatted(LEARNED_OF_A_BREACH, REVERSED_AT_ONCE), (row, index) -> {
+                observations.add(row.getString("observation_id"));
+                return recordedRequest(row);
+            }, now, observationId);
+            if (!requests.isEmpty() && !learning.reverse(requests)) {
+                operations.batchUpdate("UPDATE ctxa_ai_security_decision_observation SET learning_reversed_at = NULL"
+                        + " WHERE observation_id = ?", observations.stream().map(id -> new Object[] {id}).toList());
+                return new Reversal(reversed, false);
+            }
+            reversed += requests.size();
+            if (requests.size() < REVERSED_AT_ONCE) {
+                if (reversed > 0) {
+                    log.warn("[ZeroTrustConsole] What {} allowed requests of the breach {} taught was taken back by {}",
+                            reversed, observationId, actor);
+                }
+                return new Reversal(reversed, true);
+            }
+        }
+    }
+
+    /** Ends the allowance in force of the user of a breach, in the mode the breach was decided in; a restriction stays. */
+    private void endStandingAllowance(JdbcOperations operations, String observationId) {
+        try {
+            for (Map<String, Object> decision : operations.queryForList("SELECT user_id, decision_boundary_mode,"
+                    + " metadata_json FROM ctxa_ai_security_decision_observation WHERE observation_id = ?", observationId)) {
+                ShadowDecisionMemory memory = shadowMemory;
+                ZeroTrustActionRepository kept = ZeroTrustConsoleService.SHADOW.equals(
+                        text(decision.get("decision_boundary_mode"))) ? memory != null ? memory.remembers() : null
+                        : decisionsInForce;
+                ZeroTrustSubject subject = ZeroTrustSubject.ofFacts(text(decision.get("user_id")),
+                        summary(text(decision.get("metadata_json"))));
+                if (kept != null && subject != null) {
+                    kept.removeLogoutData(subject.storageKey());
+                }
+            }
+        } catch (RuntimeException unavailable) {
+            log.error("[ZeroTrustConsole] The allowance of the breach {} could not be ended", observationId, unavailable);
+        }
     }
 
     // ----- helpers -----

@@ -228,8 +228,8 @@
                 el('div', {class: 'zt-item'}, el('strong', {text: t('pv.version.compareThis', view.version.name)}),
                     PV.textBox(one.text))));
         } else if (one.mark === 'DELETED') {
-            body.append(el('p', {class: 'zt-muted', text: t('pv.version.deletedLine')}),
-                one.baseText != null ? PV.textBox(one.baseText) : null);
+            body.append(...[el('p', {class: 'zt-muted', text: t('pv.version.deletedLine')}),
+                one.baseText != null ? PV.textBox(one.baseText) : null].filter(Boolean));
         } else {
             body.append(partText(one));
         }

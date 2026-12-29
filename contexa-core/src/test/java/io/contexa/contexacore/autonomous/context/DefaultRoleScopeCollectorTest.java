@@ -586,6 +586,26 @@ class DefaultRoleScopeCollectorTest {
         assertThat(snapshot.getPeerCount()).isZero();
     }
 
+    @Test
+    @DisplayName("The requests of a breach leave the scope of their role, and the other members' requests stay")
+    void forgottenRequestsLeaveTheScopeOfTheirRole() {
+        SecurityEvent peer = peerEvent(LocalDateTime.of(2026, 3, 26, 9, 0), List.of("ROLE_ANALYST"),
+                List.of("customer_data"), List.of("report.read"), "READ", "REPORT", true);
+        peer.setEventId("peer-1");
+        SecurityEvent breach = peerEvent(LocalDateTime.of(2026, 3, 26, 9, 5), List.of("ROLE_ANALYST"),
+                List.of("customer_data"), List.of("report.read"), "EXPORT", "PAYROLL", true);
+        breach.setEventId("breach-1");
+        collect(peer);
+        collect(breach);
+
+        collector.forget(List.of(breach));
+
+        RoleScopeSnapshot left = collect(event(LocalDateTime.of(2026, 3, 26, 10, 0), List.of("ROLE_ANALYST"),
+                List.of("customer_data"), List.of("report.read"), "READ", "REPORT", true)).orElseThrow();
+        assertThat(left.getExpectedActionFamilies()).containsExactly("READ");
+        assertThat(left.getExpectedResourceFamilies()).containsExactly("REPORT");
+    }
+
     private Optional<RoleScopeSnapshot> collect(SecurityEvent event) {
         Optional<RoleScopeSnapshot> snapshot = collector.collect(event);
         collector.recorder().commit(event, "ALLOW", true);
