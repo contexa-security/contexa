@@ -38,6 +38,8 @@ import io.contexa.contexaiam.aiam.components.prompt.PolicyInterpretationTemplate
 import io.contexa.contexaiam.aiam.components.prompt.ResourceNamingTemplate;
 import io.contexa.contexaiam.aiam.protocol.context.ResourceNamingContext;
 import io.contexa.contexaiam.testsupport.PostgresTestDatabase;
+import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionDecisions;
+import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -194,6 +196,26 @@ class PromptVersionOtherPromptsPostgresTest {
         assertThat(used.used().applied()).isTrue();
         assertThat(used.measureId()).isNull();
         assertThat(used.measureRefusal()).isNull();
+    }
+
+    /**
+     * The decision console counts by the version's name, and every prompt has its v1.0: only the security decision's
+     * screen shows the decisions of that name.
+     */
+    @Test
+    void theDecisionsOfAVersionAreTheSecurityDecisionsAlone() {
+        versions.registerProducts(null);
+        ZeroTrustConsoleService decisions = mock(ZeroTrustConsoleService.class);
+        VersionDecisions made = new VersionDecisions("v1.0", "2026-10-01T00:00:00Z", 12, 1200L, 0.0, 0.0, Map.of());
+        when(decisions.versionDecisions("v1.0", null)).thenReturn(made);
+        PromptVersionConsole console = new PromptVersionConsole(versions, () -> null, () -> null, () -> jdbc,
+                () -> null, () -> null, () -> null, () -> null, () -> null, () -> decisions, () -> null, null,
+                () -> null, null, Clock.systemUTC());
+        console.setVersionedPrompts(PROMPTS);
+
+        assertThat(console.version(null, SecurityDecisionPromptDocument.PROMPT, 1).orElseThrow().decisions())
+                .isEqualTo(made);
+        assertThat(console.version(null, "ResourceNaming", 1).orElseThrow().decisions()).isNull();
     }
 
     @Test

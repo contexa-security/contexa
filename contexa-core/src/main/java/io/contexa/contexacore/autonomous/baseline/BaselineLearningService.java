@@ -1190,6 +1190,23 @@ public class BaselineLearningService {
         return describeBaselineMaturity(personalBaseline, organizationBaseline);
     }
 
+    /**
+     * What the person's baseline within the tenant has learned beside what an established one needs, read as a decision
+     * reads it.
+     */
+    public PersonalBaselineProgress personalBaselineProgress(String tenantId, String userId) {
+        if (baselineDataStore == null || userId == null) {
+            return progress(null);
+        }
+        String person = ZeroTrustUserKey.person(userId);
+        BaselineVector baseline = baselineDataStore.getUserBaseline(BaselineDataStore.userKey(tenantId, person));
+        if (baseline == null && StringUtils.hasText(tenantId)) {
+            // Learned before the tenant key while it has not moved.
+            baseline = baselineDataStore.getUserBaseline(person);
+        }
+        return progress(withoutExpired(baseline, System.currentTimeMillis()));
+    }
+
     private BaselineMaturitySnapshot describeBaselineMaturity(
             BaselineVector personalBaseline,
             BaselineVector organizationBaseline) {
@@ -1704,7 +1721,50 @@ public class BaselineLearningService {
 
     /** A personal baseline is established when it misses none of the conditions. */
     private boolean isPersonalBaselineEstablished(BaselineVector baseline) {
-        return baseline != null && personalBaselineShortfalls(baseline).isEmpty();
+        return progress(baseline).established();
+    }
+
+    /**
+     * What a personal baseline has learned beside what an established one needs: enough learned requests, learned on
+     * enough company dates, and its recent learnings no longer bringing values it had not seen.
+     *
+     * @param kept             whether the person has a baseline
+     * @param dates            the dates it learned on; null for a baseline stored before its dates were kept, which is
+     *                         not known to be established
+     * @param recent           the recent learnings kept, up to {@code recentNeeded}; null as the dates
+     * @param recentNew        those among them that brought a value it had not seen
+     * @param recentNewAllowed the most of them an established baseline may have
+     */
+    public record PersonalBaselineProgress(boolean kept, long learned, int learnedNeeded, Integer dates,
+                                           int datesNeeded, Integer recent, int recentNeeded, Integer recentNew,
+                                           int recentNewAllowed) {
+
+        public boolean established() {
+            return kept && learned >= learnedNeeded && dates != null && dates >= datesNeeded && recent != null
+                    && recent >= recentNeeded && recentNew <= recentNewAllowed;
+        }
+    }
+
+    private PersonalBaselineProgress progress(BaselineVector baseline) {
+        SecurityZeroTrustProperties.BaselineSettings.StatisticalSettings statistical =
+                zeroTrustProperties.getBaseline().getStatistical();
+        int minDays = Math.max(1, statistical.getMinDays());
+        int window = convergenceWindow();
+        int allowed = (int) Math.floor(statistical.getMaxNewValueRatio() * window);
+        if (baseline == null) {
+            return new PersonalBaselineProgress(false, 0L, minimumSampleCount(), 0, minDays, 0, window, 0, allowed);
+        }
+        long learned = value(baseline.getUpdateCount());
+        if (baseline.getLearnedDates() == null || baseline.getRecentNovelty() == null) {
+            return new PersonalBaselineProgress(true, learned, minimumSampleCount(), null, minDays, null, window, null,
+                    allowed);
+        }
+        int dates = (int) Arrays.stream(baseline.getLearnedDates()).filter(StringUtils::hasText).distinct().count();
+        String novelty = baseline.getRecentNovelty();
+        String recent = novelty.length() > window ? novelty.substring(novelty.length() - window) : novelty;
+        int recentNew = (int) recent.chars().filter(flag -> flag == '1').count();
+        return new PersonalBaselineProgress(true, learned, minimumSampleCount(), dates, minDays, recent.length(),
+                window, recentNew, allowed);
     }
 
     /**
@@ -1714,33 +1774,24 @@ public class BaselineLearningService {
      */
     private List<String> personalBaselineShortfalls(BaselineVector baseline) {
         List<String> shortfalls = new ArrayList<>();
-        long learned = value(baseline.getUpdateCount());
-        if (learned < minimumSampleCount()) {
-            shortfalls.add(learned + " of " + minimumSampleCount() + " learned requests");
+        PersonalBaselineProgress progress = progress(baseline);
+        if (progress.learned() < progress.learnedNeeded()) {
+            shortfalls.add(progress.learned() + " of " + progress.learnedNeeded() + " learned requests");
         }
-        if (baseline.getLearnedDates() == null || baseline.getRecentNovelty() == null) {
+        if (progress.dates() == null) {
             shortfalls.add("learned dates and new values not recorded (stored before they were kept)");
             return shortfalls;
         }
-        SecurityZeroTrustProperties.BaselineSettings.StatisticalSettings statistical =
-                zeroTrustProperties.getBaseline().getStatistical();
-        long dates = Arrays.stream(baseline.getLearnedDates()).filter(StringUtils::hasText).distinct().count();
-        int minDays = Math.max(1, statistical.getMinDays());
-        if (dates < minDays) {
-            shortfalls.add("learned on " + dates + " of " + minDays + " dates");
+        if (progress.dates() < progress.datesNeeded()) {
+            shortfalls.add("learned on " + progress.dates() + " of " + progress.datesNeeded() + " dates");
         }
-        int window = convergenceWindow();
-        String novelty = baseline.getRecentNovelty();
-        String recent = novelty.length() > window ? novelty.substring(novelty.length() - window) : novelty;
-        long recentNew = recent.chars().filter(flag -> flag == '1').count();
-        int allowed = (int) Math.floor(statistical.getMaxNewValueRatio() * window);
-        if (recent.length() < window) {
-            shortfalls.add("only " + recent.length() + " learnings to check that new values stopped (" + window
-                    + " needed)");
+        if (progress.recent() < progress.recentNeeded()) {
+            shortfalls.add("only " + progress.recent() + " learnings to check that new values stopped ("
+                    + progress.recentNeeded() + " needed)");
         }
-        else if (recentNew > allowed) {
-            shortfalls.add(recentNew + " of the last " + window + " learnings brought new values (at most " + allowed
-                    + ")");
+        else if (progress.recentNew() > progress.recentNewAllowed()) {
+            shortfalls.add(progress.recentNew() + " of the last " + progress.recentNeeded()
+                    + " learnings brought new values (at most " + progress.recentNewAllowed() + ")");
         }
         return shortfalls;
     }

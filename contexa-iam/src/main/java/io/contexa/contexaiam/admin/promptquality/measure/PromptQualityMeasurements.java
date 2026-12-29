@@ -944,7 +944,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
                 check != null ? check.state().name() : null, cited, check != null ? check.present() : null,
                 check != null ? check.flagged() : null, accurate,
                 check != null ? write(check.findings()) : null, write(calls(result)), result.elapsedMs(),
-                tokens(telemetry), truncate(model(telemetry), 256),
+                tokens(result), truncate(model(telemetry), 256),
                 second != null ? truncate(model(second.telemetry()), 256) : null, systemHash, userHash, !answered,
                 failure, attempts, Timestamp.from(clock.instant()));
     }
@@ -1097,10 +1097,11 @@ public class PromptQualityMeasurements implements AutoCloseable {
         }
     }
 
+    /** The tokens every call of the replay wrote, or null when none told them. */
     @Nullable
-    private static Integer tokens(Map<String, Object> telemetry) {
-        Object tokens = telemetry.get("actualCompletionTokens");
-        return tokens instanceof Number number && number.intValue() > 0 ? number.intValue() : null;
+    public static Integer tokens(SealedDecisionReplayService.Result result) {
+        Long written = result.writtenTokens();
+        return written != null && written > 0 ? Integer.valueOf(Math.toIntExact(written)) : null;
     }
 
     /** The model that answered, as the call's telemetry names it. */

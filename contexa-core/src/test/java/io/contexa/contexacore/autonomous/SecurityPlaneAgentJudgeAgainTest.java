@@ -126,16 +126,19 @@ class SecurityPlaneAgentJudgeAgainTest {
         PromptRuntimeTelemetrySupport.appendOutputRetries(failed.getMetadata(), "Layer1",
                 List.of(Map.of("reason", "CONTRACT")));
         PromptRuntimeTelemetrySupport.recordRuleBreach(failed.getMetadata(), "Layer1", "RULE");
+        PromptRuntimeTelemetrySupport.appendModelCalls(failed.getMetadata(), "Layer1",
+                PromptRuntimeTelemetrySupport.withModelCall(null, 30_000L, 0L, 30_000L, null, null, null, true));
 
         agent.processSecurityEvent(failed);
 
         ArgumentCaptor<SecurityEvent> asked = ArgumentCaptor.forClass(SecurityEvent.class);
         verify(monitor, timeout(2000)).deferEvent(asked.capture(), anyString());
         assertThat(asked.getValue().getMetadata()).doesNotContainKeys(PromptRuntimeTelemetrySupport.MODEL_CALL_STAGES,
-                PromptRuntimeTelemetrySupport.OUTPUT_RETRIES, PromptRuntimeTelemetrySupport.RULE_BREACHES);
+                PromptRuntimeTelemetrySupport.OUTPUT_RETRIES, PromptRuntimeTelemetrySupport.RULE_BREACHES,
+                PromptRuntimeTelemetrySupport.MODEL_CALLS);
         // The record of the attempt that failed keeps its own.
         assertThat(failed.getMetadata()).containsKeys(PromptRuntimeTelemetrySupport.MODEL_CALL_STAGES,
-                PromptRuntimeTelemetrySupport.OUTPUT_RETRIES);
+                PromptRuntimeTelemetrySupport.OUTPUT_RETRIES, PromptRuntimeTelemetrySupport.MODEL_CALLS);
     }
 
     @Test

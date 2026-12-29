@@ -36,6 +36,7 @@ import io.contexa.contexaidentity.security.webauthn.codec.DefaultPasskeyCreation
 import io.contexa.contexaidentity.security.webauthn.codec.PasskeyCreationOptionsCodec;
 import io.contexa.autoconfigure.ai.ContexaSlotFilterRegistration;
 import io.contexa.autoconfigure.ai.ContexaServletFilterOrder;
+import io.contexa.contexaidentity.security.zerotrust.ChallengeCodeRequests;
 import io.contexa.contexaidentity.security.zerotrust.ChallengeResolution;
 import io.contexa.contexaidentity.security.zerotrust.SandboxUserPathGuard;
 import io.contexa.contexaidentity.security.zerotrust.SandboxSignInFailureListener;
@@ -132,6 +133,8 @@ public class SandboxStepUpAutoConfiguration {
                 authContextProperties.getMfa().getMaxRetryAttempts());
         // An address the application showed for a copy that has one waits for the user's proof of the address on record.
         service.setUserMirror(userMirror.getIfAvailable());
+        // A code sent to a challenged user is the funnel's "code requested" of the challenge.
+        service.setCodeMailed(new ChallengeCodeRequests(() -> actionRepository, decisionOutcomes::getIfAvailable));
         boolean mailConfigured = resolvedEmail != null && resolvedEmail.isMailSenderConfigured();
         boolean toConsole = IdentityServiceAutoConfiguration.codeToConsole(authContextProperties, environment, mailConfigured);
         service.setCodeToConsole(toConsole);

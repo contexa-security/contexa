@@ -335,6 +335,34 @@
         });
     }
 
+    /**
+     * The version the decisions are made with now, the versions that made the period's decisions where another one did,
+     * and the period's models. The version in use is not the one that decided most of the period: a version just
+     * applied would read as not applied.
+     */
+    function inUse(value) {
+        const bundles = value.bundles || [];
+        const models = value.models || [];
+        const version = value.versionInUse || (bundles.length ? bundles[0].key : null);
+        const name = share => share.key == null || share.key === 'NONE' ? t('zt.console.ui.trust.changes.none') : share.key;
+        const shares = items => items.map(share => t('zt.console.ui.band.share', name(share), count(share.count))).join(' · ');
+        const parts = [];
+        if (version) {
+            parts.push(el('span', {'data-zt': 'version', text: t('zt.console.ui.band.bundle', version)}));
+        }
+        if (bundles.some(share => share.key !== version)) {
+            parts.push(el('span', {class: 'zt-band-note', 'data-zt': 'period-versions', title: shares(bundles),
+                text: t('zt.console.ui.band.periodVersions', shares(bundles.slice(0, 3))
+                    + (bundles.length > 3 ? ' · ' + t('zt.console.ui.band.more', count(bundles.length - 3)) : ''))}));
+        }
+        if (models.length) {
+            parts.push(el('span', {'data-zt': 'model', title: models.length > 1 ? shares(models) : null,
+                text: models.length > 1 ? t('zt.console.ui.band.models', name(models[0]), count(models.length - 1))
+                    : t('zt.console.ui.band.model', name(models[0]))}));
+        }
+        return parts;
+    }
+
     function header(band, value) {
         band.replaceChildren();
         if (!value) {
@@ -346,12 +374,7 @@
             value.modeSince ? ' · ' + t('zt.console.ui.since', day(value.modeSince)) : ''));
         band.append(el('span', {text: t('zt.console.ui.band.decisions', count(value.decisions))}));
         band.append(el('span', {text: t('zt.console.ui.band.users', count(value.users))}));
-        if (value.bundles && value.bundles.length) {
-            band.append(el('span', {text: t('zt.console.ui.band.bundle', value.bundles[0].key)}));
-        }
-        if (value.models && value.models.length) {
-            band.append(el('span', {text: t('zt.console.ui.band.model', value.models[0].key)}));
-        }
+        band.append(...inUse(value));
         // How the decisions are counted is the band's tooltip, not a sentence on every screen.
         const note = t('zt.console.ui.band.note')
             + (value.countedMode ? ' ' + t('zt.console.ui.band.noteMode', value.countedMode) : '');
@@ -639,9 +662,10 @@
                 const value = cell ? cell.count : 0;
                 const tone = max ? value / max : 0;
                 const href = value > 0 && cellHref ? cellHref(rowKey, columnKey) : null;
-                line.append(el('td', {class: 'zt-num', title: rowLabel(rowKey) + ' · ' + columnLabel(columnKey)
-                        + ' · ' + count(value),
-                    style: {background: 'rgba(165, 180, 252, ' + (0.08 + tone * 0.6).toFixed(2) + ')'}},
+                // The largest count stays readable: its tone is a deep one, under the console's strongest text colour.
+                line.append(el('td', {class: 'zt-num zt-heat-cell', title: rowLabel(rowKey) + ' · '
+                        + columnLabel(columnKey) + ' · ' + count(value),
+                    style: {background: 'rgba(99, 102, 241, ' + (0.08 + tone * 0.62).toFixed(2) + ')'}},
                     href ? el('a', {class: 'zt-link', href}, cellCount(value)) : cellCount(value)));
             });
             body.append(line);
@@ -881,6 +905,33 @@
         return name ? keyLabel('zt.console.fact.', name) : '—';
     }
 
+    /** The facts the business records supply, connected on the company records screen. */
+    const RECORDED_FACTS = ['Policy', 'PolicySatisfied', 'Approval', 'Assignment', 'Ticket', 'OnCall', 'Travel'];
+    /** The facts read off what was learned: a decision stored before their reasons were told apart names none. */
+    const LEARNED_FACTS = ['DeviationsFromBaseline', 'SameAsBaseline', 'RoleScope', 'PeerCohort'];
+    const UNKNOWN = 'zt.console.ui.unknown.';
+
+    /**
+     * Why the prompt did not know a fact and what to do about it. Only a fact a business record supplies is connected
+     * by an administrator; one the application hands over, one that has to be learned and one with nothing to compare
+     * say so, so nobody is sent to a screen that cannot change it.
+     *
+     * @returns the reason in words, and the action as a link's address and text, or the sentence that says what comes
+     */
+    function unknownFact(fact, reason) {
+        let kind = reason || 'UNKNOWN';
+        if (kind === 'NOT_INTEGRATED' && !RECORDED_FACTS.includes(fact)) {
+            kind = fact === 'RepeatInSession' ? 'NO_SESSION' : 'NOT_PROVIDED';
+        } else if (kind === 'UNAVAILABLE_NOW' && LEARNED_FACTS.includes(fact)) {
+            kind = 'NO_DATA';
+        }
+        const known = ZT.t(UNKNOWN + 'reason.' + kind) !== UNKNOWN + 'reason.' + kind;
+        const href = kind === 'NOT_INTEGRATED' ? '/contexa/admin/company-records'
+            : kind === 'UNAVAILABLE_NOW' ? ZT.consoleLink('/operations') : null;
+        return {kind, reason: known ? ZT.t(UNKNOWN + 'reason.' + kind) : String(reason), href,
+            next: known ? ZT.t(UNKNOWN + 'next.' + kind) : '—'};
+    }
+
     /**
      * The words of a failure or change cause: the screen's own words first, then the shared ones; a cause no message
      * names reads as "other cause" (the engine's set is open: a provider's category can be any word).
@@ -938,7 +989,8 @@
         return node;
     }
 
-    Object.assign(ZT, {consoleLink, keepPeriod, keyLabel, reasonName, factName, causeName, emptyNote, donut});
+    Object.assign(ZT, {consoleLink, keepPeriod, keyLabel, reasonName, factName, unknownFact, causeName, emptyNote,
+        donut});
 })(window);
 
 /*

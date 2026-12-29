@@ -57,6 +57,8 @@ public class PromptBundleRollbackService {
     public static final String TARGET_MISSING_OR_HIDDEN = "TARGET_MISSING_OR_HIDDEN";
     /** The target version exists but the scope never used it for decisions. */
     public static final String TARGET_NOT_USED_FOR_DECISIONS = "TARGET_NOT_USED_FOR_DECISIONS";
+    /** The version in use does not decide by a label of its own, so there is nothing to roll back from. */
+    public static final String SOURCE_NOT_EXECUTING = "SOURCE_NOT_EXECUTING";
     /** How many executions of a bundle the version screen lists. */
     private static final int EXECUTION_LIMIT = 20;
     /** The stored values of an active release, of every vocabulary. */
@@ -136,6 +138,25 @@ public class PromptBundleRollbackService {
         return new Readiness(executing, List.copyOf(targets));
     }
 
+    /**
+     * The versions of the names an emergency rollback of the version in use may go to, in their order: those
+     * {@link #rollback} would not refuse as its target. The screen offers no other.
+     */
+    public List<String> versionTargets(String scope, String key, String from, List<String> names) {
+        List<String> targets = new ArrayList<>();
+        for (String name : names) {
+            if (name.equals(from) || !PromptBundleCatalog.isVersionName(name)) {
+                continue;
+            }
+            Conditions conditions = versionConditions(scope, key, name, true, registryStatus(scope, key, name) != null,
+                    policySetOf(scope, key, name));
+            if (refusalsOf(conditions).isEmpty()) {
+                targets.add(name);
+            }
+        }
+        return List.copyOf(targets);
+    }
+
     private static boolean executing(String status) {
         return status != null && (PromptBundleState.is(status, PromptBundleState.ACTIVE)
                 || PromptBundleState.is(status, PromptBundleState.CANARY));
@@ -151,29 +172,12 @@ public class PromptBundleRollbackService {
         String key = request.promptKey().trim();
         String to = request.toVersion().trim();
         boolean sourceExecuting = executing(registryStatus(scope, key, request.fromVersion()));
-        // The policy set the target runs with, of a host that keeps policy sets; a version is named as v2.0.
-        String policySet = policySets == null ? NOT_APPLICABLE
-                : policySets.policySetExists(scope, key, to) ? "PRESENT" : "MISSING";
+        String policySet = policySetOf(scope, key, to);
         boolean targetRegistered = registryStatus(scope, key, to) != null;
         Conditions conditions = PromptBundleCatalog.isVersionName(to)
                 ? versionConditions(scope, key, to, sourceExecuting, targetRegistered, policySet)
                 : bundleConditions(key, request.fromVersion(), to, sourceExecuting, targetRegistered, policySet);
-        List<String> refusals = new ArrayList<>();
-        if (!conditions.sourceExecuting()) {
-            refusals.add("SOURCE_NOT_EXECUTING");
-        }
-        if (!conditions.targetInBuild() || !conditions.targetDeclared() || !conditions.targetRegistered()) {
-            refusals.add(TARGET_MISSING_OR_HIDDEN);
-        }
-        else if (!conditions.targetUsedForDecisions()) {
-            refusals.add(TARGET_NOT_USED_FOR_DECISIONS);
-        }
-        if (!conditions.vocabularyCompatible()) {
-            refusals.add("VOCABULARY_INCOMPATIBLE");
-        }
-        if ("MISSING".equals(policySet)) {
-            refusals.add("POLICY_SET_MISSING");
-        }
+        List<String> refusals = refusalsOf(conditions);
         String executionKey = "RBX-" + UUID.randomUUID();
         Timestamp now = Timestamp.from(clock.instant());
         if (!refusals.isEmpty()) {
@@ -194,6 +198,33 @@ public class PromptBundleRollbackService {
         String status = request.emergency() ? AWAITING_APPROVAL : EXECUTED;
         record(executionKey, request, actor, status, conditions, List.of(), superseded, now);
         return new Result(executionKey, status, conditions, List.of());
+    }
+
+    /** Why a rollback of these conditions is refused; empty when it is not. */
+    private static List<String> refusalsOf(Conditions conditions) {
+        List<String> refusals = new ArrayList<>();
+        if (!conditions.sourceExecuting()) {
+            refusals.add(SOURCE_NOT_EXECUTING);
+        }
+        if (!conditions.targetInBuild() || !conditions.targetDeclared() || !conditions.targetRegistered()) {
+            refusals.add(TARGET_MISSING_OR_HIDDEN);
+        }
+        else if (!conditions.targetUsedForDecisions()) {
+            refusals.add(TARGET_NOT_USED_FOR_DECISIONS);
+        }
+        if (!conditions.vocabularyCompatible()) {
+            refusals.add("VOCABULARY_INCOMPATIBLE");
+        }
+        if ("MISSING".equals(conditions.policySet())) {
+            refusals.add("POLICY_SET_MISSING");
+        }
+        return refusals;
+    }
+
+    /** The policy set the target runs with, of a host that keeps policy sets; a version is named as v2.0. */
+    private String policySetOf(String scope, String key, String to) {
+        return policySets == null ? NOT_APPLICABLE
+                : policySets.policySetExists(scope, key, to) ? "PRESENT" : "MISSING";
     }
 
     /**

@@ -20,7 +20,7 @@
      * An unmet criterion opens the screen that shows what holds it back; the period is the SHADOW trial's.
      */
     const CRITERION_SCREENS = {modelDecided: '/trust', modelLess: '/trust', baselineEstablished: '/trust',
-        reviewValid: '/decisions?view=review', burdenP95: '/impact', userWaitP95: '/operations',
+        reviewValid: '/decisions?view=review', allowedMissed: '/trust', burdenP95: '/impact', userWaitP95: '/operations',
         businessContext: '/trust'};
 
     function known(key, fallback) {
@@ -114,6 +114,10 @@
                         ZT.count(current.denominator)),
                     bar: {value, max: 1, mark: lower}};
             }
+            case 'allowedMissed':
+                return {name, bound: t(P + 'threshold.allowedMissed'), text: value == null ? shown
+                    : t(P + 'current.reviewValid', ZT.percent(value), ZT.count(current.denominator)),
+                bar: {value, max: 1, mark: null}};
             case 'burdenP95': {
                 const limit = bound(criterion.threshold);
                 return {name, bound: t(P + 'threshold.burden', ZT.metricText({value: limit, unit: 'PER_USER_WEEK'})),

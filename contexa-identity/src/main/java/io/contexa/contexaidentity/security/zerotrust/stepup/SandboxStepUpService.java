@@ -73,6 +73,7 @@ import java.time.format.DateTimeParseException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 /**
  * The verification-only step-up of mode SANDBOX, with either ownership. The application signs
@@ -188,6 +189,9 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
     private final int maxCodeAnswers;
     @Nullable
     private BridgeUserMirrorSyncService userMirror;
+    /** Told whose challenge a code was sent for, so the challenge keeps that its code was asked for. */
+    @Nullable
+    private Consumer<String> codeMailed;
     /** Development and local runs without SMTP: verification codes are also printed to the server log. */
     private volatile boolean codeToConsole;
 
@@ -221,6 +225,10 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
         this.creationOptionsCodec = creationOptionsCodec;
         this.reauthenticationUrl = reauthenticationUrl != null && !reauthenticationUrl.isBlank()
                 ? reauthenticationUrl : null;
+    }
+
+    public void setCodeMailed(@Nullable Consumer<String> codeMailed) {
+        this.codeMailed = codeMailed;
     }
 
     /** Where the copy of the user is kept: a proof of the address on record moves the copy to the address that waits. */
@@ -342,6 +350,9 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
                         situation.decisionKey(), situation.user().getEmail(), token.getTokenValue());
             }
             keepAsIssued(sessionContext(request, situation.decisionKey()), token, situation.purpose());
+            if (codeMailed != null && situation.purpose() == Purpose.CHALLENGE) {
+                codeMailed.accept(situation.decisionKey());
+            }
             return CodeSending.SENT;
         } catch (RuntimeException e) {
             options.release(interval);

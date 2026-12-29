@@ -43,6 +43,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -98,7 +99,7 @@ class JdbcPromptVersionCatalogPostgresTest {
     void theProductVersion() {
         jdbc.execute("TRUNCATE ctxa_prompt_version_part, ctxa_prompt_version_trial_case, ctxa_prompt_version_trial,"
                 + " ctxa_prompt_version, ctxa_prompt_governance_registry,"
-                + " ctxa_prompt_governance_runtime_cache_invalidation CASCADE");
+                + " ctxa_prompt_governance_runtime_cache_invalidation, ctxa_audit_log CASCADE");
         versions = new PromptVersionService(() -> jdbc, SecurityDecisionPromptDocument.productReleases(), TARGETS, null,
                 CLOCK);
         versions.registerProducts(null);
@@ -207,6 +208,46 @@ class JdbcPromptVersionCatalogPostgresTest {
                 () -> null, null, null, ContexaJsonMappers.mapper(), new SealedEvidencePackageIntegrity(), () -> catalog);
 
         assertThat(replays.bundles()).containsExactly("v3.0", "v1.0");
+    }
+
+    /**
+     * The version in use took over when the records say, from the version put to use before it; a version that ran as a
+     * canary only was tried. A version put to use again keeps the time it took over first.
+     */
+    @Test
+    void theVersionInUseTookOverWhenTheRecordsSay() {
+        assertThat(catalog.takenOver(SCOPE, PROMPT, "v1.0"))
+                .isEqualTo(new JdbcPromptVersionCatalog.TakenOver(null, null, Set.of()));
+        recorded(1, PromptVersionAudit.USED_FOR_DECISIONS, "v2.0", null);
+        recorded(2, PromptVersionAudit.CANARY_STARTED, "v3.0", null);
+        recorded(3, PromptVersionAudit.CANARY_STARTED, "v4.0", null);
+        recorded(4, PromptVersionAudit.USED_FOR_DECISIONS, "v4.0", null);
+        recorded(5, PromptVersionAudit.EMERGENCY_ROLLBACK, "v2.0", null);
+        recorded(6, PromptVersionAudit.USED_FOR_DECISIONS, "v2.0", null);
+        // Another prompt's record, and another scope's.
+        jdbc.update("insert into ctxa_audit_log (timestamp, principal_name, resource_identifier, action, decision,"
+                + " details) values (?, 'admin', 'another.prompt@v9.0', ?, 'RECORDED', '{}')", at(7),
+                PromptVersionAudit.USED_FOR_DECISIONS);
+        recorded(8, PromptVersionAudit.USED_FOR_DECISIONS, "v5.0", "tenant-a");
+
+        assertThat(catalog.takenOver(null, PROMPT, "v2.0")).isEqualTo(new JdbcPromptVersionCatalog.TakenOver(
+                at(5).toInstant(), "v4.0", Set.of("v3.0")));
+        assertThat(catalog.takenOver("tenant-a", PROMPT, "v5.0")).isEqualTo(new JdbcPromptVersionCatalog.TakenOver(
+                at(8).toInstant(), null, Set.of("v3.0")));
+        assertThat(catalog.takenOver("tenant-b", PROMPT, "v2.0").at()).as("the platform's version decides there")
+                .isEqualTo(at(5).toInstant());
+        assertThat(catalog.takenOver(SCOPE, PROMPT, "v1.0")).as("no record put it to use")
+                .isEqualTo(new JdbcPromptVersionCatalog.TakenOver(null, null, Set.of("v3.0")));
+    }
+
+    private static Timestamp at(int hour) {
+        return Timestamp.from(CLOCK.instant().plusSeconds(hour * 3_600L));
+    }
+
+    private static void recorded(int hour, String action, String version, String scope) {
+        jdbc.update("insert into ctxa_audit_log (timestamp, principal_name, resource_identifier, action, decision,"
+                + " details) values (?, 'admin', ?, ?, 'RECORDED', ?)", at(hour), PROMPT + "@" + version, action,
+                "{\"scope\":\"" + (scope == null ? SCOPE : scope) + "\"}");
     }
 
     private void organization(String title) {

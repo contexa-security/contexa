@@ -2,6 +2,7 @@ package io.contexa.contexaiam.admin.promptquality.inspection;
 
 import io.contexa.contexacore.std.components.prompt.PromptExecutionMetadata;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptShadowRun;
+import io.contexa.contexacore.verification.inspection.PromptInspector;
 import io.contexa.contexacore.verification.inspection.SealIntegrityCheck;
 import io.contexa.contexacore.verification.inspection.SourceTruthCheck;
 import org.springframework.jdbc.core.JdbcOperations;
@@ -253,6 +254,7 @@ public class JdbcPromptInspectionQueries {
             evidence as (
                 select p.id, p.package_id, p.captured_at, p.user_id, l.id as result_id, l.verdict, l.mismatch_count,
                        l.unverifiable_count, l.inspector_version, l.inspected_at,
+                       coalesce(l.inspector_version <> '%s', false) as earlier_inspector,
                        contexa_safe_jsonb(p.request_facts_json) ->> 'httpMethod' as http_method,
                        contexa_safe_jsonb(p.request_facts_json) ->> 'requestPath' as request_path,
                        coalesce(contexa_safe_jsonb(p.decision_json) ->> 'action', '') as action,
@@ -264,7 +266,8 @@ public class JdbcPromptInspectionQueries {
                   left join latest l on l.package_id = p.package_id
                  where p.captured_at between ? and ?
             )
-            """.formatted(PromptExecutionMetadata.GOVERNANCE_DESCRIPTOR, checkResult(SealIntegrityCheck.CODE),
+            """.formatted(PromptInspector.INSPECTOR_VERSION, PromptExecutionMetadata.GOVERNANCE_DESCRIPTOR,
+            checkResult(SealIntegrityCheck.CODE),
             checkResult(BundleTraceCheck.CODE), checkResult(SourceTruthCheck.CODE));
 
     /**
@@ -292,13 +295,22 @@ public class JdbcPromptInspectionQueries {
     /**
      * The sealed decisions of the period, whatever the filter: how many, how many stopped and allowed, and how many a
      * check of the audit found mismatched.
+     *
+     * @param earlier           those whose latest result is an earlier inspector's: this one has not inspected them, or
+     *                          is inspecting them again
+     * @param earlierMismatched those of them that earlier result calls mismatched
      */
-    public record EvidenceTotals(long sealed, long stopped, long allowed, long integrity, long trace, long source) {
+    public record EvidenceTotals(long sealed, long stopped, long allowed, long integrity, long trace, long source,
+                                 long earlier, long earlierMismatched) {
     }
 
-    /** A page of the list, the totals of the period and the versions its decisions ran, for the filter. */
+    /**
+     * A page of the list, the totals of the period and the versions its decisions ran, for the filter.
+     *
+     * @param inspectorVersion the inspector of this build, which tells an earlier one's result from its own
+     */
     public record EvidencePage(long total, int page, int size, List<EvidenceRow> rows, EvidenceTotals totals,
-                               List<String> versions) {
+                               List<String> versions, String inspectorVersion) {
     }
 
     /**
@@ -332,15 +344,19 @@ public class JdbcPromptInspectionQueries {
                        count(*) filter (where e.action = 'ALLOW') as allowed,
                        count(*) filter (where e.integrity = 'MISMATCH') as integrity,
                        count(*) filter (where e.trace = 'MISMATCH') as trace,
-                       count(*) filter (where e.source = 'MISMATCH') as source
+                       count(*) filter (where e.source = 'MISMATCH') as source,
+                       count(*) filter (where e.earlier_inspector) as earlier,
+                       count(*) filter (where e.earlier_inspector
+                                          and 'MISMATCH' in (e.integrity, e.trace, e.source)) as earlier_mismatched
                   from evidence e
                 """.formatted(STOPPED), (rs, rowNum) -> new EvidenceTotals(rs.getLong("sealed"),
                 rs.getLong("stopped"), rs.getLong("allowed"), rs.getLong("integrity"), rs.getLong("trace"),
-                rs.getLong("source")), period);
+                rs.getLong("source"), rs.getLong("earlier"), rs.getLong("earlier_mismatched")), period);
         List<String> versions = jdbc.queryForList(EVIDENCE + """
                 select distinct e.version from evidence e where e.version is not null order by 1 limit 100
                 """, String.class, period);
-        return new EvidencePage(total == null ? 0L : total, safePage, safeSize, rows, totals, versions);
+        return new EvidencePage(total == null ? 0L : total, safePage, safeSize, rows, totals, versions,
+                PromptInspector.INSPECTOR_VERSION);
     }
 
     /** The result of one check by the latest inspection's findings of it; a failed inspection checked nothing. */

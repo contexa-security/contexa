@@ -16,6 +16,8 @@
 package io.contexa.contexaiam.admin.promptquality.cases;
 
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
+import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
+import io.contexa.contexacore.std.components.prompt.quality.QualityAction;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCaseExpectation;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCaseGrade;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
@@ -90,7 +92,9 @@ public class QualityCasePromotions {
      *
      * @param scope the scope of the prompt versions the case is kept in, or null for the platform
      * @throws PromptQualityCases.RefusedException when there is no such decision ({@code NOT_FOUND}), it is not sealed
-     *                                             ({@code NOT_SEALED}), or the answer or the input cannot make a case
+     *                                             ({@code NOT_SEALED}), the evaluation and the answer contradict
+     *                                             each other ({@code EVALUATION_MISMATCH}), or the answer or the input
+     *                                             cannot make a case
      * @throws IllegalArgumentException            when the evaluation says neither valid nor invalid, or names no
      *                                             known reason
      */
@@ -103,12 +107,14 @@ public class QualityCasePromotions {
         if (evaluation == null || evaluation.valid() == null) {
             throw new IllegalArgumentException("An evaluation says whether the decision was valid");
         }
-        Integer found = jdbc.get().queryForObject("select count(*) from ctxa_ai_security_decision_observation where"
-                + " observation_id = ?", Integer.class, observationId);
-        if (found == null || found == 0) {
+        // The column may be empty, so the row is asked for and not only its value.
+        List<String> found = jdbc.get().query("select final_action from ctxa_ai_security_decision_observation where"
+                + " observation_id = ?", (rs, row) -> rs.getString(1), observationId);
+        if (found.isEmpty()) {
             throw new PromptQualityCases.RefusedException(PromptQualityCases.Refusal.NOT_FOUND,
                     "There is no decision " + observationId);
         }
+        requireAgreement(evaluation, QualityAction.parse(found.get(0)), expectation);
         SealedEvidencePackage sealed = sealed(decisions.sealedPackageOf(observationId), "The decision "
                 + observationId);
         Object[] result = new Object[2];
@@ -123,6 +129,27 @@ public class QualityCasePromotions {
         });
         return new Promoted((PromptQualityCases.Kept) result[1], sealed.getPackageId(), observationId,
                 (EvaluationSaved) result[0]);
+    }
+
+    /**
+     * A decision called valid took a right action, and one called an overreaction did not. The other reasons a decision
+     * is not valid (its facts are wrong, a signal was missed) leave the action open.
+     */
+    private static void requireAgreement(Evaluation evaluation, @Nullable QualityAction decided,
+                                         QualityCaseExpectation expectation) {
+        if (decided == null || expectation == null) {
+            return;
+        }
+        boolean right = expectation.allows(decided);
+        // The reason is read as the evaluation is kept: in any case, with spaces around it.
+        boolean overreaction = !evaluation.valid() && evaluation.reason() != null
+                && ZeroTrustDecisionOutcomes.EvaluationReason.OVERREACTION.name()
+                .equalsIgnoreCase(evaluation.reason().trim());
+        if (evaluation.valid() && !right || overreaction && right) {
+            throw new PromptQualityCases.RefusedException(PromptQualityCases.Refusal.EVALUATION_MISMATCH,
+                    "The evaluation and the right actions " + expectation.allowedActions() + " disagree on the decision "
+                            + decided);
+        }
     }
 
     /**

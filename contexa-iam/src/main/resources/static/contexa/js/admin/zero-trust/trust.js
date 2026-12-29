@@ -2,7 +2,7 @@
  * Zero Trust console, decision trust: "can the decisions be trusted?". Drawn as the admin
  * dashboard draws: four key cards (the model set the action, the baseline was known, the administrators judged it
  * right, the owner passed the step-up), then who set the action and why, how the decisions turned out, whether the
- * evidence was enough (the baseline, the context, the facts the model lacked) and the answers' quality beside each
+ * evidence was enough (the baseline, the context, each user's baseline, the facts the model lacked) and the answers' quality beside each
  * prompt bundle and model. A definition or a caption is a tooltip.
  */
 (function (ZT) {
@@ -16,8 +16,6 @@
     const BASELINE_COLORS = {ESTABLISHED: C.GOOD, PROVISIONAL: C.WARN, NONE: C.MUTED, UNKNOWN: C.TEXT};
     const CONTEXTS = ['ENVIRONMENT_ONLY', 'IDENTITY_AWARE', 'SCOPE_AWARE', 'BUSINESS_AWARE', 'UNKNOWN'];
     const INVALID = ['OVERREACTION', 'FACTS_WRONG', 'MISSED_SIGNAL', 'OTHER'];
-    /** The screen the business records are connected on (company records). */
-    const COMPANY_RECORDS = '/contexa/admin/company-records';
 
     /** The mode whose decisions the screen counts. */
     let counted = null;
@@ -93,6 +91,7 @@
     function keyCards(source, evidence, outcomes) {
         const baseline = shareMetric('baselineEstablished', find(evidence.baseline, 'ESTABLISHED'), decided);
         const review = outcomes.reviewValid && outcomes.reviewValid.metric;
+        const stopped = outcomes.stoppedReviewValid && outcomes.stoppedReviewValid.metric;
         const pass = outcomes.challengePass && outcomes.challengePass.metric;
         return ZT.kpiRow(
             ZT.kpiMetric(source.model, {tone: 'green', icon: 'fa-robot', href: decisions({source: 'MODEL'}),
@@ -101,7 +100,10 @@
                 sub: m('kpi.baseline.sub', ZT.count(evidence.usersEstablished), ZT.count(evidence.users)),
                 title: m('baseline.users', ZT.count(evidence.usersEstablished), ZT.count(evidence.users))}),
             ZT.kpiMetric(review, {tone: 'indigo', icon: 'fa-clipboard-check',
-                sub: rangeText(outcomes.reviewValid) || m('outcomes.pending', ZT.count(outcomes.reviewPending)),
+                // The two mistakes are told apart: a stop that was wrong, and an attack that was let through.
+                sub: review && review.value != null ? m('kpi.review.sub', ZT.metricText(stopped),
+                    ZT.metricText(outcomes.allowedMissed)) : m('outcomes.pending', ZT.count(outcomes.reviewPending)),
+                title: rangeText(outcomes.reviewValid),
                 href: ZT.consoleLink('/decisions', {view: 'review'})}),
             ZT.kpiMetric(pass, {tone: 'purple', icon: 'fa-user-check',
                 sub: m('kpi.release.sub', ZT.metricText(outcomes.blockRelease && outcomes.blockRelease.metric)),
@@ -151,8 +153,11 @@
         const body = [ZT.valueRows([metricRow(outcomes.challengePass,
             decisions({action: 'CHALLENGE', outcome: 'CHALLENGE_PASSED'})),
         metricRow(outcomes.blockRelease, decisions({action: 'BLOCK', outcome: 'ADMIN_RELEASED'})),
-        metricRow(outcomes.reviewValid, ZT.consoleLink('/decisions', {view: 'review'}))])];
-        const range = outcomes.reviewValid;
+        metricRow(outcomes.reviewValid, ZT.consoleLink('/decisions', {view: 'review'})),
+        metricRow(outcomes.stoppedReviewValid, decisions({action: 'STOPPED'})),
+        metricRow({metric: outcomes.allowedMissed},
+            decisions({action: 'ALLOW', outcome: 'ALLOWED_BREACH_CONFIRMED'}))])];
+        const range = outcomes.stoppedReviewValid;
         if (range && range.metric && range.metric.value != null && range.lower95 != null) {
             body.push(ZT.subhead(m('outcomes.reviewRange'), rangeText(range)),
                 ZT.bar(range.metric.value, 1, {lower: range.lower95, upper: range.upper95, color: C.GOOD,
@@ -201,18 +206,63 @@
         return ZT.withTip(ZT.card(m('context.title'), m('context.aside'), ...body), m('context.note'));
     }
 
-    /** What to do about a fact the model lacked: connect it, or look at what could not fetch it. */
-    function unknownNext(reason) {
-        if (reason === 'UNAVAILABLE_NOW') {
-            return link(ZT.consoleLink('/operations'), m('unknown.operationsLink'));
+    // ----- each user's baseline: how far it is and what it still lacks -----
+
+    function progress(value, needed) {
+        return value == null ? '—' : m('users.progress', ZT.count(value), ZT.count(needed));
+    }
+
+    /** What a user's baseline still needs to be established, in words; null when it is, or when it cannot be read. */
+    function lacking(user) {
+        if (user.learned == null) {
+            return m('users.unreadable');
         }
-        if (reason !== 'NOT_INTEGRATED') {
-            return '—';
+        const parts = [];
+        if (user.learned < user.learnedNeeded) {
+            parts.push(m('users.lacks.requests', ZT.count(user.learnedNeeded - user.learned)));
         }
-        // A fact no record supplies opens the screen its records are connected on.
-        const connect = link(COMPANY_RECORDS, m('unknown.integrateLink'));
-        connect.title = m('unknown.integrateHint');
-        return connect;
+        if (user.dates != null && user.dates < user.datesNeeded) {
+            parts.push(m('users.lacks.dates', ZT.count(user.datesNeeded - user.dates)));
+        }
+        if (user.recent != null && user.recent < user.recentNeeded) {
+            parts.push(m('users.lacks.recent', ZT.count(user.recentNeeded - user.recent)));
+        } else if (user.recentNew != null && user.recentNew > user.recentNewAllowed) {
+            parts.push(m('users.lacks.settled', ZT.count(user.recentNew), ZT.count(user.recentNewAllowed)));
+        }
+        return parts.join(' · ') || null;
+    }
+
+    function usersCard(evidence) {
+        const users = evidence.userBaselines || [];
+        if (!users.length) {
+            return ZT.card(m('users.title'), null, none(m('users.none')));
+        }
+        const columns = [['user'], ['status'], ['decisions', 'zt-num'], ['requests', 'zt-num zt-wide'],
+            ['dates', 'zt-num zt-wide'], ['lacks', 'zt-wide']];
+        const head = el('tr', {}, columns.map(([key, name]) => el('th', {scope: 'col', class: name || null,
+            text: m('users.column.' + key)})));
+        const body = el('tbody', {}, users.map(user => {
+            const name = user.tenant ? user.user + ' · ' + user.tenant : user.user;
+            const missing = lacking(user) || m('users.lacks.nothing');
+            return el('tr', {}, el('td', {title: name}, link(decisions({user: user.user}), name)),
+                el('td', {class: 'zt-cell-chips'}, ZT.statusChip({ESTABLISHED: 'GOOD', PROVISIONAL: 'WARN'}[user.status]
+                    || 'INFO', ZT.keyLabel(P + 'baseline.', user.status || 'UNKNOWN'))),
+                el('td', {class: 'zt-num', text: ZT.count(user.decisions)}),
+                el('td', {class: 'zt-num zt-wide', text: progress(user.learned, user.learnedNeeded)}),
+                el('td', {class: 'zt-num zt-wide', text: progress(user.dates, user.datesNeeded)}),
+                el('td', {class: 'zt-fill zt-wide', title: missing, text: missing}));
+        }));
+        const more = evidence.users > users.length ? m('users.more', ZT.count(users.length), ZT.count(evidence.users))
+            : null;
+        return ZT.withTip(ZT.card(m('users.title'), m('kpi.baseline.sub', ZT.count(evidence.usersEstablished),
+            ZT.count(evidence.users)), el('div', {class: 'modern-table zt-table-wrap'},
+            el('table', {class: 'zt-table', 'data-zt': 'user-baselines'}, el('thead', {}, head), body)),
+        more ? el('div', {class: 'zt-muted', text: more}) : null), m('users.note'));
+    }
+
+    /** What to do about a fact the model lacked: connect it, look at what could not fetch it, or nothing. */
+    function unknownNext(unknown) {
+        return unknown.href ? link(unknown.href, unknown.next) : unknown.next;
     }
 
     function unknownCard(evidence) {
@@ -224,11 +274,14 @@
             el('th', {scope: 'col', text: m('unknown.column.reason')}),
             el('th', {scope: 'col', class: 'zt-num', text: m('unknown.column.decisions')}),
             el('th', {scope: 'col', class: 'zt-wide', text: m('unknown.column.next')}));
-        const body = el('tbody', {}, facts.map(fact => el('tr', {},
-            el('td', {class: 'zt-fill', title: fact.fact, text: ZT.factName(fact.fact)}),
-            el('td', {text: ZT.keyLabel(P + 'unknownReason.', fact.reason || 'UNKNOWN')}),
+        const body = el('tbody', {}, facts.map(fact => {
+            const unknown = ZT.unknownFact(fact.fact, fact.reason);
+            return el('tr', {}, el('td', {title: ZT.factName(fact.fact) + ' · ' + fact.fact,
+                text: ZT.factName(fact.fact)}),
+            el('td', {title: unknown.reason, text: unknown.reason}),
             el('td', {class: 'zt-num', text: ZT.count(fact.decisions)}),
-            el('td', {class: 'zt-wide'}, unknownNext(fact.reason)))));
+            el('td', {class: 'zt-fill zt-wide', title: unknown.next}, unknownNext(unknown)));
+        }));
         return ZT.card(m('unknown.title'), m('unknown.aside'), el('div', {class: 'modern-table zt-table-wrap'},
             el('table', {class: 'zt-table'}, el('thead', {}, head), body)));
     }
@@ -315,6 +368,7 @@
             grid(span(sourceCard(source), 6), span(outcomesCard(outcomes), 6)),
             grid(span(sourceTrendCard(value.trend || []), 12)),
             grid(span(baselineCard(evidence), 4), span(contextCard(evidence), 8)),
+            usersCard(evidence),
             unknownCard(evidence),
             grid(span(qualityCard(value.quality || {}), 4), span(changesCard(value.changes || []), 8)));
         // Chart.js sizes a chart from its box, so the charts are drawn once their boxes are on the page.

@@ -16,6 +16,7 @@
 package io.contexa.contexacore.std.components.prompt;
 
 import java.util.LinkedHashMap;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -103,6 +104,34 @@ class PromptRuntimeTelemetrySupportTest {
                 .doesNotContain(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES);
         assertThat(PromptRuntimeTelemetrySupport.modelOutputRecordKeys())
                 .doesNotContain(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES);
+    }
+
+    /**
+     * The model calls of each layer join the event's in their order, each naming its layer, and add up to what the
+     * decision took; what no call reported stays unknown, and a call without an answer still took its time.
+     */
+    @Test
+    @DisplayName("The model calls of every layer join the event and add up")
+    void theModelCallsOfEveryLayerJoinTheEventAndAddUp() {
+        Map<String, Object> metadata = new HashMap<>();
+
+        PromptRuntimeTelemetrySupport.appendModelCalls(metadata, "Layer1", PromptRuntimeTelemetrySupport.withModelCall(
+                PromptRuntimeTelemetrySupport.withModelCall(null, 900L, 5L, 30_000L, 5_580, null, 89, false),
+                400L, 5L, 30_000L, null, null, null, true));
+        PromptRuntimeTelemetrySupport.appendModelCalls(metadata, "Layer2", List.of());
+        PromptRuntimeTelemetrySupport.appendModelCalls(metadata, "Layer2", PromptRuntimeTelemetrySupport.withModelCall(
+                null, 700L, 5L, 30_000L, 6_000L, null, 110L, false));
+
+        Object calls = metadata.get(PromptRuntimeTelemetrySupport.MODEL_CALLS);
+        assertThat(calls).asInstanceOf(InstanceOfAssertFactories.list(Map.class)).extracting(call -> call.get("layer"))
+                .containsExactly("Layer1", "Layer1", "Layer2");
+        assertThat(PromptRuntimeTelemetrySupport.modelCallTotals(calls)).isEqualTo(
+                new PromptRuntimeTelemetrySupport.ModelCallTotals(3, 2_000L, 11_580L, null, 199L));
+        assertThat(PromptRuntimeTelemetrySupport.modelCallTotals(null)).isEqualTo(
+                new PromptRuntimeTelemetrySupport.ModelCallTotals(0, null, null, null, null));
+        // The list is no key of the decision record; the forwarding mappers read those.
+        assertThat(PromptRuntimeTelemetrySupport.runtimeTelemetryKeys())
+                .doesNotContain(PromptRuntimeTelemetrySupport.MODEL_CALLS);
     }
 
     /** The completeness reasons travel with the decision. */

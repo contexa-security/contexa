@@ -176,7 +176,7 @@ public class ZeroTrustDecisionRecords {
             o.http_method, o.resource_class, o.final_action, o.decision_source, o.most_likely_hypothesis,
             r.reason_code, o.total_analysis_ms, o.decision_boundary_mode, o.actor_kind, o.attempt_kind,
             (SELECT d.outcome_kind FROM ctxa_zt_decision_outcome d
-              WHERE d.observation_id = o.observation_id ORDER BY d.occurred_at DESC LIMIT 1)""";
+              WHERE d.observation_id = o.observation_id ORDER BY d.occurred_at DESC LIMIT 1), o.request_path""";
 
     private final Supplier<JdbcOperations> jdbc;
     private final ZeroTrustDecisionOutcomes outcomes;
@@ -326,7 +326,12 @@ public class ZeroTrustDecisionRecords {
                     + " AND d.outcome_kind IN (" + ZeroTrustDecisionOutcomes.REVIEWS_SQL + "))");
         } else if (outcome != null) {
             where.append(" AND EXISTS (SELECT 1 FROM ctxa_zt_decision_outcome d WHERE d.observation_id = o.observation_id"
-                    + " AND d.outcome_kind = ?)");
+                    + " AND d.outcome_kind = ?");
+            if (outcome.startsWith("EVALUATED_")) {
+                // A decision evaluated again is listed under its latest evaluation, as the numbers count it.
+                where.append(" AND ").append(ZeroTrustDecisionOutcomes.isLatestEvaluation("d"));
+            }
+            where.append(")");
             args.add(outcome);
         }
         String query = given.query() == null ? null : given.query().trim();
@@ -368,7 +373,7 @@ public class ZeroTrustDecisionRecords {
         return new DecisionRow(rs.getString(1), instant(rs, 2), rs.getString(3), rs.getString(4), rs.getString(5),
                 rs.getString(6), noDecision ? ZeroTrustConsoleService.NO_DECISION : rs.getString(7), rs.getString(8),
                 rs.getString(9), reason, reason == null ? null : ZeroTrustConsoleService.groupOf(reason),
-                rs.getString(15), totalMs, rs.getString(12), rs.getString(13));
+                rs.getString(15), totalMs, rs.getString(12), rs.getString(13), rs.getString(16));
     }
 
     /** Whether an attempt ended without an action: it timed out or was rejected. */
@@ -409,7 +414,7 @@ public class ZeroTrustDecisionRecords {
                        actor_kind, final_action,
                        proposed_action, decision_source, decision_change_cause, enforcement_timing, total_analysis_ms,
                        prompt_bundle_version, model_id, decision_summary_json, baseline_status, context_coverage_level,
-                       queue_wait_ms, prompt_build_ms, rag_vector_ms, llm_latency_ms, parse_ms, persist_ms, user_wait_ms,
+                       queue_wait_ms, prompt_build_ms, rag_vector_ms, openai_call_ms, parse_ms, persist_ms, user_wait_ms,
                        user_id, COALESCE(NULLIF(resource_id, ''), request_path) AS resource, resource_class, attempt_kind,
                        decision_stage, model_call_count, prompt_tokens, output_tokens, learning_reversed_at
                   FROM ctxa_ai_security_decision_observation
@@ -473,7 +478,7 @@ public class ZeroTrustDecisionRecords {
         timings.put("QUEUE", number(row.get("queue_wait_ms")));
         timings.put("PREPARE", number(row.get("prompt_build_ms")));
         timings.put("RAG", number(row.get("rag_vector_ms")));
-        timings.put("MODEL", number(row.get("llm_latency_ms")));
+        timings.put("MODEL", number(row.get("openai_call_ms")));
         timings.put("PARSE", number(row.get("parse_ms")));
         timings.put("PERSIST", number(row.get("persist_ms")));
         timings.put("USER_WAIT", number(row.get("user_wait_ms")));
@@ -723,7 +728,7 @@ public class ZeroTrustDecisionRecords {
         List<ReviewItem> items = operations.query("""
                 SELECT q.observation_id, q.sample_day, o.created_at, o.user_id,
                        COALESCE(NULLIF(o.resource_id, ''), o.request_path), o.final_action, o.most_likely_hypothesis,
-                       r.reason_code, q.review_reason
+                       r.reason_code, q.review_reason, o.http_method, NULLIF(o.request_path, '')
                   FROM ctxa_zt_review_queue q
                   JOIN ctxa_ai_security_decision_observation o ON o.observation_id = q.observation_id
                   LEFT JOIN ctxa_zt_decision_reason r ON r.observation_id = o.observation_id AND r.reason_rank = 1
@@ -732,8 +737,8 @@ public class ZeroTrustDecisionRecords {
                  ORDER BY q.sample_day DESC, o.created_at DESC, q.observation_id DESC
                  LIMIT ?
                 """, (rs, n) -> new ReviewItem(rs.getString(1), String.valueOf(rs.getDate(2)), instant(rs, 3),
-                rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9)),
-                args.toArray());
+                rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9),
+                rs.getString(10), rs.getString(11)), args.toArray());
         String next = null;
         if (items.size() > REVIEW_PAGE) {
             items = items.subList(0, REVIEW_PAGE);

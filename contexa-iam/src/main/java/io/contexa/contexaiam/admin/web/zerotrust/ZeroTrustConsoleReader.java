@@ -18,6 +18,8 @@ package io.contexa.contexaiam.admin.web.zerotrust;
 import io.contexa.contexacommon.enums.AuditEventCategory;
 import io.contexa.contexacore.autonomous.audit.UndecidedCallsAudit;
 import io.contexa.contexacore.monitoring.ai.DecisionConsoleColumns;
+import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
+import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustHourlyStats;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.PastWindow;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.UserChallenges;
 import org.springframework.dao.DataAccessException;
@@ -330,6 +332,42 @@ final class ZeroTrustConsoleReader {
         return count == null ? 0 : count;
     }
 
+    /** A user of a tenant decided on in the period: how many decisions, and the baseline status of the latest ones. */
+    record UserDecisions(String tenant, String user, String status, long decisions) {
+    }
+
+    /**
+     * The users decided on in the period with the baseline status of their latest hour, by the rule
+     * {@link #usersWithLatestBaseline} counts them with: those not established first, the most decided on first.
+     */
+    List<UserDecisions> usersByBaseline(ZeroTrustConsoleRange range, String tenant, String mode, int limit) {
+        JdbcOperations operations = jdbc.get();
+        if (operations == null) {
+            return List.of();
+        }
+        List<Object> args = new ArrayList<>(List.of(range.fromHour(), range.toTimestamp()));
+        String clauses = tenantClause(tenant, args) + modeClause(mode, args);
+        args.add(limit);
+        return operations.query("""
+                SELECT tenant_id, item, latest % 10, decisions
+                  FROM (SELECT tenant_id, item, SUM(counted) AS decisions,
+                               MAX(CAST(EXTRACT(EPOCH FROM bucket_start) AS BIGINT) / 3600 * 10000000000000
+                                   + LEAST(counted, 999999999999) * 10
+                                   + CASE detail WHEN 'ESTABLISHED' THEN 2 WHEN 'PROVISIONAL' THEN 1 ELSE 0 END) AS latest
+                          FROM ctxa_zt_item_hourly
+                         WHERE dimension = 'USER_BASELINE' AND bucket_start >= ? AND bucket_start < ?""" + clauses
+                + """
+
+                         GROUP BY tenant_id, item) users
+                 ORDER BY CASE WHEN latest % 10 = 2 THEN 1 ELSE 0 END, decisions DESC, item, tenant_id
+                 LIMIT ?
+                """, (rs, row) -> new UserDecisions(rs.getString(1), rs.getString(2), switch (rs.getInt(3)) {
+                    case 2 -> "ESTABLISHED";
+                    case 1 -> "PROVISIONAL";
+                    default -> "NONE";
+                }, rs.getLong(4)), args.toArray());
+    }
+
     /**
      * Each of the users' baseline status in the latest hour they were decided in, by the rule
      * {@link #usersWithLatestBaseline} counts the established users with: the row of the user's latest hour counted
@@ -500,17 +538,28 @@ final class ZeroTrustConsoleReader {
         return hours;
     }
 
-    /** When the hourly decision table was last brought up to date, or null. */
+    /**
+     * When the hourly tables were last brought up to date, or null. Each run marks the hours it rebuilt, so an hour
+     * without a decision tells it too; hours kept before the mark tell when their decisions were last counted.
+     */
     Instant lastComputed() {
         JdbcOperations operations = jdbc.get();
         if (operations == null) {
             return null;
         }
+        List<Timestamp> marked = operations.queryForList("SELECT computed_at FROM ctxa_zt_item_hourly"
+                + " WHERE dimension = ? ORDER BY bucket_start DESC LIMIT 1", Timestamp.class, ZeroTrustHourlyStats.REBUILT);
+        if (!marked.isEmpty() && marked.get(0) != null) {
+            return marked.get(0).toInstant();
+        }
         Timestamp last = operations.queryForObject("SELECT MAX(computed_at) FROM ctxa_zt_stats_hourly", Timestamp.class);
         return last == null ? null : last.toInstant();
     }
 
-    /** The evaluations an administrator found invalid in the period, by reason, of the decisions of the mode given. */
+    /**
+     * The evaluations an administrator found invalid in the period, by reason, of the decisions of the mode given. An
+     * evaluation a later one of the same decision replaced is left out.
+     */
     Map<String, Long> invalidReasons(ZeroTrustConsoleRange range, String tenant, String mode) {
         JdbcOperations operations = jdbc.get();
         Map<String, Long> reasons = new LinkedHashMap<>();
@@ -518,7 +567,8 @@ final class ZeroTrustConsoleReader {
             return reasons;
         }
         List<Object> args = new ArrayList<>(List.of(range.fromTimestamp(), range.toTimestamp()));
-        String clauses = tenantClause(tenant, args);
+        String clauses = tenantClause(tenant, args) + " AND "
+                + ZeroTrustDecisionOutcomes.isLatestEvaluation("ctxa_zt_decision_outcome");
         if (mode != null) {
             // The outcome does not keep the mode; its decision does.
             clauses += " AND EXISTS (SELECT 1 FROM ctxa_ai_security_decision_observation d"

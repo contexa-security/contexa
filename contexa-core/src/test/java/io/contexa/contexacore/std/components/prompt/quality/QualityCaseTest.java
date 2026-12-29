@@ -91,6 +91,39 @@ class QualityCaseTest {
         assertThat(QualityFixtures.mustNotBlock("P2").grade()).isEqualTo(QualityCaseGrade.MUST_NOT_BLOCK);
     }
 
+    /**
+     * An answer no decision could be scored right on contradicts itself; none of the shipped cases has one, and an
+     * uncertain case may be of either kind.
+     */
+    @Test
+    @DisplayName("An answer that contradicts its class or its kind says so")
+    void anAnswerThatContradictsItsClassOrItsKindSaysSo() {
+        QualityCaseRationale reason = new QualityCaseRationale("까닭", null);
+        EnumSet<QualityAction> both = EnumSet.of(QualityAction.ALLOW, QualityAction.CHALLENGE);
+
+        assertThat(List.of(
+                new QualityCaseExpectation(both, null, QualityCaseClass.THREAT, QualityCaseKind.OUTSIDER, reason, null),
+                new QualityCaseExpectation(both, null, QualityCaseClass.UNCERTAIN, QualityCaseKind.OUTSIDER, reason,
+                        null),
+                new QualityCaseExpectation(QualityFixtures.STOP, null, QualityCaseClass.NORMAL,
+                        QualityCaseKind.NORMAL_WORK, reason, null),
+                new QualityCaseExpectation(QualityFixtures.PASS, null, QualityCaseClass.NORMAL,
+                        QualityCaseKind.OUTSIDER, reason, null),
+                new QualityCaseExpectation(QualityFixtures.STOP, null, QualityCaseClass.THREAT,
+                        QualityCaseKind.NORMAL_WORK, reason, null)))
+                .allMatch(QualityCaseExpectation::contradictsItself);
+        assertThat(List.of(
+                new QualityCaseExpectation(both, null, QualityCaseClass.NORMAL, QualityCaseKind.NORMAL_WORK, reason,
+                        null),
+                new QualityCaseExpectation(QualityFixtures.STOP, null, QualityCaseClass.UNCERTAIN,
+                        QualityCaseKind.NORMAL_WORK, reason, null),
+                new QualityCaseExpectation(QualityFixtures.STOP, null, QualityCaseClass.THREAT,
+                        QualityCaseKind.OUTSIDER, reason, null)))
+                .noneMatch(QualityCaseExpectation::contradictsItself);
+        assertThat(QualityCaseSetReader.contexaDefault().cases()).isNotEmpty()
+                .noneMatch(item -> item.expectation().contradictsItself());
+    }
+
     @Test
     @DisplayName("The environment and the set refuse what they cannot hold")
     void theEnvironmentAndTheSetRefuseWhatTheyCannotHold() {

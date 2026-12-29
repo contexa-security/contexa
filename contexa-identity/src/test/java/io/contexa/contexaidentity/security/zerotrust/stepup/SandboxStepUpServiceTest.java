@@ -38,6 +38,7 @@ import org.springframework.security.authentication.ott.OneTimeTokenService;
 import org.springframework.security.core.Authentication;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -150,6 +151,40 @@ class SandboxStepUpServiceTest {
         assertThat(service.situation(request, alice).oneTimeCode()).isFalse();
         assertThat(service.sendCode(request, alice)).isEqualTo(SandboxStepUpService.CodeSending.UNAVAILABLE);
         verifyNoInteractions(oneTimeTokens);
+    }
+
+    @Test
+    @DisplayName("a code sent for a CHALLENGE is told of once it is sent, a code that was not sent or of a BLOCK is not")
+    void aCodeSentForAChallengeIsToldOf() {
+        List<String> told = new ArrayList<>();
+        service.setCodeMailed(told::add);
+        when(actions.getCurrentAction(eq("alice"), any())).thenReturn(ZeroTrustAction.CHALLENGE);
+        bridged("brg_alice", "alice@corp.example");
+        when(oneTimeTokens.generate(any()))
+                .thenThrow(new IllegalStateException("no store"))
+                .thenReturn(new DefaultOneTimeToken("123456", "step-up:42", Instant.now()));
+
+        assertThat(service.sendCode(request, alice)).isEqualTo(SandboxStepUpService.CodeSending.UNAVAILABLE);
+        assertThat(told).as("no code was sent").isEmpty();
+        assertThat(service.sendCode(request, alice)).isEqualTo(SandboxStepUpService.CodeSending.SENT);
+        assertThat(told).containsExactly("alice");
+        assertThat(service.sendCode(request, alice)).isEqualTo(SandboxStepUpService.CodeSending.TOO_SOON);
+        assertThat(told).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("a code sent to release a BLOCK is no step of a challenge")
+    void aCodeOfABlockIsNotToldOf() {
+        List<String> told = new ArrayList<>();
+        service.setCodeMailed(told::add);
+        when(actions.getCurrentAction(eq("alice"), any())).thenReturn(ZeroTrustAction.BLOCK);
+        when(actions.isBlockMfaPending("alice")).thenReturn(true);
+        bridged("brg_alice", "alice@corp.example");
+        when(oneTimeTokens.generate(any()))
+                .thenReturn(new DefaultOneTimeToken("123456", "step-up:42", Instant.now()));
+
+        assertThat(service.sendCode(request, alice)).isEqualTo(SandboxStepUpService.CodeSending.SENT);
+        assertThat(told).isEmpty();
     }
 
     @Test

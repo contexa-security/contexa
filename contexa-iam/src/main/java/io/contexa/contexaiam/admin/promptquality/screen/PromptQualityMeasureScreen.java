@@ -38,6 +38,7 @@ import io.contexa.contexacore.std.components.prompt.quality.QualityMeasurementSt
 import io.contexa.contexacore.std.components.prompt.quality.QualityMetric;
 import io.contexa.contexacore.std.components.prompt.quality.QualityNoise;
 import io.contexa.contexacore.std.components.prompt.quality.QualityRate;
+import io.contexa.contexacore.std.components.prompt.quality.QualityRemeasureComparison;
 import io.contexa.contexacore.std.components.prompt.quality.QualityResourceClassComparison;
 import io.contexa.contexacore.std.components.prompt.quality.QualityResourceClassScore;
 import io.contexa.contexacore.std.components.prompt.quality.QualityScore;
@@ -65,6 +66,7 @@ import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityMeasureView
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityMeasureViews.Part;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityMeasureViews.Pick;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityMeasureViews.Rate;
+import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityMeasureViews.Remeasured;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityMeasureViews.RunRow;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityMeasureViews.RunView;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityMeasureViews.Running;
@@ -93,10 +95,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -569,15 +573,37 @@ public class PromptQualityMeasureScreen {
      *
      * @param input       the cases and the two measurements, or null when they are not compared
      * @param differences why two measurements asked for cannot be compared: CASE_SET, MODEL_SETTING, REPEATS
+     * @param moved       the cases that moved between two measurements of one version that are not compared for one of
+     *                    the differences; null otherwise
      */
     private record Pair(String scope, List<VersionOption> options, @Nullable Integer candidate,
                         @Nullable Integer current, @Nullable Long candidateMeasure, @Nullable Long referenceMeasure,
                         String state, List<String> sides, @Nullable String detail, @Nullable QualityGateInput input,
-                        @Nullable Side currentSide, @Nullable Side candidateSide, List<String> differences) {
+                        @Nullable Side currentSide, @Nullable Side candidateSide, List<String> differences,
+                        @Nullable Moved moved) {
+
+        Pair(String scope, List<VersionOption> options, @Nullable Integer candidate, @Nullable Integer current,
+             @Nullable Long candidateMeasure, @Nullable Long referenceMeasure, String state, List<String> sides,
+             @Nullable String detail, @Nullable QualityGateInput input, @Nullable Side currentSide,
+             @Nullable Side candidateSide, List<String> differences) {
+            this(scope, options, candidate, current, candidateMeasure, referenceMeasure, state, sides, detail, input,
+                    currentSide, candidateSide, differences, null);
+        }
 
         boolean byMeasure() {
             return candidateMeasure != null && referenceMeasure != null;
         }
+    }
+
+    /**
+     * One version measured twice, not the same way: the scheduled measurement pairs the two on the cases both sets hold
+     * with the same content and reads the added ones on their own ({@link QualityRemeasureComparison}), so what it
+     * reported can be opened though the metrics are not compared.
+     *
+     * @param cases the cases of the later measurement
+     */
+    private record Moved(QualityRemeasureComparison comparison, List<QualityCase> cases, QualityMeasurement before,
+                         QualityMeasurement after) {
     }
 
     /**
@@ -666,11 +692,6 @@ public class PromptQualityMeasureScreen {
         }
         Side currentSide = new Side(reference.versionName(), reference.id());
         Side candidateSide = new Side(candidate.versionName(), candidate.id());
-        if (!differences.isEmpty()) {
-            return new Pair(scope, choices.options(), candidate.versionNumber(), reference.versionNumber(),
-                    candidateMeasure, referenceMeasure, INCOMPARABLE, List.of(), null, null, currentSide,
-                    candidateSide, List.copyOf(differences));
-        }
         List<QualityCase> items = caseSet(candidate.caseSetId());
         QualityMeasurement current = new QualityMeasurement(reference.versionName(),
                 reference.modelSettingOrSettings(), reference.caseSetVersion(), reference.repeats(),
@@ -678,6 +699,20 @@ public class PromptQualityMeasureScreen {
         QualityMeasurement compared = new QualityMeasurement(candidate.versionName(),
                 candidate.modelSettingOrSettings(), candidate.caseSetVersion(), candidate.repeats(),
                 runner.answers(candidate.id()));
+        if (!differences.isEmpty()) {
+            Moved moved = null;
+            if (candidate.versionNumber() == reference.versionNumber()
+                    && candidate.versionContentHash().equals(reference.versionContentHash())) {
+                QualityRemeasureComparison comparison = QualityRemeasureComparison.compare(
+                        caseSet(reference.caseSetId()), current, items, compared, QualityNoise.unknown(),
+                        QualityGateSettings.defaults().significance());
+                moved = comparison.verdict() == QualityRemeasureComparison.Verdict.NOT_COMPARED ? null
+                        : new Moved(comparison, items, current, compared);
+            }
+            return new Pair(scope, choices.options(), candidate.versionNumber(), reference.versionNumber(),
+                    candidateMeasure, referenceMeasure, INCOMPARABLE, List.of(), null, null, currentSide,
+                    candidateSide, List.copyOf(differences), moved);
+        }
         QualityGateReading reading = gateRead(scope, candidate.versionName(),
                 candidate.versionNumber() == reference.versionNumber() ? null : reference.versionName());
         QualityNoise noise = reading.input() != null ? reading.input().noise() : QualityNoise.unknown();
@@ -712,10 +747,13 @@ public class PromptQualityMeasureScreen {
         List<Pick> picks = picks(pair.scope());
         QualityGateInput input = pair.input();
         if (input == null) {
+            Moved moved = pair.moved();
             return new CompareView(pair.scope(), pair.options(), picks, pair.candidate(), pair.current(),
                     pair.candidateMeasure(), pair.referenceMeasure(), pair.state(), pair.sides(), pair.detail(),
                     pair.differences(), pair.currentSide(), pair.candidateSide(), null, false, List.of(), null,
-                    new Splits(0, 0, 0, 0), List.of(), List.of(), List.of());
+                    new Splits(0, 0, 0, 0), List.of(), moved != null ? movedRows(moved) : List.of(), List.of(),
+                    moved != null ? new Remeasured(moved.comparison().sharedCases(), moved.comparison().addedCases())
+                            : null);
         }
         List<QualityCase> items = List.copyOf(input.cases());
         QualityMeasurement now = input.current();
@@ -752,7 +790,39 @@ public class PromptQualityMeasureScreen {
                 List.of(), pair.currentSide(), pair.candidateSide(),
                 new Same(now.caseSetVersion(), now.modelSetting(), now.repeats()), true, List.copyOf(metrics), time,
                 new Splits(changes.newlyMissed().size(), changes.newlyCaught().size(), changes.newlyStopped().size(),
-                        changes.newlyReleased().size()), grades(pair, input), List.copyOf(rows), List.copyOf(noise));
+                        changes.newlyReleased().size()), grades(pair, input), List.copyOf(rows), List.copyOf(noise),
+                null);
+    }
+
+    /**
+     * The cases that moved, as the scheduled measurement named them: newly missed and stopped first, the added cases
+     * missed or stopped and the graded cases that newly fail among them. An added case has no answer of the
+     * measurement before, whatever a case of the same key said there.
+     */
+    private static List<SplitRow> movedRows(Moved moved) {
+        QualityRemeasureComparison comparison = moved.comparison();
+        Map<String, QualityCase> byKey = new LinkedHashMap<>();
+        moved.cases().forEach(item -> byKey.put(item.key(), item));
+        Set<String> missed = new LinkedHashSet<>(comparison.changes().newlyMissed());
+        missed.addAll(comparison.addedMissed());
+        Set<String> stopped = new LinkedHashSet<>(comparison.changes().newlyStopped());
+        stopped.addAll(comparison.addedStopped());
+        for (String key : comparison.newlyFailedGraded()) {
+            QualityCase item = byKey.get(key);
+            if (item != null && !missed.contains(key) && !stopped.contains(key)) {
+                (item.shouldStop() ? missed : stopped).add(key);
+            }
+        }
+        Map<String, List<String>> before = actions(moved.before().answers(), QualityActionBasis.FIRST_ANSWER);
+        comparison.addedMissed().forEach(before::remove);
+        comparison.addedStopped().forEach(before::remove);
+        Map<String, List<String>> after = actions(moved.after().answers(), QualityActionBasis.FIRST_ANSWER);
+        List<SplitRow> rows = new ArrayList<>();
+        addRows(rows, "NEW_MISS", List.copyOf(missed), byKey, before, after);
+        addRows(rows, "NEW_STOP", List.copyOf(stopped), byKey, before, after);
+        addRows(rows, "NEW_CATCH", comparison.changes().newlyCaught(), byKey, before, after);
+        addRows(rows, "NEW_PASS", comparison.changes().newlyReleased(), byKey, before, after);
+        return List.copyOf(rows);
     }
 
     /** The finished measurements of the scope a comparison of two measurements chooses among, newest first. */
@@ -863,16 +933,24 @@ public class PromptQualityMeasureScreen {
                                              @Nullable Long referenceMeasure, String key) {
         Pair pair = pair(scope, candidate, reference, candidateMeasure, referenceMeasure);
         QualityGateInput input = pair.input();
-        if (input == null || key == null) {
+        Moved moved = pair.moved();
+        if ((input == null && moved == null) || key == null) {
             return Optional.empty();
         }
-        Optional<QualityCase> item = input.cases().stream().filter(one -> one.key().equals(key.trim())).findFirst();
+        Optional<QualityCase> item = (input != null ? input.cases() : moved.cases()).stream()
+                .filter(one -> one.key().equals(key.trim())).findFirst();
         if (item.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new CaseAnswers(item.get().key(), MeasuredQualityGateSource.caseName(item.get()),
-                answerSide(pair.currentSide(), input.current(), item.get().key()),
-                answerSide(pair.candidateSide(), input.candidate(), item.get().key())));
+        String caseKey = item.get().key();
+        // A case the later set adds was not asked before, whatever a case of the same key answered there.
+        boolean added = moved != null && (moved.comparison().addedMissed().contains(caseKey)
+                || moved.comparison().addedStopped().contains(caseKey));
+        return Optional.of(new CaseAnswers(caseKey, MeasuredQualityGateSource.caseName(item.get()),
+                added ? new AnswerSide(moved.before().promptVersion(), pair.referenceMeasure(), List.of(), List.of(),
+                        List.of())
+                        : answerSide(pair.currentSide(), input != null ? input.current() : moved.before(), caseKey),
+                answerSide(pair.candidateSide(), input != null ? input.candidate() : moved.after(), caseKey)));
     }
 
     private AnswerSide answerSide(@Nullable Side side, QualityMeasurement measurement, String key) {

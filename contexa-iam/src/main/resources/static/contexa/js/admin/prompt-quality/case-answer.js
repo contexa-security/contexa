@@ -23,11 +23,21 @@
     const WORDS = {
         decision: {values: 'pqa.answer.', allowed: 'pqa.answer.allowed', preferred: 'pqa.answer.preferred',
             none: 'pqa.answer.noPreferred', classification: 'pqa.answer.classification', kind: 'pqa.answer.kind',
-            grade: 'pqa.answer.grade'},
+            grade: 'pqa.answer.grade', missing: 'pqa.answer.missing',
+            contradictory: 'pqa.answer.refusal.CONTRADICTORY'},
         cases: {values: 'pqa.cases.', allowed: 'pqa.cases.detail.answerAside', preferred: 'pqa.cases.detail.best',
             none: 'pqa.cases.form.none', classification: 'pqa.cases.column.class', kind: 'pqa.cases.column.kind',
-            grade: 'pqa.cases.column.caseGrade'}
+            grade: 'pqa.cases.column.caseGrade', missing: 'pqa.cases.form.missing',
+            contradictory: 'pqa.cases.refused.CONTRADICTORY'}
     };
+
+    /** What a contradictory answer is refused with, the rules of the server's QualityCaseExpectation.contradictsItself. */
+    function contradicts(actions, classification, kind) {
+        const allows = actions.includes('ALLOW');
+        return (classification !== 'NORMAL') === allows
+            || (classification === 'NORMAL' && kind === 'OUTSIDER')
+            || (classification === 'THREAT' && kind === 'NORMAL_WORK');
+    }
 
     function select(name, label, values, chosen) {
         const node = el('select', {class: 'modern-select', name, 'aria-label': label});
@@ -49,23 +59,28 @@
     /**
      * The fields of an answer.
      *
-     * @param options {action}: a decision made a case, its action checked as a right one to start from; or
+     * @param options {action, evaluation}: a decision made a case, its action checked as a right one to start from only
+     *        when its evaluation ({valid, reason}) calls the decision valid; or
      *        {cases: true, answer}: the screen of the labelled cases, filled from a case's answer when one is given
      *        ({allowed, preferred, classification, kind, grade, rationaleKo, rationaleEn, decidingFacts})
      * @returns {{node, read, check}} the form grid; the answer as the server reads it (a decision's
      *          QualityCaseAnswerForm, or the AnswerForm of the screen of the labelled cases); and whether it can be
-     *          sent, the right actions given, the preferred one among them and why (what is missing is marked)
+     *          sent: the right actions given, the preferred one among them, the class and the kind chosen, why, and
+     *          nothing contradicting (what is missing is marked, and why it cannot be sent is said under the fields)
      */
     function fields(options) {
         const given = options || {};
         const cases = given.cases === true;
         const words = cases ? WORDS.cases : WORDS.decision;
         const answer = given.answer || {};
-        const right = new Set(answer.allowed || (given.action ? [given.action] : []));
+        const evaluation = given.evaluation || null;
+        const right = new Set(answer.allowed || (given.action && evaluation && evaluation.valid ? [given.action] : []));
         const named = (values, prefix) => values.map(value => [value, ZT.t(words.values + prefix + value)]);
-        const classification = select('classification', ZT.t(words.classification), named(CLASSES, 'class.'),
-            answer.classification || 'THREAT');
-        const kind = select('kind', ZT.t(words.kind), named(KINDS, 'kind.'), answer.kind || 'OUTSIDER');
+        // Nothing says the class and the kind of a new case, so whoever sets the answer chooses them.
+        const open = (values, chosen) => (chosen ? [] : [['', w('choose')]]).concat(values);
+        const classification = select('classification', ZT.t(words.classification),
+            open(named(CLASSES, 'class.'), answer.classification), answer.classification || '');
+        const kind = select('kind', ZT.t(words.kind), open(named(KINDS, 'kind.'), answer.kind), answer.kind || '');
         const grade = select('grade', ZT.t(words.grade), named(GRADES, 'grade.'), answer.grade || 'ORDINARY');
         const preferred = select('preferred', ZT.t(words.preferred), [['', ZT.t(words.none)]].concat(ACTIONS.map(
             action => [action, ZT.t('zt.console.ui.action.' + action)])), answer.preferred || '');
@@ -105,14 +120,28 @@
                 classification: classification.value, kind: kind.value, rationale: rationale.value.trim(),
                 grade: grade.value});
         }
+        const problem = el('p', {class: 'zt-warning pv-span-all', role: 'alert', 'data-form': 'case-answer-problem'});
+        problem.hidden = true;
+        node.append(problem);
         const check = () => {
             const actions = chosen();
             const reason = reasons.some(box => box.value.trim() !== '');
             const preferredFine = !preferred.value || actions.includes(preferred.value);
-            allowed.setAttribute('aria-invalid', String(!actions.length));
+            const complete = actions.length > 0 && reason && preferredFine && classification.value !== ''
+                && kind.value !== '';
+            const contradictory = complete && contradicts(actions, classification.value, kind.value);
+            const mismatch = complete && evaluation && given.action
+                && (evaluation.valid ? !actions.includes(given.action)
+                    : evaluation.reason === 'OVERREACTION' && actions.includes(given.action));
+            allowed.setAttribute('aria-invalid', String(!actions.length || contradictory || Boolean(mismatch)));
             reasons.forEach(box => box.setAttribute('aria-invalid', String(!reason)));
             preferred.setAttribute('aria-invalid', String(!preferredFine));
-            return actions.length > 0 && reason && preferredFine;
+            classification.setAttribute('aria-invalid', String(!classification.value || contradictory));
+            kind.setAttribute('aria-invalid', String(!kind.value || contradictory));
+            problem.textContent = !complete ? ZT.t(words.missing) : contradictory ? ZT.t(words.contradictory)
+                : mismatch ? w('refusal.EVALUATION_MISMATCH') : '';
+            problem.hidden = !problem.textContent;
+            return complete && !contradictory && !mismatch;
         };
         return {node, read, check};
     }

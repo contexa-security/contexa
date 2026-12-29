@@ -428,8 +428,15 @@ public final class PromptVersionConsoleDtos {
                               LocalDateTime approvedAt) {
     }
 
+    /**
+     * The advanced screen.
+     *
+     * @param rollbackTargets the numbers of the versions an emergency rollback may go to now, the newest first
+     * @param rollbackRefusal why there is no emergency rollback now, whatever the target; null when there can be one
+     */
     public record AdvancedView(String scope, String prompt, boolean decisionPrompt, boolean writable, FolderView folder,
                                Running running, String current, List<VersionRow> versions, List<HistoryRow> history,
-                               List<RollbackRow> rollbacks, List<Integer> canaryPercents, List<Integer> shadowPercents) {
+                               List<RollbackRow> rollbacks, List<Integer> rollbackTargets, String rollbackRefusal,
+                               List<Integer> canaryPercents, List<Integer> shadowPercents) {
     }
 }

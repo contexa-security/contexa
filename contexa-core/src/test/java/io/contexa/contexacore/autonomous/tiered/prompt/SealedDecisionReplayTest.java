@@ -363,7 +363,8 @@ class SealedDecisionReplayTest {
                     response.withMetadata(SecurityDecisionCitationCheck.METADATA_KEY, check);
                     response.withMetadata(PromptRuntimeTelemetrySupport.MODEL_CALLS,
                             PromptRuntimeTelemetrySupport.withModelCall(PromptRuntimeTelemetrySupport.withModelCall(
-                                    null, 7_000, 120L, 90_000, false), 6_500L, null, null, true));
+                                    null, 7_000, 120L, 90_000, 5_600, 5_500, 89, false), 6_500L, null, null, null, null,
+                                    null, true));
                 });
 
         assertThat(drawing.keptPrompts).as("every request of a replay asks for the drawn prompts")
@@ -373,7 +374,7 @@ class SealedDecisionReplayTest {
         assertThat(result.userPrompt()).isEqualTo(drawing.userPrompts.get(0));
         assertThat(result.citationCheck()).isSameAs(check);
         assertThat(result.modelCalls()).containsExactly(
-                new SealedDecisionReplayService.ModelCall(7_000L, 120L, 90_000L, false),
+                new SealedDecisionReplayService.ModelCall(7_000L, 120L, 90_000L, false, 89L),
                 new SealedDecisionReplayService.ModelCall(6_500L, null, null, true));
         assertThat(result.outcome()).isEqualTo(SealedDecisionReplayService.Outcome.ANSWERED);
         assertThat(result.modelAction()).isEqualTo("ESCALATE");
@@ -381,6 +382,7 @@ class SealedDecisionReplayTest {
         assertThat(second.userPrompt()).isEqualTo(drawing.userPrompts.get(1)).contains("=== SECOND PASS");
         assertThat(second.citationCheck()).isSameAs(check);
         assertThat(second.modelCalls()).hasSize(2);
+        assertThat(result.writtenTokens()).as("the first pass and the second").isEqualTo(178L);
         assertThat(second.outcome()).isEqualTo(SealedDecisionReplayService.Outcome.ANSWERED);
         assertThat(second.modelAction()).isEqualTo("BLOCK");
     }

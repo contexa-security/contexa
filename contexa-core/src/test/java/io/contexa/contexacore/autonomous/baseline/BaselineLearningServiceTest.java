@@ -649,6 +649,44 @@ class BaselineLearningServiceTest {
         assertThat(learning.buildBaselineEvidenceSnapshot("user-settled", null).diagnostic()).isEmpty();
     }
 
+    /** What the console shows of a user is what a decision checks: each condition beside what it needs. */
+    @Test
+    @DisplayName("The progress of a personal baseline tells what it learned beside what it needs")
+    void theProgressOfAPersonalBaselineTellsWhatItLearnedBesideWhatItNeeds() {
+        InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
+        BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
+        for (int index = 0; index < 25; index++) {
+            learning.learnIfNormal("user-settled", allowDecision(),
+                    learnedAt(LocalDateTime.of(2026, 10, 1 + index / 5, 10, index % 5)));
+        }
+        for (int index = 0; index < 6; index++) {
+            learning.learnIfNormal("user-few", allowDecision(), learnedAt(LocalDateTime.of(2026, 10, 1 + index, 10, 0)));
+        }
+        store.saveUserBaseline("user-old", BaselineVector.builder().userId("user-old").updateCount(30L)
+                .avgTrustScore(0.9).normalAccessHours(new Integer[]{10}).build());
+        learning.learnIfNormal("user-t", allowDecision(), tenantEvent("tenant-a", 10));
+
+        assertThat(learning.personalBaselineProgress(null, "user-none"))
+                .as("nothing learned is zero of what is needed, not unknown")
+                .isEqualTo(new BaselineLearningService.PersonalBaselineProgress(false, 0, 20, 0, 5, 0, 10, 0, 2));
+        BaselineLearningService.PersonalBaselineProgress settled = learning.personalBaselineProgress(null,
+                "user-settled");
+        assertThat(settled.established()).isTrue();
+        assertThat(settled.learned()).isEqualTo(25);
+        assertThat(settled.dates()).isEqualTo(5);
+        BaselineLearningService.PersonalBaselineProgress few = learning.personalBaselineProgress(null, "user-few");
+        assertThat(few.established()).isFalse();
+        assertThat(few.learned()).isEqualTo(6);
+        assertThat(few.dates()).isEqualTo(6);
+        assertThat(few.recent()).isEqualTo(6);
+        BaselineLearningService.PersonalBaselineProgress old = learning.personalBaselineProgress(null, "user-old");
+        assertThat(old.established()).isFalse();
+        assertThat(old.dates()).as("its dates were not kept").isNull();
+        // A baseline is a tenant's; the same name of another tenant has none.
+        assertThat(learning.personalBaselineProgress("tenant-a", "user-t").learned()).isEqualTo(1);
+        assertThat(learning.personalBaselineProgress("tenant-b", "user-t").kept()).isFalse();
+    }
+
     @Test
     @DisplayName("Twenty-five learnings on one day do not establish a baseline")
     void learningsOfOneDayDoNotEstablishABaseline() {

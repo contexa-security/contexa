@@ -178,8 +178,14 @@ public class SealedDecisionReplayService {
      * @param gateWaitMs how long the call waited at the model server's gate; null when it did not go through one
      * @param timeoutMs  the call's time limit; null when it had none
      * @param failed     whether the call ended without an answer
+     * @param outputTokens the tokens the call wrote; null when the provider did not tell
      */
-    public record ModelCall(Long callMs, Long gateWaitMs, Long timeoutMs, boolean failed) {
+    public record ModelCall(Long callMs, Long gateWaitMs, Long timeoutMs, boolean failed, Long outputTokens) {
+
+        /** A call whose tokens the provider did not tell. */
+        public ModelCall(Long callMs, Long gateWaitMs, Long timeoutMs, boolean failed) {
+            this(callMs, gateWaitMs, timeoutMs, failed, null);
+        }
     }
 
     /**
@@ -226,6 +232,40 @@ public class SealedDecisionReplayService {
                     unresolvedFindings, telemetry, elapsedMs, failure, secondPasses,
                     failure == null ? Outcome.ANSWERED : Outcome.REPLAY_ERROR, failure == null ? action : null, null,
                     null, null, List.of());
+        }
+
+        /**
+         * The tokens the replay's calls wrote together, the corrective retries and the second passes among them, as
+         * its wall time counts them; null when no call told them.
+         */
+        public Long writtenTokens() {
+            Long written = passTokens(modelCalls, telemetry);
+            if (secondPasses != null) {
+                for (SecondPass pass : secondPasses) {
+                    Long more = passTokens(pass.modelCalls(), pass.telemetry());
+                    if (more != null) {
+                        written = written == null ? more : Long.valueOf(written + more);
+                    }
+                }
+            }
+            return written;
+        }
+
+        /** The tokens of a pass: the sum of its calls, or the last call's of a pass that kept no list of them. */
+        private static Long passTokens(List<ModelCall> calls, Map<String, Object> telemetry) {
+            Long written = null;
+            if (calls != null) {
+                for (ModelCall call : calls) {
+                    if (call.outputTokens() != null) {
+                        written = (written == null ? 0L : written) + call.outputTokens();
+                    }
+                }
+            }
+            if (written != null) {
+                return written;
+            }
+            Long last = telemetry == null ? null : number(telemetry.get("actualCompletionTokens"));
+            return last != null && last > 0 ? last : null;
         }
     }
 
@@ -599,7 +639,8 @@ public class SealedDecisionReplayService {
         for (Object entry : kept) {
             if (entry instanceof Map<?, ?> call) {
                 calls.add(new ModelCall(number(call.get("callMs")), number(call.get("gateWaitMs")),
-                        number(call.get("timeoutMs")), Boolean.TRUE.equals(call.get("failed"))));
+                        number(call.get("timeoutMs")), Boolean.TRUE.equals(call.get("failed")),
+                        number(call.get("outputTokens"))));
             }
         }
         return List.copyOf(calls);

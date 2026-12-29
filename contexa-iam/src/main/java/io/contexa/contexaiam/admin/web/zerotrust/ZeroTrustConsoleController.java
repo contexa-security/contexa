@@ -350,13 +350,13 @@ public class ZeroTrustConsoleController {
         List<DecisionRow> rows = "slowest".equals(order) ? records.slowest(range, blank(tenant), filter).rows()
                 : records.export(range, blank(tenant), filter);
         StringBuilder csv = new StringBuilder("﻿time,user,resource,method,resource_class,action,source,hypothesis,"
-                + "first_reason,reason_group,outcome,total_ms,mode,actor,observation_id\n");
+                + "first_reason,reason_group,outcome,total_ms,mode,actor,observation_id,request_path\n");
         for (DecisionRow row : rows) {
             csv.append(String.join(",", cell(row.createdAt()), cell(row.user()), cell(row.resource()), cell(row.method()),
                     cell(row.resourceClass()), cell(row.action()), cell(row.source()), cell(row.hypothesis()),
                     cell(row.firstReason()), cell(row.firstReasonGroup()), cell(row.outcome()),
                     cell(row.totalMs() == null ? null : String.valueOf(row.totalMs())), cell(row.mode()),
-                    cell(row.actor()), cell(row.observationId()))).append('\n');
+                    cell(row.actor()), cell(row.observationId()), cell(row.path()))).append('\n');
         }
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"zero-trust-decisions.csv\"")

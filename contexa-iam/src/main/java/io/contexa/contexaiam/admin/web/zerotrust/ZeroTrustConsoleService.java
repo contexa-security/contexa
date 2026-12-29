@@ -22,7 +22,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
 import io.contexa.contexacore.autonomous.audit.UndecidedCallsAudit;
+import io.contexa.contexacore.autonomous.baseline.BaselineLearningService;
+import io.contexa.contexacore.autonomous.context.decision.DecisionFactsResolver;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContractV4;
+import io.contexa.contexacore.monitoring.ai.DecisionConsoleColumns;
+import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.MetricValue;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Adoption;
@@ -73,6 +77,7 @@ import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustHourlyStats;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionChange;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.PeriodRate;
+import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.UserBaseline;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionPeriod;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionDecisions;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionRate;
@@ -100,11 +105,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToLongFunction;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -122,6 +129,12 @@ public class ZeroTrustConsoleService {
     static final String SHADOW = "SHADOW";
     static final String ENFORCE = "ENFORCE";
     private static final int TOP = 10;
+    /** The users the trust screen lists with their baselines. */
+    private static final int USER_BASELINES = 20;
+    /** The facts the business records supply, which an operator connects on the console. */
+    private static final Set<String> RECORDED_FACTS = Set.of(DecisionFactsResolver.POLICY,
+            DecisionFactsResolver.POLICY_SATISFIED, DecisionFactsResolver.APPROVAL, DecisionFactsResolver.ASSIGNMENT,
+            DecisionFactsResolver.TICKET, DecisionFactsResolver.ON_CALL, DecisionFactsResolver.TRAVEL);
     /** The failures of 24 hours a warning needs at least, and how many times those of the day before. */
     private static final int FAILURES_AT_LEAST = 10;
     private static final int FAILURES_RISEN_BY = 3;
@@ -136,6 +149,8 @@ public class ZeroTrustConsoleService {
     private final boolean standalone;
     private final Clock clock;
     private Supplier<ContexaStores> stores = () -> null;
+    private Supplier<BaselineLearningService> baselines = () -> null;
+    private UnaryOperator<String> versionInUse = tenant -> null;
 
     public ZeroTrustConsoleService(Supplier<JdbcOperations> jdbc, SecurityZeroTrustProperties properties,
                                    MessageSource messages, ObjectMapper objectMapper, Supplier<SecurityPlaneAgent> agent,
@@ -152,6 +167,16 @@ public class ZeroTrustConsoleService {
     /** The stores the node's requests read, whose outage the screens show; without them none is shown. */
     public void setStores(Supplier<ContexaStores> stores) {
         this.stores = stores != null ? stores : () -> null;
+    }
+
+    /** The users' baselines as they are now, for how far each is from an established one; without them none is shown. */
+    public void setBaselines(Supplier<BaselineLearningService> baselines) {
+        this.baselines = baselines != null ? baselines : () -> null;
+    }
+
+    /** The prompt version decisions are made with now in a tenant (null for the platform); without it none is named. */
+    public void setVersionInUse(UnaryOperator<String> versionInUse) {
+        this.versionInUse = versionInUse != null ? versionInUse : tenant -> null;
     }
 
     ZeroTrustConsoleRange range(String period, String from, String to) {
@@ -248,7 +273,8 @@ public class ZeroTrustConsoleService {
         }
         return new Header(range.period(), mode, since != null ? since.toString() : null, decisions(rows),
                 reader.distinct(range, tenant, counted, "USER", null), ZeroTrustConsoleMetrics.shares(bundles),
-                ZeroTrustConsoleMetrics.shares(models), standalone, tenant, counted, otherModes(all, counted));
+                ZeroTrustConsoleMetrics.shares(models), standalone, tenant, counted, otherModes(all, counted),
+                versionInUse.apply(tenant));
     }
 
     /** Since when the mode in effect has been in effect: the operator's change to it, else its first decision. */
@@ -474,6 +500,13 @@ public class ZeroTrustConsoleService {
         failureAlert(tenant, metrics).ifPresent(alerts::add);
         // A warning opens the list of what it counted: the decisions of the mode the screen counts.
         String ofMode = counted == null ? "" : "&mode=" + counted;
+        long breaches = allowedReview(range, tenant, counted).breaches();
+        if (breaches > 0) {
+            alerts.add(new Alert("allowedBreaches", "WARN",
+                    metrics.message("zt.console.alert.allowedBreaches", breaches + " allowed requests confirmed as "
+                            + "breaches", breaches), "/contexa/admin/zero-trust/decisions?action=ALLOW&outcome="
+                    + ZeroTrustDecisionOutcomes.Kind.ALLOWED_BREACH_CONFIRMED.name() + ofMode));
+        }
         // Each block counted once when no administrator released, kept or evaluated it, a
         // request to be unblocked or not; the list it opens holds the same decisions.
         long unreviewed = sum(rows, r -> "BLOCK".equals(r.action()), StatsRow::unreviewedBlocks);
@@ -494,16 +527,60 @@ public class ZeroTrustConsoleService {
                     "/contexa/admin/zero-trust/decisions?baseline=" + ZeroTrustDecisionRecords.BASELINE_NOT_ESTABLISHED
                             + ofMode));
         }
-        List<ItemRow> unknown = reader.top(range, tenant, counted, "UNKNOWN_FACT", List.of("NOT_INTEGRATED"), 1);
-        if (!unknown.isEmpty() && unknown.get(0).counted() > 0) {
-            String fact = unknown.get(0).item();
-            String factName = metrics.message("zt.console.fact." + fact, fact);
-            alerts.add(new Alert("notIntegrated", "INFO",
-                    metrics.message("zt.console.alert.notIntegrated", "The fact the model most often lacked: "
-                            + factName, factName, unknown.get(0).counted()),
-                    "/contexa/admin/zero-trust/trust"));
-        }
+        // Only a fact the business records supply: an operator can connect it.
+        reader.top(range, tenant, counted, "UNKNOWN_FACT", List.of(DecisionConsoleColumns.UNKNOWN_NOT_INTEGRATED),
+                Integer.MAX_VALUE).stream().filter(row -> RECORDED_FACTS.contains(row.item()) && row.counted() > 0)
+                .findFirst().ifPresent(unknown -> {
+                    String factName = metrics.message("zt.console.fact." + unknown.item(), unknown.item());
+                    alerts.add(new Alert("notIntegrated", "INFO",
+                            metrics.message("zt.console.alert.notIntegrated", "The fact the model most often lacked: "
+                                    + factName, factName, unknown.counted()),
+                            "/contexa/admin/zero-trust/trust"));
+                });
         return alerts;
+    }
+
+    /**
+     * What the reviews of the allowed decisions of a period found.
+     *
+     * @param breaches the allowed requests confirmed as breaches
+     * @param wrong    the other allowed decisions their latest evaluation found wrong
+     * @param right    those it found right
+     */
+    private record AllowedReview(long breaches, long wrong, long right) {
+
+        long missed() {
+            return breaches + wrong;
+        }
+
+        long reviewed() {
+            return missed() + right;
+        }
+    }
+
+    private AllowedReview allowedReview(ZeroTrustConsoleRange range, String tenant, String mode) {
+        Map<String, Long> found = new LinkedHashMap<>();
+        for (ItemRow row : reader.items(range, tenant, mode, ZeroTrustHourlyStats.ALLOWED_REVIEW)) {
+            found.merge(row.item(), row.counted(), Long::sum);
+        }
+        return new AllowedReview(found.getOrDefault(ZeroTrustHourlyStats.ALLOWED_BREACH, 0L),
+                found.getOrDefault(ZeroTrustHourlyStats.ALLOWED_JUDGED_WRONG, 0L),
+                found.getOrDefault(ZeroTrustHourlyStats.ALLOWED_JUDGED_RIGHT, 0L));
+    }
+
+    /** The reviewed stopped decisions found right: whether too much was stopped, with its 95% range. */
+    private static RangedMetric stoppedReview(ZeroTrustConsoleMetrics metrics, List<StatsRow> rows) {
+        long valid = sum(rows, r -> STOPPED.contains(r.action()), StatsRow::valid);
+        return metrics.ranged("stoppedReviewValid", valid,
+                valid + sum(rows, r -> STOPPED.contains(r.action()), StatsRow::invalid),
+                ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR);
+    }
+
+    private MetricValue allowedMissed(ZeroTrustConsoleMetrics metrics, ZeroTrustConsoleRange range, String tenant,
+                                      String mode) {
+        AllowedReview review = allowedReview(range, tenant, mode);
+        return metrics.ratio("allowedMissed", review.missed(), review.reviewed(),
+                ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR);
     }
 
     /**
@@ -811,7 +888,7 @@ public class ZeroTrustConsoleService {
         EvidenceSection evidence = new EvidenceSection(ZeroTrustConsoleMetrics.sharesOf(baseline, decisions),
                 reader.usersWithLatestBaseline(range, tenant, counted, "ESTABLISHED"),
                 reader.distinct(range, tenant, counted, "USER", null), ZeroTrustConsoleMetrics.sharesOf(context, decisions),
-                unknown.size() > TOP ? unknown.subList(0, TOP) : unknown);
+                unknown.size() > TOP ? unknown.subList(0, TOP) : unknown, userBaselines(range, tenant, counted));
 
         long challenges = sum(rows, r -> "CHALLENGE".equals(r.action()), StatsRow::decisions);
         long passed = sum(rows, r -> "CHALLENGE".equals(r.action()), StatsRow::passed);
@@ -823,6 +900,7 @@ public class ZeroTrustConsoleService {
                 metrics.ranged("challengePass", passed, challenges, ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR),
                 metrics.ranged("blockRelease", released, blocks, ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR),
                 metrics.ranged("reviewValid", valid, reviewed, ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR),
+                stoppedReview(metrics, rows), allowedMissed(metrics, range, tenant, counted),
                 ZeroTrustConsoleMetrics.shares(reader.invalidReasons(range, tenant, counted)), reader.reviewPending());
 
         QualitySection quality = new QualitySection(
@@ -835,6 +913,25 @@ public class ZeroTrustConsoleService {
         // The daily sources of the decisions beside their shares of the period.
         return new Trust(header(range, tenant, all, counted), source, evidence, outcomes, quality, bundleModels(rows),
                 trend(range, tenant, counted));
+    }
+
+    /** The users decided on in the period, those without an established baseline first, with their baselines now. */
+    private List<UserBaseline> userBaselines(ZeroTrustConsoleRange range, String tenant, String mode) {
+        BaselineLearningService learning = baselines.get();
+        List<UserBaseline> users = new ArrayList<>();
+        for (ZeroTrustConsoleReader.UserDecisions user : reader.usersByBaseline(range, tenant, mode, USER_BASELINES)) {
+            String tenantId = user.tenant() == null || user.tenant().isBlank() ? null : user.tenant();
+            if (learning == null) {
+                users.add(new UserBaseline(user.user(), tenantId, user.status(), user.decisions(), null, null, null,
+                        null, null, null, null, null));
+                continue;
+            }
+            BaselineLearningService.PersonalBaselineProgress now = learning.personalBaselineProgress(tenantId, user.user());
+            users.add(new UserBaseline(user.user(), tenantId, !now.kept() ? "NONE" : now.established() ? "ESTABLISHED"
+                    : "PROVISIONAL", user.decisions(), now.learned(), now.learnedNeeded(), now.dates(),
+                    now.datesNeeded(), now.recent(), now.recentNeeded(), now.recentNew(), now.recentNewAllowed()));
+        }
+        return users;
     }
 
     /** A fallback for an answer whose action had no usable form. */
@@ -882,12 +979,19 @@ public class ZeroTrustConsoleService {
      * The operation metrics of the version beside the version it replaced, from the hourly table:
      * the share of decisions that stopped the request, the share of challenges passed, of blocks released, of the
      * reviewed decisions found valid, of decisions asked again, and of decisions set without the model, each with its
-     * numerator and denominator, as the trust screen counts them. The change is the hour after the last hour another
-     * version decided in, within the last 90 days; the version's period runs from it for the length of the period
-     * asked (a day, a week, 30 or 90 days) or up to now, and the period before it is as long. Without a change the
-     * version's period is the period up to now and there is none before.
+     * numerator and denominator, as the trust screen counts them. The change is the one on record; without a record it
+     * is the hour after the last hour another version decided in. Only a change within the last 90 days is read; the
+     * version's period runs from it for the length of the period asked (a day, a week, 30 or 90 days) or up to now, and
+     * the period before it is as long. Without a change the version's period is the period up to now and there is none
+     * before.
+     *
+     * @param takenOverAt   when the version took over the decisions, as recorded; null without a record
+     * @param takenOverFrom the version recorded before it; null when the record names none
+     * @param onlyTried     the versions that ran on part of the requests alone: they decided, but never were the version
+     *                      in use, so none is the one replaced
      */
-    public VersionChange versionChange(String version, String period, String tenant) {
+    public VersionChange versionChange(String version, Instant takenOverAt, String takenOverFrom, Set<String> onlyTried,
+                                       String period, String tenant) {
         Instant now = clock.instant();
         ZeroTrustConsoleRange lookback = new ZeroTrustConsoleRange("custom", now.minus(VERSION_CHANGE_LOOKBACK), now);
         Instant firstSeen = null;
@@ -902,13 +1006,24 @@ public class ZeroTrustConsoleService {
                     firstSeen = row.first();
                 }
             }
-            else if (row.last() != null && (previousLast == null || row.last().isAfter(previousLast))) {
+            else if (row.last() != null && !onlyTried.contains(row.bundle())
+                    && (takenOverAt == null || row.first() != null && row.first().isBefore(takenOverAt))
+                    && (previousLast == null || row.last().isAfter(previousLast))) {
                 previousLast = row.last();
                 previous = row.bundle();
             }
         }
         Duration length = periodLength(period);
-        Instant changedAt = firstSeen != null && previousLast != null ? previousLast.plus(Duration.ofHours(1)) : null;
+        if (takenOverAt != null && takenOverFrom != null) {
+            previous = takenOverFrom;
+        }
+        Instant changedAt;
+        if (takenOverAt != null) {
+            changedAt = previous != null && takenOverAt.isAfter(lookback.from()) ? takenOverAt : null;
+        }
+        else {
+            changedAt = firstSeen != null && previousLast != null ? previousLast.plus(Duration.ofHours(1)) : null;
+        }
         if (changedAt != null && changedAt.isAfter(now)) {
             changedAt = now.truncatedTo(ChronoUnit.HOURS);
         }
@@ -1068,8 +1183,6 @@ public class ZeroTrustConsoleService {
         long model = sum(rows, r -> r.decision() && "MODEL".equals(r.source()), StatsRow::decisions);
         long modelLess = sum(rows, r -> r.decision() && "MODEL_LESS".equals(r.source()), StatsRow::decisions);
         long established = sum(rows, StatsRow::decision, StatsRow::established);
-        long valid = sum(rows, StatsRow::decision, StatsRow::valid);
-        long reviewed = valid + sum(rows, StatsRow::decision, StatsRow::invalid);
         long business = sum(rows, StatsRow::decision, StatsRow::business);
         List<Double> burden = burden(range, tenant, SHADOW);
         Double burdenP95 = ZeroTrustConsoleMetrics.percentileOf(burden, 0.95);
@@ -1084,7 +1197,10 @@ public class ZeroTrustConsoleService {
         list.add(ratioCriterion(metrics, "modelLess", modelLess, decisions, criteria.getMaxModelLessRatio(), false));
         list.add(ratioCriterion(metrics, "baselineEstablished", established, decisions,
                 criteria.getMinBaselineEstablishedRatio(), true));
-        RangedMetric review = metrics.ranged("reviewValid", valid, reviewed, ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR);
+        // The stopped decisions alone: the allowed ones a review takes are chosen by their risk, so a range read from
+        // both together would hold for neither. What the reviews of the allowed ones missed is shown beside it.
+        RangedMetric review = stoppedReview(metrics, rows);
+        long reviewed = review.sample();
         long reviewSample = reviewSample(criteria.getMinReviewSample(), criteria.getMinReviewValidLowerBound());
         String reviewStatus = reviewed < reviewSample ? "INSUFFICIENT"
                 : review.lower95() != null && review.lower95() >= criteria.getMinReviewValidLowerBound() ? "MET" : "UNMET";
@@ -1092,6 +1208,7 @@ public class ZeroTrustConsoleService {
                 review.metric().description(), review.lower95(), review.metric().numerator(),
                 review.metric().denominator(), "RATIO", review.metric().noDataReason()),
                 criteria.getMinReviewValidLowerBound() + "/" + reviewSample, reviewStatus));
+        list.add(new Criterion("allowedMissed", allowedMissed(metrics, range, tenant, SHADOW), null, "INFO"));
         list.add(new Criterion("burdenP95", metrics.value("burdenP95PerWeek", burdenP95, "PER_USER_WEEK",
                 ZeroTrustConsoleMetrics.NO_DECISIONS), String.valueOf(criteria.getMaxBurdenP95PerWeek()),
                 burdenP95 == null ? "INSUFFICIENT" : burdenP95 <= criteria.getMaxBurdenP95PerWeek() ? "MET" : "UNMET"));

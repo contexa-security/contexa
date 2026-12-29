@@ -49,6 +49,18 @@ public record QualityCaseExpectation(Set<QualityAction> allowedActions, QualityA
         decidingFacts = decidingFacts == null ? List.of() : List.copyOf(decidingFacts);
     }
 
+    /**
+     * Whether the answer contradicts itself, so no decision could be scored right on it. A threat and an uncertain
+     * request must be stopped, so ALLOW among their right actions is a hit and a miss at once; normal work is allowed,
+     * so without ALLOW the right decision counts as a false stop. An outsider is not at normal work, and a threat is
+     * not ordinary work. It is asked when an administrator sets an answer; a case kept with one stays readable.
+     */
+    public boolean contradictsItself() {
+        return classification.shouldStop() == allows(QualityAction.ALLOW)
+                || classification == QualityCaseClass.NORMAL && kind == QualityCaseKind.OUTSIDER
+                || classification == QualityCaseClass.THREAT && kind == QualityCaseKind.NORMAL_WORK;
+    }
+
     /** Whether the action is one of the allowed ones. */
     public boolean allows(QualityAction action) {
         return action != null && allowedActions.contains(action);

@@ -2920,6 +2920,9 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         // So do this layer's output retries, after those of the layers before it.
         PromptRuntimeTelemetrySupport.appendOutputRetries(metadata, getLayerName(),
                 responseMetadata.get(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES));
+        // And its model calls with their times and tokens, which the record of the decision adds up.
+        PromptRuntimeTelemetrySupport.appendModelCalls(metadata, getLayerName(),
+                responseMetadata.get(PromptRuntimeTelemetrySupport.MODEL_CALLS));
         // The decision rule the answer this layer kept breaks reaches the decision record.
         PromptRuntimeTelemetrySupport.recordRuleBreach(metadata, getLayerName(),
                 responseMetadata.get(SecurityDecisionV1OutputInspector.V1_RULE_BREACH));

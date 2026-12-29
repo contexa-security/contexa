@@ -406,22 +406,27 @@ public final class PromptRuntimeTelemetrySupport {
      * before it and in their order, each naming the layer; a run without a retry leaves them as they are.
      */
     public static void appendOutputRetries(Map<String, Object> eventMetadata, String layer, Object runRetries) {
-        if (eventMetadata == null || !(runRetries instanceof List<?> retries) || retries.isEmpty()) {
+        appendNamed(eventMetadata, OUTPUT_RETRIES, layer, runRetries);
+    }
+
+    /** Adds the entries a layer's run left under a key to the event's own, each naming the layer. */
+    private static void appendNamed(Map<String, Object> eventMetadata, String key, String layer, Object runEntries) {
+        if (eventMetadata == null || !(runEntries instanceof List<?> entries) || entries.isEmpty()) {
             return;
         }
         List<Object> all = new ArrayList<>();
-        if (eventMetadata.get(OUTPUT_RETRIES) instanceof List<?> earlier) {
+        if (eventMetadata.get(key) instanceof List<?> earlier) {
             all.addAll(earlier);
         }
-        for (Object retry : retries) {
-            if (retry instanceof Map<?, ?> entry) {
+        for (Object one : entries) {
+            if (one instanceof Map<?, ?> entry) {
                 Map<String, Object> named = new LinkedHashMap<>();
                 named.put("layer", layer);
-                entry.forEach((key, value) -> named.putIfAbsent(String.valueOf(key), value));
+                entry.forEach((name, value) -> named.putIfAbsent(String.valueOf(name), value));
                 all.add(named);
             }
         }
-        eventMetadata.put(OUTPUT_RETRIES, List.copyOf(all));
+        eventMetadata.put(key, List.copyOf(all));
     }
 
     /**
@@ -457,9 +462,10 @@ public final class PromptRuntimeTelemetrySupport {
     /**
      * The key of a run's model calls in the order they were made (the first answer, its corrective
      * retry), each with how long the provider call took ({@code callMs}), how long it waited at the model server's
-     * gate ({@code gateWaitMs}), its time limit ({@code timeoutMs}) and whether it ended without an answer
-     * ({@code failed}). The single timing fields hold the last call only. The list travels on a path of its own to the
-     * pipeline response, where a replay reads it; it is no key of the decision record.
+     * gate ({@code gateWaitMs}), its time limit ({@code timeoutMs}), the tokens it read and wrote ({@code promptTokens},
+     * {@code cachedPromptTokens}, {@code outputTokens}) and whether it ended without an answer ({@code failed}). The
+     * single timing and token fields hold the last call only. The list travels on a path of its own to the pipeline
+     * response, where a replay reads it; the event keeps the calls of every layer, each naming its layer.
      */
     public static final String MODEL_CALLS = "securityDecisionModelCalls";
 
@@ -480,6 +486,13 @@ public final class PromptRuntimeTelemetrySupport {
      */
     public static List<Object> withModelCall(Object runCalls, Object callMs, Object gateWaitMs, Object timeoutMs,
                                              boolean failed) {
+        return withModelCall(runCalls, callMs, gateWaitMs, timeoutMs, null, null, null, failed);
+    }
+
+    /** The run's model calls with one more at the end; a time or a token count the call did not report is left out. */
+    public static List<Object> withModelCall(Object runCalls, Object callMs, Object gateWaitMs, Object timeoutMs,
+                                             Object promptTokens, Object cachedPromptTokens, Object outputTokens,
+                                             boolean failed) {
         List<Object> calls = new ArrayList<>();
         if (runCalls instanceof List<?> earlier) {
             calls.addAll(earlier);
@@ -494,9 +507,67 @@ public final class PromptRuntimeTelemetrySupport {
         if (timeoutMs instanceof Number number) {
             call.put("timeoutMs", number.longValue());
         }
+        if (promptTokens instanceof Number number) {
+            call.put("promptTokens", number.longValue());
+        }
+        if (cachedPromptTokens instanceof Number number) {
+            call.put("cachedPromptTokens", number.longValue());
+        }
+        if (outputTokens instanceof Number number) {
+            call.put("outputTokens", number.longValue());
+        }
         call.put("failed", failed);
         calls.add(call);
         return List.copyOf(calls);
+    }
+
+    /**
+     * Adds the model calls of the run a layer just finished to the event's calls, after those of the layers before it
+     * and in their order, each naming the layer.
+     */
+    public static void appendModelCalls(Map<String, Object> eventMetadata, String layer, Object runCalls) {
+        appendNamed(eventMetadata, MODEL_CALLS, layer, runCalls);
+    }
+
+    /**
+     * What a list of model calls adds up to; a sum is null when no call of the list reported it.
+     *
+     * @param calls              how many calls were made
+     * @param callMs             how long the provider calls took together
+     * @param promptTokens       the tokens the calls read, the cached ones included
+     * @param cachedPromptTokens those of them the provider served from its cache
+     * @param outputTokens       the tokens the calls wrote
+     */
+    public record ModelCallTotals(int calls, Long callMs, Long promptTokens, Long cachedPromptTokens,
+                                  Long outputTokens) {
+    }
+
+    /** The totals of a list of model calls as {@link #withModelCall} keeps them. */
+    public static ModelCallTotals modelCallTotals(Object modelCalls) {
+        int calls = 0;
+        Long callMs = null;
+        Long promptTokens = null;
+        Long cachedPromptTokens = null;
+        Long outputTokens = null;
+        if (modelCalls instanceof List<?> kept) {
+            for (Object entry : kept) {
+                if (entry instanceof Map<?, ?> call) {
+                    calls++;
+                    callMs = plus(callMs, call.get("callMs"));
+                    promptTokens = plus(promptTokens, call.get("promptTokens"));
+                    cachedPromptTokens = plus(cachedPromptTokens, call.get("cachedPromptTokens"));
+                    outputTokens = plus(outputTokens, call.get("outputTokens"));
+                }
+            }
+        }
+        return new ModelCallTotals(calls, callMs, promptTokens, cachedPromptTokens, outputTokens);
+    }
+
+    private static Long plus(Long sum, Object value) {
+        if (!(value instanceof Number number)) {
+            return sum;
+        }
+        return (sum == null ? 0L : sum) + number.longValue();
     }
 
     /**

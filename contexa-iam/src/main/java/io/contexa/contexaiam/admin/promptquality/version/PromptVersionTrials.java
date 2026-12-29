@@ -428,12 +428,11 @@ public class PromptVersionTrials implements AutoCloseable {
      */
     public static Replayed replayed(SealedDecisionReplayService.Result result, QualityClosingRules rules) {
         Map<String, Object> telemetry = result.telemetry() != null ? result.telemetry() : Map.of();
-        Object tokens = telemetry.get("actualCompletionTokens");
         QualityAction last = PromptQualityMeasurements.finalAction(result,
                 rules != null ? rules : QualityClosingRules.DEFAULTS);
         return new Replayed(result.action(), result.reason(),
                 formatError(result.action(), result.failure(), telemetry), result.elapsedMs(),
-                tokens instanceof Number number && number.intValue() > 0 ? number.intValue() : null, result.failure(),
+                PromptQualityMeasurements.tokens(result), result.failure(),
                 last != null ? last.name() : null);
     }
 

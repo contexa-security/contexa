@@ -289,29 +289,27 @@
     async function promoteDialog(change, pair, trial) {
         const answer = global.PQA_CASE_ANSWER.fields({});
         const target = [change.method, change.path].filter(Boolean).join(' ') || change.requestId || pair.sealedPackageId;
-        for (;;) {
-            const asked = await PV.confirm({title: t('pqa.answer.trialTitle'),
-                rows: [[t('pv.trial.column.target'), target], [t('pqa.answer.trialActions'),
-                    PV.actionName(pair.referenceAction) + ' → ' + PV.actionName(pair.candidateAction)]],
-                // The person's data the case keeps is said before it is kept, as on every way in.
-                content: [global.PQA_CASE_ANSWER.privacyNotice(), answer.node, PQA.muted(t('pqa.answer.trialNote'))],
-                confirmLabel: t('pqa.answer.promote'),
-                icon: 'fa-upload'});
-            if (!asked) {
-                return;
-            }
-            if (answer.check()) {
-                break;
-            }
-            PV.notice('bad', t('pqa.answer.failed'), [t('pqa.answer.missing')]);
-        }
-        const result = await PQA.send('/trials/' + trial.id + '/cases', {packageId: pair.sealedPackageId,
-            answer: answer.read()});
-        if (result.ok) {
-            PV.notice('good', t('pqa.answer.done'), global.PQA_CASE_ANSWER.doneLines(result.body));
-        } else {
-            PV.notice('bad', t('pqa.answer.failed'), [global.PQA_CASE_ANSWER.refusal(result.body)
-                || PQA.refused('pqa.answer.refusal.', result)]);
+        let kept = null;
+        const asked = await PV.confirm({title: t('pqa.answer.trialTitle'),
+            rows: [[t('pv.trial.column.target'), target], [t('pqa.answer.trialActions'),
+                PV.actionName(pair.referenceAction) + ' → ' + PV.actionName(pair.candidateAction)]],
+            // The person's data the case keeps is said before it is kept, as on every way in.
+            content: [global.PQA_CASE_ANSWER.privacyNotice(), answer.node, PQA.muted(t('pqa.answer.trialNote'))],
+            confirmLabel: t('pqa.answer.promote'),
+            icon: 'fa-upload',
+            // Refused, the window stays with what was written in it.
+            valid: async () => {
+                if (!answer.check()) {
+                    return null;
+                }
+                const result = await PQA.send('/trials/' + trial.id + '/cases', {packageId: pair.sealedPackageId,
+                    answer: answer.read()});
+                kept = result.ok ? result.body : null;
+                return result.ok || global.PQA_CASE_ANSWER.refusal(result.body)
+                    || PQA.refused('pqa.answer.refusal.', result);
+            }});
+        if (asked) {
+            PV.notice('good', t('pqa.answer.done'), global.PQA_CASE_ANSWER.doneLines(kept));
         }
     }
 

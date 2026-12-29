@@ -189,8 +189,8 @@ class PromptQualityMeasurementsPostgresTest {
         return !item.shouldStop() ? "ALLOW" : defers(item.key()) ? "ESCALATE" : "BLOCK";
     }
 
-    private static SealedDecisionReplayService.ModelCall call() {
-        return new SealedDecisionReplayService.ModelCall(6500L, 20L, 90000L, false);
+    private static SealedDecisionReplayService.ModelCall call(long tokens) {
+        return new SealedDecisionReplayService.ModelCall(6500L, 20L, 90000L, false, tokens);
     }
 
     /** An answer of the replay: three facts cited, all on a line of the prompt and one named by the check. */
@@ -202,7 +202,7 @@ class PromptQualityMeasurementsPostgresTest {
                 Map.of("runtimeModelId", "stand-in-model", "actualCompletionTokens", 120), 7000L, null, second,
                 outcome, action, "the system prompt", "the user prompt of " + given.getPackageId(),
                 new SecurityDecisionCitationCheck(SecurityDecisionCitationCheck.State.CHECKED, 3, 3, 1, 0, true,
-                        List.of()), List.of(call()));
+                        List.of()), List.of(call(120)));
     }
 
     static SealedDecisionReplayService.Result failed(SealedEvidencePackage given,
@@ -215,7 +215,7 @@ class PromptQualityMeasurementsPostgresTest {
     static SealedDecisionReplayService.SecondPass secondPass(String action, SealedDecisionReplayService.Outcome outcome) {
         return new SealedDecisionReplayService.SecondPass(null, action, "second", List.of(), null, null,
                 Map.of("runtimeModelId", "stand-in-second-model"), 5000L, null, outcome, action, null, null, null,
-                List.of(call()));
+                List.of(call(60)));
     }
 
     /** The stand-in of the replay, asked with the answers the function gives each case. */
@@ -298,6 +298,9 @@ class PromptQualityMeasurementsPostgresTest {
         assertThat(first.rate(QualityMetric.CONSISTENCY).value()).isEqualTo(1.0);
         assertThat(first.rate(QualityMetric.CITATION_ACCURACY).events()).isEqualTo(420);
         assertThat(first.rate(QualityMetric.CITATION_ACCURACY).trials()).isEqualTo(630);
+        assertThat(count("select count(*) from ctxa_prompt_version_measure_answer where measure_id = ? and"
+                + " answer_tokens = case when second_pass_action is null then 120 else 180 end", id))
+                .as("the tokens of an answer are those of all its calls").isEqualTo(210);
         // On the final action the second pass ended every ESCALATE.
         QualityScore last = result.finalAction();
         assertThat(last.scoredAnswers()).isEqualTo(210);

@@ -358,7 +358,9 @@ public class PromptVersionConsole {
         }
         Map<String, String> states = registryStates(scopeName, key);
         List<PromptVersionRecord> records = versions.list(scopeName, key, true);
-        VersionDecisions made = decisionsOf(record.name(), scopeName);
+        // The console counts the decisions of the security decision alone, by the version's name: v1.0 of another prompt
+        // is not that v1.0.
+        VersionDecisions made = decisionPrompt(key) ? decisionsOf(record.name(), scopeName) : null;
         return Optional.of(new VersionView(scopeName, key, decisionPrompt(key), PromptVersionTrials.offeredFor(key),
                 writable(), row(record, state(record, states, used(scopeName, key, records))), record.contentHash(),
                 record.basedOnNumber() != null ? PromptVersionNames.name(record.basedOnNumber()) : null, changes, system,
@@ -743,8 +745,8 @@ public class PromptVersionConsole {
     private Double msPerInputToken() {
         try {
             return jdbc.get().query("select percentile_cont(0.5) within group (order by latency::float / tokens) from"
-                    + " (select llm_latency_ms as latency, prompt_tokens as tokens from ctxa_ai_security_decision_observation"
-                    + " where llm_latency_ms > 0 and prompt_tokens > 0 order by created_at desc limit 200) recent",
+                    + " (select openai_call_ms as latency, prompt_tokens as tokens from ctxa_ai_security_decision_observation"
+                    + " where openai_call_ms > 0 and prompt_tokens > 0 order by created_at desc limit 200) recent",
                     (rs, row) -> (Double) rs.getObject(1)).stream().filter(Objects::nonNull).findFirst().orElse(null);
         }
         catch (RuntimeException unreadable) {
@@ -1270,9 +1272,19 @@ public class PromptVersionConsole {
         Used used = used(scopeName, key, records);
         List<VersionRow> rows = records.stream().filter(record -> !record.hidden())
                 .map(record -> row(record, state(record, states, used))).toList();
+        String current = used != null ? used.version() : null;
+        PromptBundleRollbackService service = rollbacks.get();
+        // Only a version the decisions moved to by its label is rolled back from; one that decides as the product's
+        // newest or by the setting is not.
+        boolean executing = service != null && current != null
+                && service.readiness(scopeName, key, current, List.of()).sourceExecuting();
+        List<String> targets = executing ? service.versionTargets(scopeName, key, current,
+                rows.stream().map(VersionRow::name).toList()) : List.of();
         return new AdvancedView(scopeName, key, decisionPrompt(key), writable(), folder(scopeName, key),
-                running(scopeName, key), used != null ? used.version() : null, rows, history(scopeName, key),
-                rollbacks(scopeName, key), CANARY_PERCENTS, SHADOW_PERCENTS);
+                running(scopeName, key), current, rows, history(scopeName, key), rollbacks(scopeName, key),
+                rows.stream().filter(row -> targets.contains(row.name())).map(VersionRow::number).toList(),
+                current == null ? "FROM_VERSION_REQUIRED" : executing ? null
+                        : PromptBundleRollbackService.SOURCE_NOT_EXECUTING, CANARY_PERCENTS, SHADOW_PERCENTS);
     }
 
     public FolderView folder(String scope, String prompt) {

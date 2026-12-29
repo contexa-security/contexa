@@ -453,55 +453,110 @@
         return result;
     }
 
+    /**
+     * A change written in a window and sent from it: refused, the window stays with what was written and says why; kept,
+     * it closes and the screen goes on.
+     *
+     * @param options the window (PV.confirm)
+     * @param read    what to send, {path, body}; or the reason it cannot be sent, null when the fields say it
+     */
+    async function changeInWindow(options, read, done, after) {
+        let kept = null;
+        const answer = await PV.confirm(Object.assign({rows: []}, options, {valid: async () => {
+            const asked = read();
+            if (!asked || typeof asked.path !== 'string') {
+                return asked;
+            }
+            const result = await PQA.send(asked.path, asked.body);
+            kept = result.body;
+            return result.ok || PQA.refused('pqa.cases.refused.', result);
+        }}));
+        if (answer) {
+            PV.notice('good', done, []);
+            after(kept);
+        }
+    }
+
     /** A case of ours made from another case, its input changed or as it is. */
     async function createDialog(view, sourceKey) {
-        let source = null;
-        if (sourceKey) {
-            try {
-                source = await PQA.get('/' + encodeURIComponent(sourceKey));
-            } catch (error) {
-                PV.notice('bad', m('create.failed'), [ZT.t('pv.ui.loadFailed')]);
-                return;
-            }
+        const first = sourceKey || (view && view.rows[0] ? view.rows[0].key : '');
+        let source;
+        try {
+            source = await PQA.get('/' + encodeURIComponent(first));
+        } catch (error) {
+            PV.notice('bad', m('create.failed'), [ZT.t('pv.ui.loadFailed')]);
+            return;
         }
-        const keys = view ? view.rows.map(row => [row.key, row.name]) : [[sourceKey, source.row.name]];
-        const pick = PQA.select(m('create.source'), keys, sourceKey || (keys[0] ? keys[0][0] : ''));
-        const fields = answerFields(source ? answerOf(source.row, source) : null);
+        const keys = view ? view.rows.map(row => [row.key, row.name]) : [[first, source.row.name]];
+        const pick = PQA.select(m('create.source'), keys, first);
+        let fields = answerFields(answerOf(source.row, source));
         const inputText = el('textarea', {class: 'modern-input zt-textarea pv-text', rows: '10',
             'aria-label': m('create.input'), spellcheck: 'false'});
         const fold = el('details', {class: 'pv-prepared'}, el('summary', {class: 'zt-link', text: m('create.input')}));
-        let loadedFor = null;
-        fold.addEventListener('toggle', async () => {
-            if (fold.open && loadedFor !== pick.value) {
-                loadedFor = pick.value;
-                try {
-                    const kept = await PQA.get('/' + encodeURIComponent(pick.value) + '/input');
+        // The case whose answer and input the window holds; null while the chosen one is read or could not be.
+        let loadedFor = first;
+        let inputFor = null;
+        const loadInput = async () => {
+            const key = pick.value;
+            if (!fold.open || inputFor === key) {
+                return;
+            }
+            inputFor = key;
+            inputText.value = '';
+            inputText.dataset.original = '';
+            try {
+                const kept = await PQA.get('/' + encodeURIComponent(key) + '/input');
+                if (pick.value === key) {
                     inputText.value = JSON.stringify(kept.input, null, 2);
                     inputText.dataset.original = inputText.value;
-                } catch (error) {
-                    inputText.value = '';
                 }
+            } catch (error) {
+                inputFor = null;
+            }
+        };
+        fold.addEventListener('toggle', loadInput);
+        // Another case has another answer and another input: both are read again, so the two never mix.
+        pick.addEventListener('change', async () => {
+            const key = pick.value;
+            loadedFor = null;
+            inputText.value = '';
+            inputText.dataset.original = '';
+            inputFor = null;
+            loadInput();
+            try {
+                const chosen = await PQA.get('/' + encodeURIComponent(key));
+                if (pick.value === key) {
+                    const next = answerFields(answerOf(chosen.row, chosen));
+                    fields.node.replaceWith(next.node);
+                    fields = next;
+                    loadedFor = key;
+                }
+            } catch (error) {
+                // Left unread: confirming says so.
             }
         });
         PV.fold(fold, el('div', {class: 'zt-stack mt-3'}, PQA.muted(m('create.inputNote')), inputText));
-        const answer = await PV.confirm({title: m('create.title'), rows: [], confirmLabel: m('create'), icon: 'fa-plus',
+        await changeInWindow({title: m('create.title'), confirmLabel: m('create'), icon: 'fa-plus',
             content: [el('div', {class: 'flex flex-col gap-3 mb-3'},
                 el('label', {class: 'zt-filter-field'}, el('span', {class: 'zt-filter-name', text: m('create.source')}),
-                    pick), PQA.muted(m('foot')), fields.node, fold)]});
-        if (!answer) {
-            return;
-        }
-        let input = null;
-        if (inputText.value && inputText.value !== inputText.dataset.original) {
-            try {
-                input = JSON.parse(inputText.value);
-            } catch (unreadable) {
-                PV.notice('bad', m('create.failed'), [m('refused.INVALID')]);
-                return;
+                    pick), PQA.muted(m('foot')), fields.node, fold)]}, () => {
+            if (loadedFor !== pick.value) {
+                return ZT.t('pv.ui.loadFailed');
             }
-        }
-        await change('', {sourceKey: pick.value, input, answer: fields.read()}, m('create.failed'), m('create.done'),
-            saved => global.location.assign(PQA.page(PAGES + '/' + encodeURIComponent(saved.key))));
+            if (!fields.check()) {
+                return null;
+            }
+            let input = null;
+            if (inputText.value && inputText.value !== inputText.dataset.original) {
+                try {
+                    input = JSON.parse(inputText.value);
+                } catch (unreadable) {
+                    inputText.setAttribute('aria-invalid', 'true');
+                    return m('create.inputUnreadable', unreadable.message);
+                }
+            }
+            return {path: '', body: {sourceKey: pick.value, input, answer: fields.read()}};
+        }, m('create.done'), saved => global.location.assign(PQA.page(PAGES + '/' + encodeURIComponent(saved.key))));
     }
 
     /** A sealed decision as a case of the operation; the person's data is said before it is kept. */
@@ -509,33 +564,33 @@
         const id = el('input', {type: 'text', class: 'modern-input', maxlength: '128', 'aria-label': m('promote.id'),
             placeholder: m('promote.idHint')});
         const fields = answerFields(null);
-        const answer = await PV.confirm({title: m('promote.title'), rows: [], confirmLabel: m('promote'),
+        await changeInWindow({title: m('promote.title'), confirmLabel: m('promote'),
             icon: 'fa-upload', content: [el('div', {class: 'flex flex-col gap-3 mb-3'},
                 global.PQA_CASE_ANSWER.privacyNotice(),
                 el('label', {class: 'zt-filter-field'}, el('span', {class: 'zt-filter-name', text: m('promote.id')}), id),
-                fields.node)]});
-        if (!answer) {
-            return;
-        }
-        await change('/promote', {packageId: id.value.trim(), answer: fields.read()}, m('promote.failed'),
-            m('promote.done'), saved => global.location.assign(PQA.page(PAGES + '/' + encodeURIComponent(saved.key))));
+                fields.node)]}, () => {
+            const given = id.value.trim();
+            const complete = fields.check();
+            id.setAttribute('aria-invalid', String(!given));
+            return !given ? m('promote.idMissing') : !complete ? null
+                : {path: '/promote', body: {packageId: given, answer: fields.read()}};
+        }, m('promote.done'), saved => global.location.assign(PQA.page(PAGES + '/' + encodeURIComponent(saved.key))));
     }
 
     async function answerDialog(d) {
         const fields = answerFields(answerOf(d.row, d));
-        const answer = await PV.confirm({title: m('answer.title', d.row.name), rows: [], confirmLabel: m('action.answer'),
+        await changeInWindow({title: m('answer.title', d.row.name), confirmLabel: m('action.answer'),
             icon: 'fa-pen', content: [el('div', {class: 'flex flex-col gap-3 mb-3'},
-                d.twoPerson ? PQA.muted(m('answer.note')) : null, fields.node)]});
-        if (!answer) {
-            return;
-        }
-        await change('/' + encodeURIComponent(d.row.key) + '/answer', fields.read(), m('answer.failed'), m('answer.done'),
-            () => drawDetail(d.row.key));
+                d.twoPerson ? PQA.muted(m('answer.note')) : null, fields.node)]},
+        () => fields.check() ? {path: '/' + encodeURIComponent(d.row.key) + '/answer', body: fields.read()} : null,
+        m('answer.done'), () => drawDetail(d.row.key));
     }
 
     async function confirmDialog(row) {
         const answer = await PV.confirm({title: m('confirm.title', row.name), rows: [
             [m('column.answer'), row.allowed.map(action => ZT.t('zt.console.ui.action.' + action)).join(', ')],
+            [m('column.class'), PQA.word('pqa.cases.class.' + row.classification, row.classification)],
+            [m('column.kind'), PQA.word('pqa.cases.kind.' + row.kind, row.kind)],
             [m('column.caseGrade'), m('grade.' + row.grade)], [m('confirm.by'), row.labelledBy || '—']],
         content: [PQA.muted(m('confirm.note'))], confirmLabel: m('action.confirm'), icon: 'fa-user-check'});
         if (!answer) {

@@ -135,7 +135,8 @@ class SealedEvidencePostgresTest {
         assertThat(first.version()).isEqualTo("v1.0");
         assertThat(first.capturedAt()).isEqualTo(T0);
         assertThat(page.rows().get(1).version()).as("the bundle of the governance descriptor").isEqualTo("v0.9");
-        assertThat(page.totals()).isEqualTo(new JdbcPromptInspectionQueries.EvidenceTotals(5, 3, 2, 1, 0, 1));
+        assertThat(page.totals()).isEqualTo(new JdbcPromptInspectionQueries.EvidenceTotals(5, 3, 2, 1, 0, 1, 0, 0));
+        assertThat(page.inspectorVersion()).isEqualTo(PromptInspector.INSPECTOR_VERSION);
         // As the sealed prompt list showed them: the latest result's verdict, its counts, its inspector and time.
         assertThat(page.rows()).extracting(EvidenceRow::verdict).containsExactly("ERROR",
                 JdbcPromptInspectionQueries.NOT_INSPECTED, "INCOMPLETE", "PASS", "FAIL");
@@ -146,6 +147,27 @@ class SealedEvidencePostgresTest {
         assertThat(first.inspectedAt()).isEqualTo(T0.plusSeconds(20_000));
         assertThat(page.rows().get(1).inspectedAt()).isNull();
         assertThat(page.versions()).containsExactly("v0.9", "v1.0", "v2.0");
+    }
+
+    /** Results of an earlier inspector say nothing of this one's: they are counted, the mismatched of them apart. */
+    @Test
+    @DisplayName("The results of an earlier inspector are counted apart until this one inspects again")
+    void theResultsOfAnEarlierInspectorAreCountedApartUntilThisOneInspectsAgain() {
+        jdbc.update("update ctxa_prompt_inspection_result set inspector_version = 'prompt-inspector/1'"
+                + " where package_id in ('e1', 'e2')");
+
+        EvidencePage page = queries.evidence(filter(null, null, null, null, null), 0, 20);
+
+        assertThat(page.totals()).isEqualTo(new JdbcPromptInspectionQueries.EvidenceTotals(5, 3, 2, 1, 0, 1, 2, 1));
+        assertThat(page.rows()).filteredOn(row -> !page.inspectorVersion().equals(row.inspectorVersion()))
+                .extracting(EvidenceRow::packageId).containsExactly("e4", "e2", "e1");
+
+        inspected("e1", PromptInspectionVerdict.PASS, null);
+        inspected("e2", PromptInspectionVerdict.PASS, null);
+
+        assertThat(queries.evidence(filter(null, null, null, null, null), 0, 20).totals())
+                .as("inspected again: the latest result is this inspector's")
+                .isEqualTo(new JdbcPromptInspectionQueries.EvidenceTotals(5, 3, 2, 0, 0, 0, 0, 0));
     }
 
     @Test
