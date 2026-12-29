@@ -466,6 +466,28 @@ class AiSecurityDecisionObservationWriterTest {
                 .doesNotContain("latencyProviderCallMs");
     }
 
+    /** A row stored while the event is still analysed (a timeout) finds the prompt on the event and leaves it out. */
+    @Test
+    @DisplayName("A record keeps the request's description and no prompt of its analysis")
+    void aRecordKeepsTheRequestsDescriptionAndNoPromptOfItsAnalysis() {
+        JdbcOperations jdbcOperations = jdbcOperations();
+        AiSecurityDecisionObservationWriter writer =
+                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, ContexaJsonMappers.mapper());
+        Map<String, Object> metadata = new LinkedHashMap<>(Map.of("requestId", "request-text",
+                PromptRuntimeTelemetrySupport.FIRST_PASS_USER_PROMPT, "=== USER BASELINE (learned) ===",
+                PromptRuntimeTelemetrySupport.LAST_USER_PROMPT, "=== USER BASELINE (learned) === second"));
+        SecurityEvent event = SecurityEvent.builder().eventId("event-text").userId("user-1")
+                .description("GET /documents/{no}/file").metadata(metadata).build();
+
+        writer.recordDecision(event, null, ZeroTrustAction.PENDING_ANALYSIS);
+
+        String stored = String.valueOf(firstInsertArgs(jdbcOperations).get("metadata_json"));
+        assertThat(stored).doesNotContain("USER BASELINE").doesNotContain("UserPrompt")
+                .contains("\"eventDescription\":\"GET /documents/{no}/file\"");
+        // The event keeps its prompt for the analysis that still runs.
+        assertThat(event.getMetadata()).containsKey(PromptRuntimeTelemetrySupport.LAST_USER_PROMPT);
+    }
+
     @Test
     @DisplayName("Missing JDBC should leave the application flow unchanged")
     void recordDecision_withoutJdbc_shouldReturnNull() {

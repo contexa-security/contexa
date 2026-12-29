@@ -44,6 +44,7 @@ import io.contexa.contexacore.utils.InfrastructureErrorDiagnostics;
 import java.time.Duration;
 import java.time.format.DateTimeFormatter;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -193,6 +194,21 @@ public class SecurityDecisionPostProcessor {
             log.error("[SecurityDecisionPostProcessor] Failed to remove a stored record: eventId={}",
                     event.getEventId(), e);
         }
+    }
+
+    /**
+     * Removes the past records of these allowed requests at once, those that wait for a store retry included: an
+     * administrator found the requests to be a breach, so no later decision reads them as the user's own.
+     *
+     * @throws RuntimeException when the store did not remove them
+     */
+    public void removeAllowedRecords(Collection<String> eventIds) {
+        if (unifiedVectorService == null || eventIds == null || eventIds.isEmpty()) {
+            return;
+        }
+        unifiedVectorService.deleteDocuments(eventIds.stream()
+                .map(eventId -> UnifiedVectorService.documentId(VectorDocumentType.BEHAVIOR.getValue(), eventId))
+                .toList());
     }
 
     /**

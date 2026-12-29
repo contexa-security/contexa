@@ -32,6 +32,7 @@ import io.contexa.contexacore.autonomous.event.support.EventTimeZoneRegistrar;
 import io.contexa.contexacore.autonomous.service.AuthorizationDenialRecorder;
 import io.contexa.contexacore.autonomous.service.UnanalysedRequestRecorder;
 import io.contexa.contexacore.autonomous.service.LearningPromotionService;
+import io.contexa.contexacore.autonomous.service.RecordedDecisionLearning;
 import io.contexa.contexacore.autonomous.service.LearningStoreRejectionPolicy;
 import io.contexa.contexacore.autonomous.service.VerificationLearningService;
 import io.contexa.autoconfigure.core.infra.StandaloneEnforcementStateWarning;
@@ -1017,6 +1018,23 @@ public class CoreAutonomousAutoConfiguration {
         UnifiedVectorService vectors = unifiedVectorService.getIfAvailable();
         service.setPastRecordQuery(vectors != null ? vectors.pastRecordQuery() : null);
         return service;
+    }
+
+    /** Changes what a recorded decision taught once an administrator finds it wrong. */
+    @Bean(name = "contexaRecordedDecisionLearning")
+    @ConditionalOnMissingBean
+    public RecordedDecisionLearning recordedDecisionLearning(
+            SecurityContextDataStore securityContextDataStore,
+            ObjectProvider<BaselineLearningService> baselineLearningService,
+            ObjectProvider<SecurityDecisionPostProcessor> postProcessor,
+            ObjectProvider<ProtectableWorkProfileCollector> protectableWorkProfileCollector,
+            ObjectProvider<RoleScopeCollector> roleScopeCollector,
+            ObjectProvider<SecurityLearningService> securityLearningService,
+            ObjectProvider<VerificationLearningService> verificationLearningService) {
+        return new RecordedDecisionLearning(securityContextDataStore, baselineLearningService.getIfAvailable(),
+                postProcessor.getIfAvailable(), protectableWorkProfileCollector.getIfAvailable(),
+                roleScopeCollector.getIfAvailable(), securityLearningService.getIfAvailable(),
+                verificationLearningService.getIfAvailable());
     }
 
     /**

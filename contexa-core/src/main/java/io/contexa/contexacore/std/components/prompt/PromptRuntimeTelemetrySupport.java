@@ -329,6 +329,12 @@ public final class PromptRuntimeTelemetrySupport {
     public static final String FIRST_PASS_USER_PROMPT = "firstPassUserPrompt";
 
     /**
+     * The event metadata key of the last user prompt drawn for the event; the decision record names the facts a reason
+     * cites from it, and the cold path drops it with the first one, so no prompt text is stored with the event.
+     */
+    public static final String LAST_USER_PROMPT = "lastUserPrompt";
+
+    /**
      * The event metadata key of the reason codes the first pass's model gave; a Layer2 second pass that keeps
      * the first verdict without a model call keeps them, and the cold path drops them once the analysis ends.
      */
@@ -514,6 +520,11 @@ public final class PromptRuntimeTelemetrySupport {
     }
 
     private PromptRuntimeTelemetrySupport() {
+    }
+
+    /** The event metadata keys that live only while the event is analysed; no record of the event keeps them. */
+    public static List<String> analysisOnlyKeys() {
+        return List.of(FIRST_PASS_USER_PROMPT, LAST_USER_PROMPT, FIRST_PASS_REASON_CODES, FIRST_PASS_HYPOTHESES);
     }
 
     public static List<String> modelOutputTextKeys() {

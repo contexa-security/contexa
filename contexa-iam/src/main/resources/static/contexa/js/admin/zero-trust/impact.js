@@ -24,6 +24,8 @@
     const NIGHT = ['0', '5'];
     const BURDEN = ['0', '1', '2', '3', '4+'];
 
+    /** The mode whose decisions the screen counts. */
+    let counted = null;
     let shadow = false;
     let decided = 0;
     let charts = [];
@@ -57,7 +59,8 @@
     }
 
     function decisions(params) {
-        return ZT.consoleLink('/decisions', params);
+        // The screen counts the decisions of one mode, so a number opens the decisions of that mode.
+        return ZT.consoleLink('/decisions', Object.assign({mode: counted}, params));
     }
 
     /** "—" and why: no decision in the period, or none of the kind the card counts. */
@@ -322,7 +325,8 @@
 
     function render(content, value) {
         const header = value.header || {};
-        shadow = header.mode === 'SHADOW';
+        counted = header.countedMode || null;
+        shadow = (counted || header.mode) === 'SHADOW';
         decided = header.decisions || 0;
         drawn.forEach(chart => chart && chart.destroy());
         drawn = [];

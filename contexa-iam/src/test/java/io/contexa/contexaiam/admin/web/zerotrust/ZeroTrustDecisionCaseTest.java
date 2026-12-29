@@ -94,16 +94,17 @@ class ZeroTrustDecisionCaseTest {
         DecisionDetail detail = detail("req-1");
         when(records.detail(eq("obs-1"), any())).thenReturn(detail);
         when(records.confirmBreach("req-1", "found in the audit", "admin")).thenReturn(new BreachConfirmed("outcome-1",
-                "obs-1", "req-1", false));
+                "obs-1", "req-1", false, 3, true));
 
         mvc.perform(post(BREACH).principal(admin).contentType("application/json")
                         .content("{\"note\":\"found in the audit\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.outcomeId").value("outcome-1"))
-                .andExpect(jsonPath("$.already").value(false));
+                .andExpect(jsonPath("$.already").value(false)).andExpect(jsonPath("$.reversed").value(3))
+                .andExpect(jsonPath("$.learningReversed").value(true));
 
         when(records.confirmBreach(eq("req-1"), isNull(), eq("admin"))).thenReturn(new BreachConfirmed("outcome-1",
-                "obs-1", "req-1", true));
+                "obs-1", "req-1", true, 0, true));
         mvc.perform(post(BREACH).principal(admin).contentType("application/json").content("{}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.already").value(true));
     }
@@ -156,9 +157,9 @@ class ZeroTrustDecisionCaseTest {
         String template = new ClassPathResource("templates/contexa/admin/zero-trust/decision.html")
                 .getContentAsString(StandardCharsets.UTF_8);
         assertThat(template).contains("id=\"pqa-confirm-overlay\"")
-                .contains("/contexa/js/admin/prompt-quality/pqa-parts.js?v=20261122-s3")
+                .contains("/contexa/js/admin/prompt-quality/pqa-parts.js?v=20261229-m2")
                 .contains("/contexa/js/admin/prompt-quality/case-answer.js?v=20261123-sup3")
-                .contains("/contexa/js/admin/zero-trust/decision.js?v=20261229-m1");
+                .contains("/contexa/js/admin/zero-trust/decision.js?v=20261229-m2");
         assertThat(template.indexOf("case-answer.js")).isLessThan(template.indexOf("decision.js"));
     }
 

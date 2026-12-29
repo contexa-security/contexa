@@ -17,9 +17,11 @@ package io.contexa.contexaiam.admin.web.zerotrust;
 
 import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.json.JsonNodeValues;
+import io.contexa.contexacommon.store.ContexaStores;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
+import io.contexa.contexacore.autonomous.audit.UndecidedCallsAudit;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContractV4;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.MetricValue;
@@ -42,7 +44,9 @@ import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Header;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.HourPoint;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Impact;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.ImpactCard;
+import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.ListedDecisions;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.ModeChange;
+import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.ModeDecisions;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Operations;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.OutcomeSection;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Overview;
@@ -66,12 +70,14 @@ import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Previous;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.UnknownFact;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.WouldHave;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
+import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustHourlyStats;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionChange;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.PeriodRate;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionPeriod;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionDecisions;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionRate;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleReader.DayRow;
+import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleReader.ItemDay;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleReader.ItemRow;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleReader.LatencyRow;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleReader.StatsRow;
@@ -93,6 +99,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -101,8 +108,9 @@ import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 
 /**
- * The numbers of the Zero Trust console's screens. A decision is a first attempt that
- * reached an action; a technical failure is a "no decision"; SHADOW's numbers are what ENFORCE would have done. Every
+ * The numbers of the Zero Trust console's screens. A decision is a first attempt that reached an action, or the model's
+ * answer to a request asked again after the model failed; a technical failure is a "no decision"; SHADOW's numbers are
+ * what ENFORCE would have done, so a screen counts the decisions of one mode and says how many it leaves out. Every
  * number is read from the hourly tables, and a number without data says why instead of showing 0.
  */
 @Slf4j
@@ -114,6 +122,9 @@ public class ZeroTrustConsoleService {
     static final String SHADOW = "SHADOW";
     static final String ENFORCE = "ENFORCE";
     private static final int TOP = 10;
+    /** The failures of 24 hours a warning needs at least, and how many times those of the day before. */
+    private static final int FAILURES_AT_LEAST = 10;
+    private static final int FAILURES_RISEN_BY = 3;
     /** The unit of the release median: the index of its release time bucket ({@code zt.console.ui.releaseBucket.n}). */
     static final String RELEASE_BUCKET = "RELEASE_BUCKET";
 
@@ -124,6 +135,7 @@ public class ZeroTrustConsoleService {
     private final Supplier<SecurityPlaneAgent> agent;
     private final boolean standalone;
     private final Clock clock;
+    private Supplier<ContexaStores> stores = () -> null;
 
     public ZeroTrustConsoleService(Supplier<JdbcOperations> jdbc, SecurityZeroTrustProperties properties,
                                    MessageSource messages, ObjectMapper objectMapper, Supplier<SecurityPlaneAgent> agent,
@@ -135,6 +147,11 @@ public class ZeroTrustConsoleService {
         this.agent = agent != null ? agent : () -> null;
         this.standalone = standalone;
         this.clock = clock != null ? clock : Clock.systemDefaultZone();
+    }
+
+    /** The stores the node's requests read, whose outage the screens show; without them none is shown. */
+    public void setStores(Supplier<ContexaStores> stores) {
+        this.stores = stores != null ? stores : () -> null;
     }
 
     ZeroTrustConsoleRange range(String period, String from, String to) {
@@ -161,21 +178,65 @@ public class ZeroTrustConsoleService {
     /**
      * The users the period challenged at least {@code atLeast} times, the most challenged first (a tie by name), at
      * most {@code limit}, each with the latest hour of a challenge; read from the hourly table the impact screen ranks
-     * its users from.
+     * its users from, by the decisions of the mode that screen counts.
      */
     public List<UserChallenges> challengedAtLeast(String period, long atLeast, int limit) {
-        return reader.challengedAtLeast(range(period, null, null), atLeast, limit);
+        ZeroTrustConsoleRange range = range(period, null, null);
+        return reader.challengedAtLeast(range, countedMode(reader.stats(range, null)), atLeast, limit);
+    }
+
+    // ----- the mode a screen counts -----
+
+    private String modeInEffect() {
+        return properties.getMode() != null ? properties.getMode().name() : null;
+    }
+
+    /**
+     * The mode whose decisions a screen counts. SHADOW stops nothing and ENFORCE does, so their numbers are never added
+     * up: the mode in effect is counted, and while no decision is made the mode that decided last in the period. Null
+     * for a period without a decision whose mode is known.
+     */
+    String countedMode(List<StatsRow> rows) {
+        String mode = modeInEffect();
+        if (ENFORCE.equals(mode) || SHADOW.equals(mode)) {
+            return mode;
+        }
+        return rows.stream().filter(row -> row.last() != null && row.mode() != null && !row.mode().isBlank())
+                .max(Comparator.comparing(StatsRow::last)).map(StatsRow::mode).orElse(null);
+    }
+
+    static List<StatsRow> ofMode(List<StatsRow> rows, String mode) {
+        return mode == null ? rows : rows.stream().filter(row -> mode.equals(row.mode())).toList();
+    }
+
+    /** The decisions of the modes a screen does not count, so what it leaves out is said beside its numbers. */
+    private static List<ModeDecisions> otherModes(List<StatsRow> all, String counted) {
+        if (counted == null) {
+            return List.of();
+        }
+        Map<String, long[]> others = new TreeMap<>();
+        for (StatsRow row : all) {
+            if (row.decision() && !counted.equals(row.mode())) {
+                long[] other = others.computeIfAbsent(blankAsNone(row.mode()), ignored -> new long[2]);
+                other[0] += row.decisions();
+                other[1] += STOPPED.contains(row.action()) ? row.decisions() : 0;
+            }
+        }
+        return others.entrySet().stream()
+                .map(other -> new ModeDecisions(other.getKey(), other.getValue()[0], other.getValue()[1])).toList();
     }
 
     // ----- the band above every screen -----
 
-    Header header(ZeroTrustConsoleRange range, String tenant, List<StatsRow> rows) {
-        return header(range, tenant, rows, null);
-    }
-
-    /** The band of a screen that reads the decisions of one mode, their rows given; every mode's for null. */
-    private Header header(ZeroTrustConsoleRange range, String tenant, List<StatsRow> rows, String decidedIn) {
-        String mode = properties.getMode() != null ? properties.getMode().name() : null;
+    /**
+     * The band of a screen that counts the decisions of one mode.
+     *
+     * @param all     the period's rows of every mode
+     * @param counted the mode counted, null for every mode
+     */
+    private Header header(ZeroTrustConsoleRange range, String tenant, List<StatsRow> all, String counted) {
+        List<StatsRow> rows = ofMode(all, counted);
+        String mode = modeInEffect();
         Instant since = modeSince(mode);
         Map<String, Long> bundles = new LinkedHashMap<>();
         Map<String, Long> models = new LinkedHashMap<>();
@@ -186,8 +247,8 @@ public class ZeroTrustConsoleService {
             }
         }
         return new Header(range.period(), mode, since != null ? since.toString() : null, decisions(rows),
-                reader.distinct(range, tenant, decidedIn, "USER", null), ZeroTrustConsoleMetrics.shares(bundles),
-                ZeroTrustConsoleMetrics.shares(models), standalone, tenant);
+                reader.distinct(range, tenant, counted, "USER", null), ZeroTrustConsoleMetrics.shares(bundles),
+                ZeroTrustConsoleMetrics.shares(models), standalone, tenant, counted, otherModes(all, counted));
     }
 
     /** Since when the mode in effect has been in effect: the operator's change to it, else its first decision. */
@@ -210,18 +271,21 @@ public class ZeroTrustConsoleService {
     private Overview overviewOf(String period, String from, String to, String tenant, Locale locale) {
         ZeroTrustConsoleRange range = range(period, from, to);
         ZeroTrustConsoleMetrics metrics = new ZeroTrustConsoleMetrics(messages, locale);
-        List<StatsRow> rows = reader.stats(range, tenant);
+        List<StatsRow> all = reader.stats(range, tenant);
+        String counted = countedMode(all);
+        List<StatsRow> rows = ofMode(all, counted);
         long decisions = decisions(rows);
         long stopped = sum(rows, r -> STOPPED.contains(r.action()), StatsRow::decisions);
         long challenges = sum(rows, r -> "CHALLENGE".equals(r.action()), StatsRow::decisions);
         long passed = sum(rows, r -> "CHALLENGE".equals(r.action()), StatsRow::passed);
         long blocks = sum(rows, r -> "BLOCK".equals(r.action()), StatsRow::decisions);
         long released = sum(rows, r -> "BLOCK".equals(r.action()), StatsRow::released);
-        long users = reader.distinct(range, tenant, null, "USER", null);
+        long users = reader.distinct(range, tenant, counted, "USER", null);
 
         OverviewSummary summary = new OverviewSummary(decisions, stopped,
                 decisions == 0 ? null : (double) stopped / decisions, challenges, passed, blocks, released);
-        CoverageCard coverage = coverage(range, tenant, rows, metrics);
+        // The coverage is of the protected calls, which the nodes count over every mode.
+        CoverageCard coverage = coverage(range, tenant, all, metrics);
         Map<String, Long> byAction = new LinkedHashMap<>();
         for (String action : STOPPED) {
             byAction.put(action, sum(rows, r -> action.equals(r.action()), StatsRow::decisions));
@@ -231,7 +295,7 @@ public class ZeroTrustConsoleService {
         StoppedCard stoppedCard = new StoppedCard(metrics.ratio("stopped", stopped, decisions,
                 ZeroTrustConsoleMetrics.NO_DECISIONS), ZeroTrustConsoleMetrics.sharesOf(byAction, stopped),
                 metrics.ratio("stoppedBeforeResponse", beforeResponse, stopped, ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR));
-        LatencyRow wait = latency(range, tenant, null).get("USER_WAIT");
+        LatencyRow wait = latency(range, tenant, counted).get("USER_WAIT");
         ImpactCard impact = new ImpactCard(
                 metrics.value("challengesPerUserWeek", users == 0 ? null : challenges / (double) users / range.weeks(),
                         "PER_USER_WEEK", ZeroTrustConsoleMetrics.NO_DECISIONS),
@@ -248,9 +312,18 @@ public class ZeroTrustConsoleService {
                         ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR),
                 metrics.ratio("modelLess", sum(rows, r -> r.decision() && "MODEL_LESS".equals(r.source()),
                         StatsRow::decisions), decisions, ZeroTrustConsoleMetrics.NO_DECISIONS));
-        List<Share> reasonGroups = reasonGroups(range, tenant, null);
-        return new Overview(header(range, tenant, rows), summary, coverage, stoppedCard, impact, trust,
-                trend(range, tenant), reasonGroups, alerts(range, tenant, rows, metrics), previous(range, tenant, metrics));
+        List<Share> reasonGroups = reasonGroups(range, tenant, counted);
+        return new Overview(header(range, tenant, all, counted), summary, coverage, stoppedCard, impact, trust,
+                trend(range, tenant, counted), reasonGroups, alerts(range, tenant, rows, counted, metrics),
+                previous(range, tenant, counted, metrics), listed(all));
+    }
+
+    private static ListedDecisions listed(List<StatsRow> all) {
+        Map<String, Long> byAction = new LinkedHashMap<>();
+        for (StatsRow row : all) {
+            byAction.merge(row.action(), row.decisions(), Long::sum);
+        }
+        return new ListedDecisions(decisions(all), byAction);
     }
 
     /**
@@ -258,24 +331,25 @@ public class ZeroTrustConsoleService {
      * it changed. Read from the same hourly tables, which count whole hours from the hour a period starts in, so the
      * period before ends where that hour starts: an hour is counted in one of the two periods, never in both.
      */
-    Previous previous(ZeroTrustConsoleRange range, String tenant, ZeroTrustConsoleMetrics metrics) {
+    Previous previous(ZeroTrustConsoleRange range, String tenant, String counted, ZeroTrustConsoleMetrics metrics) {
         Duration length = Duration.between(range.from(), range.to());
         Instant end = range.fromHour().toInstant();
         ZeroTrustConsoleRange before = new ZeroTrustConsoleRange(range.key(), end.minus(length), end);
-        List<StatsRow> rows = reader.stats(before, tenant);
+        List<StatsRow> all = reader.stats(before, tenant);
+        List<StatsRow> rows = ofMode(all, counted);
         long decisions = decisions(rows);
         long stopped = sum(rows, r -> STOPPED.contains(r.action()), StatsRow::decisions);
         long challenges = sum(rows, r -> "CHALLENGE".equals(r.action()), StatsRow::decisions);
         long passed = sum(rows, r -> "CHALLENGE".equals(r.action()), StatsRow::passed);
         long model = sum(rows, r -> r.decision() && "MODEL".equals(r.source()), StatsRow::decisions);
-        Double coverage = coverage(before, tenant, rows, metrics).coverage().value();
+        Double coverage = coverage(before, tenant, all, metrics).coverage().value();
         return new Previous(before.period(), coverage, decisions == 0 ? null : (double) stopped / decisions,
                 challenges == 0 ? null : (double) passed / challenges, decisions == 0 ? null : (double) model / decisions);
     }
 
     /**
      * The protected calls that a decision answered, new or still valid. The coverage counts are
-     * the nodes' over every tenant, so a tenant's coverage is not shown.
+     * the nodes' over every tenant and mode, so the rows are of every mode and a tenant's coverage is not shown.
      */
     CoverageCard coverage(ZeroTrustConsoleRange range, String tenant, List<StatsRow> rows,
                           ZeroTrustConsoleMetrics metrics) {
@@ -305,14 +379,27 @@ public class ZeroTrustConsoleService {
                 metrics.count("noDecision", noDecision), ZeroTrustConsoleMetrics.shares(reasons));
     }
 
-    List<DayPoint> trend(ZeroTrustConsoleRange range, String tenant) {
-        return trend(range, tenant, null);
+    /**
+     * The days of the period by the decisions of the mode counted (every mode's for null), each with the day's coverage,
+     * whose counts are of every mode.
+     */
+    List<DayPoint> trend(ZeroTrustConsoleRange range, String tenant, String counted) {
+        return trend(range, tenant, counted, reader.days(range, tenant, null),
+                tenant == null ? reader.coverageDays(range) : Map.of());
     }
 
-    List<DayPoint> trend(ZeroTrustConsoleRange range, String tenant, String mode) {
+    private List<DayPoint> trend(ZeroTrustConsoleRange range, String tenant, String counted, List<DayRow> rows,
+                                 Map<LocalDate, Map<String, Long>> coverage) {
         Map<LocalDate, long[]> days = new TreeMap<>();
-        for (DayRow row : reader.days(range, tenant, mode)) {
+        for (DayRow row : rows) {
             long[] day = days.computeIfAbsent(row.day(), ignored -> new long[13]);
+            if (!NO_DECISION.equals(row.action())) {
+                // The part of the coverage the day's decisions are, of every mode as the coverage is
+                day[12] += row.protectedDecisions();
+            }
+            if (counted != null && !counted.equals(row.mode())) {
+                continue;
+            }
             switch (row.action()) {
                 case "ALLOW" -> day[0] += row.decisions();
                 case "CHALLENGE" -> day[1] += row.decisions();
@@ -334,13 +421,10 @@ public class ZeroTrustConsoleService {
                 }
                 day[10] += row.passed();
                 day[11] += row.tokens();
-                day[12] += row.protectedDecisions();
             }
         }
-        // The coverage counts are the nodes' over every tenant, and SHADOW's decisions are no coverage of their own.
-        Map<LocalDate, Map<String, Long>> coverage = tenant == null && mode == null ? reader.coverageDays(range) : Map.of();
         // The daily p95 is of the decisions of the mode the other values of the day count.
-        Map<LocalDate, long[]> latency = reader.latencyDays(range, tenant, mode, "TOTAL");
+        Map<LocalDate, long[]> latency = reader.latencyDays(range, tenant, counted, "TOTAL");
         List<DayPoint> points = new ArrayList<>();
         days.forEach((day, n) -> {
             Map<String, Long> counts = coverage.get(day);
@@ -358,9 +442,9 @@ public class ZeroTrustConsoleService {
      * The stopped decisions whose model gave a reason code, the base the main reasons are shares
      * of (a bundle that gives none, v19, is left out of them).
      */
-    long reasoned(ZeroTrustConsoleRange range, String tenant) {
+    long reasoned(ZeroTrustConsoleRange range, String tenant, String mode) {
         long total = 0;
-        for (ItemRow row : reader.items(range, tenant, null, "FIRST_REASON")) {
+        for (ItemRow row : reader.items(range, tenant, mode, "FIRST_REASON")) {
             if (STOPPED.contains(row.detail())) {
                 total += row.counted();
             }
@@ -383,8 +467,13 @@ public class ZeroTrustConsoleService {
      * The overview's warnings: each is a rule on the period's numbers, with its definition in the
      * messages and the decision list it opens.
      */
-    List<Alert> alerts(ZeroTrustConsoleRange range, String tenant, List<StatsRow> rows, ZeroTrustConsoleMetrics metrics) {
+    List<Alert> alerts(ZeroTrustConsoleRange range, String tenant, List<StatsRow> rows, String counted,
+                       ZeroTrustConsoleMetrics metrics) {
         List<Alert> alerts = new ArrayList<>();
+        storeAlert(metrics).ifPresent(alerts::add);
+        failureAlert(tenant, metrics).ifPresent(alerts::add);
+        // A warning opens the list of what it counted: the decisions of the mode the screen counts.
+        String ofMode = counted == null ? "" : "&mode=" + counted;
         // Each block counted once when no administrator released, kept or evaluated it, a
         // request to be unblocked or not; the list it opens holds the same decisions.
         long unreviewed = sum(rows, r -> "BLOCK".equals(r.action()), StatsRow::unreviewedBlocks);
@@ -392,26 +481,7 @@ public class ZeroTrustConsoleService {
             alerts.add(new Alert("unreviewedBlocks", "WARN",
                     metrics.message("zt.console.alert.unreviewedBlocks", unreviewed + " blocks no administrator has "
                             + "reviewed", unreviewed), "/contexa/admin/zero-trust/decisions?action=BLOCK&outcome="
-                    + ZeroTrustDecisionRecords.UNREVIEWED));
-        }
-        ZeroTrustConsoleRange today = new ZeroTrustConsoleRange("day", clock.instant().minus(Duration.ofHours(24)),
-                clock.instant());
-        ZeroTrustConsoleRange yesterday = new ZeroTrustConsoleRange("day", today.from().minus(Duration.ofHours(24)),
-                today.from());
-        List<StatsRow> todayRows = reader.stats(today, tenant);
-        long modelLessToday = sum(todayRows, r -> r.decision() && "MODEL_LESS".equals(r.source()), StatsRow::decisions);
-        long modelLessYesterday = sum(reader.stats(yesterday, tenant),
-                r -> r.decision() && "MODEL_LESS".equals(r.source()), StatsRow::decisions);
-        if (modelLessToday >= 10 && modelLessToday >= 3 * Math.max(1, modelLessYesterday)) {
-            // The rise names its main cause (the model timed out, its answer had no usable form, ...).
-            String cause = group(todayRows, r -> r.decision() && "MODEL_LESS".equals(r.source()), StatsRow::cause)
-                    .entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("NONE");
-            String causeText = metrics.message("zt.console.ui.trust.cause." + cause,
-                    metrics.message("zt.console.ui.operations.cause." + cause, cause));
-            alerts.add(new Alert("modelLessRising", "WARN",
-                    metrics.message("zt.console.alert.modelLessRising", "Decisions set without the model rose to "
-                            + modelLessToday + " in 24 hours", modelLessToday, modelLessYesterday, causeText),
-                    "/contexa/admin/zero-trust/decisions?period=day&source=MODEL_LESS"));
+                    + ZeroTrustDecisionRecords.UNREVIEWED + ofMode));
         }
         long decisions = decisions(rows);
         long established = sum(rows, StatsRow::decision, StatsRow::established);
@@ -421,9 +491,10 @@ public class ZeroTrustConsoleService {
                     metrics.message("zt.console.alert.baselineNotEstablished", share
                             + "% of decisions without an established baseline", share),
                     // A warning opens the decision list it counts.
-                    "/contexa/admin/zero-trust/decisions?baseline=" + ZeroTrustDecisionRecords.BASELINE_NOT_ESTABLISHED));
+                    "/contexa/admin/zero-trust/decisions?baseline=" + ZeroTrustDecisionRecords.BASELINE_NOT_ESTABLISHED
+                            + ofMode));
         }
-        List<ItemRow> unknown = reader.top(range, tenant, null, "UNKNOWN_FACT", List.of("NOT_INTEGRATED"), 1);
+        List<ItemRow> unknown = reader.top(range, tenant, counted, "UNKNOWN_FACT", List.of("NOT_INTEGRATED"), 1);
         if (!unknown.isEmpty() && unknown.get(0).counted() > 0) {
             String fact = unknown.get(0).item();
             String factName = metrics.message("zt.console.fact." + fact, fact);
@@ -433,6 +504,102 @@ public class ZeroTrustConsoleService {
                     "/contexa/admin/zero-trust/trust"));
         }
         return alerts;
+    }
+
+    /**
+     * The requests the model did not decide in the last 24 hours, of every mode: those left without a decision, those
+     * the product decided without the model, and those asked again in vain. An outage shows in all three, by how long the
+     * model took to fail. It is warned of when they rose, and for as long as they are more than the share of failures
+     * the adoption criteria accept, so an outage that lasts longer than a day does not fall silent.
+     */
+    private Optional<Alert> failureAlert(String tenant, ZeroTrustConsoleMetrics metrics) {
+        Instant now = clock.instant();
+        ZeroTrustConsoleRange today = new ZeroTrustConsoleRange("day", now.minus(Duration.ofHours(24)), now);
+        ZeroTrustConsoleRange yesterday = new ZeroTrustConsoleRange("day", today.from().minus(Duration.ofHours(24)),
+                today.from());
+        Failures failures = failures(today, tenant);
+        long before = failures(yesterday, tenant).total();
+        boolean risen = failures.total() >= FAILURES_RISEN_BY * Math.max(1, before);
+        if (failures.total() < FAILURES_AT_LEAST || !risen
+                && failures.ratio() <= properties.getConsole().getAdoption().getMaxModelLessRatio()) {
+            return Optional.empty();
+        }
+        String cause = failures.causes().entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey)
+                .orElse("NONE");
+        String causeText = metrics.message("zt.console.ui.trust.cause." + cause,
+                metrics.message("zt.console.ui.operations.cause." + cause, cause));
+        return Optional.of(new Alert("decisionFailures", "WARN",
+                metrics.message("zt.console.alert.decisionFailures", failures.total() + " failures to decide in the last "
+                                + "24 hours", failures.total(), failures.undecided(), failures.modelLess(),
+                        failures.askedAgain(), before, causeText),
+                "/contexa/admin/zero-trust/decisions?period=day&action=FAILED"));
+    }
+
+    /**
+     * What the model did not decide in a period.
+     *
+     * @param undecided  the requests a technical failure left without a decision
+     * @param modelLess  the decisions made without the model
+     * @param askedAgain the times such a request was asked again in vain
+     * @param decided    every decision, those without the model among them
+     */
+    private record Failures(long undecided, long modelLess, long askedAgain, long decided, Map<String, Long> causes) {
+
+        long total() {
+            return undecided + modelLess + askedAgain;
+        }
+
+        /** The failures as a share of every attempt. */
+        double ratio() {
+            long attempts = undecided + askedAgain + decided;
+            return attempts == 0 ? 0 : (double) total() / attempts;
+        }
+    }
+
+    private Failures failures(ZeroTrustConsoleRange range, String tenant) {
+        List<StatsRow> rows = reader.stats(range, tenant);
+        Map<String, Long> causes = group(rows, r -> !r.decision() || "MODEL_LESS".equals(r.source()), StatsRow::cause);
+        long askedAgain = 0;
+        for (ItemRow row : reader.items(range, tenant, null, ZeroTrustHourlyStats.ASKED_AGAIN_FAILED)) {
+            askedAgain += row.counted();
+            causes.merge(blankAsNone(row.item()), row.counted(), Long::sum);
+        }
+        return new Failures(sum(rows, r -> !r.decision(), StatsRow::decisions),
+                sum(rows, r -> r.decision() && "MODEL_LESS".equals(r.source()), StatsRow::decisions), askedAgain,
+                decisions(rows), causes);
+    }
+
+    /**
+     * A store the requests are decided with that does not answer, or did not in the last 24 hours: the protected calls
+     * went on without a decision, which no number of the decisions can show.
+     */
+    private Optional<Alert> storeAlert(ZeroTrustConsoleMetrics metrics) {
+        long undecided = undecidedCalls(clock.instant().minus(Duration.ofHours(24)));
+        if (stateStoreDown()) {
+            return Optional.of(new Alert("storeDown", "BAD", metrics.message("zt.console.alert.storeDown",
+                    "Redis does not answer: protected calls go on without a decision", undecided),
+                    "/contexa/admin/zero-trust/operations"));
+        }
+        return undecided == 0 ? Optional.empty() : Optional.of(new Alert("storeWasDown", "WARN",
+                metrics.message("zt.console.alert.storeWasDown", undecided + " protected calls went on without a decision "
+                        + "while a store did not answer", undecided), "/contexa/admin/zero-trust/operations"));
+    }
+
+    private boolean stateStoreDown() {
+        ContexaStores used = stores.get();
+        return !standalone && used != null && used.redis().isDown();
+    }
+
+    private long undecidedCalls(Instant since) {
+        long calls = 0;
+        for (String details : reader.undecidedCalls(since)) {
+            try {
+                calls += objectMapper.readTree(details).path(UndecidedCallsAudit.CALLS).asLong();
+            } catch (Exception unreadable) {
+                log.error("[ZeroTrustConsole] A record of the calls without a decision could not be read", unreadable);
+            }
+        }
+        return calls;
     }
 
     // ----- threats and business impact -----
@@ -445,7 +612,9 @@ public class ZeroTrustConsoleService {
     private Impact impactOf(String period, String from, String to, String tenant, Locale locale) {
         ZeroTrustConsoleRange range = range(period, from, to);
         ZeroTrustConsoleMetrics metrics = new ZeroTrustConsoleMetrics(messages, locale);
-        List<StatsRow> rows = reader.stats(range, tenant);
+        List<StatsRow> all = reader.stats(range, tenant);
+        String counted = countedMode(all);
+        List<StatsRow> rows = ofMode(all, counted);
         long stopped = sum(rows, r -> STOPPED.contains(r.action()), StatsRow::decisions);
         Map<String, Long> byAction = new LinkedHashMap<>();
         for (String action : STOPPED) {
@@ -459,8 +628,8 @@ public class ZeroTrustConsoleService {
         StoppedSide stoppedSide = new StoppedSide(stopped, ZeroTrustConsoleMetrics.sharesOf(byAction, stopped),
                 ZeroTrustConsoleMetrics.sharesOf(timing, stopped), explained,
                 ZeroTrustConsoleMetrics.sharesOf(hypotheses, explained), ZeroTrustConsoleMetrics.sharesOf(classes, stopped),
-                ranked(range, tenant, "FIRST_REASON", STOPPED), ranked(range, tenant, "RESOURCE", STOPPED),
-                ranked(range, tenant, "USER", STOPPED), reasoned(range, tenant));
+                ranked(range, tenant, counted, "FIRST_REASON", STOPPED), ranked(range, tenant, counted, "RESOURCE", STOPPED),
+                ranked(range, tenant, counted, "USER", STOPPED), reasoned(range, tenant, counted));
 
         long challenges = byAction.get("CHALLENGE");
         long passed = sum(rows, r -> "CHALLENGE".equals(r.action()), StatsRow::passed);
@@ -490,17 +659,17 @@ public class ZeroTrustConsoleService {
         BlockOutcome blockOutcome = new BlockOutcome(blocks, released, kept, metrics.bucket("releaseMedian",
                 ZeroTrustConsoleMetrics.bucketOf(releases, 0.5), releasedCounted, RELEASE_BUCKET,
                 ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR));
-        LatencyRow wait = latency(range, tenant, null).get("USER_WAIT");
-        List<Double> burden = burden(range, tenant, null);
+        LatencyRow wait = latency(range, tenant, counted).get("USER_WAIT");
+        List<Double> burden = burden(range, tenant, counted);
         CostSide cost = new CostSide(funnel, userWait(metrics, "userWaitP50", wait, 0.5),
                 userWait(metrics, "userWaitP95", wait, 0.95), byAction.get("ESCALATE"), blockOutcome,
                 metrics.value("burdenMedianPerWeek", ZeroTrustConsoleMetrics.percentileOf(burden, 0.5), "PER_USER_WEEK",
                         ZeroTrustConsoleMetrics.NO_DECISIONS),
                 metrics.value("burdenP95PerWeek", ZeroTrustConsoleMetrics.percentileOf(burden, 0.95), "PER_USER_WEEK",
                         ZeroTrustConsoleMetrics.NO_DECISIONS),
-                challengedUsers(range, tenant));
+                challengedUsers(range, tenant, counted));
         List<Cell> whenStopped = new ArrayList<>();
-        for (long[] cell : reader.stoppedByWeekdayAndBand(range, tenant)) {
+        for (long[] cell : reader.stoppedByWeekdayAndBand(range, tenant, counted)) {
             whenStopped.add(new Cell(String.valueOf(cell[0]), String.valueOf(cell[1]), cell[2]));
         }
         Map<String, Long> matrix = new LinkedHashMap<>();
@@ -519,9 +688,9 @@ public class ZeroTrustConsoleService {
         for (String bucket : List.of("0", "1", "2", "3", "4+")) {
             histogram.put(bucket, 0L);
         }
-        challengesPerUser(range, tenant, null).values().forEach(count ->
+        challengesPerUser(range, tenant, counted).values().forEach(count ->
                 histogram.merge(count >= 4 ? "4+" : String.valueOf(count), 1L, Long::sum));
-        return new Impact(header(range, tenant, rows), stoppedSide, cost, whenStopped, hypothesisByClass,
+        return new Impact(header(range, tenant, all, counted), stoppedSide, cost, whenStopped, hypothesisByClass,
                 ZeroTrustConsoleMetrics.sharesOf(histogram, ZeroTrustConsoleMetrics.sum(histogram.values()))
                         .stream().sorted(Comparator.comparing(share -> share.key())).toList());
     }
@@ -542,18 +711,19 @@ public class ZeroTrustConsoleService {
                 .collect(Collectors.toList());
     }
 
-    List<ChallengedUser> challengedUsers(ZeroTrustConsoleRange range, String tenant) {
-        List<ItemRow> top = reader.top(range, tenant, null, "USER", List.of("CHALLENGE"), TOP);
+    List<ChallengedUser> challengedUsers(ZeroTrustConsoleRange range, String tenant, String mode) {
+        List<ItemRow> top = reader.top(range, tenant, mode, "USER", List.of("CHALLENGE"), TOP);
         if (top.isEmpty()) {
             return List.of();
         }
         Map<String, Long> passed = new LinkedHashMap<>();
-        reader.items(range, tenant, null, "USER_PASSED").forEach(row -> passed.merge(row.item(), row.counted(), Long::sum));
+        reader.items(range, tenant, mode, "USER_PASSED").forEach(row -> passed.merge(row.item(), row.counted(), Long::sum));
         Map<String, Map<String, Long>> reasons = new LinkedHashMap<>();
-        reader.items(range, tenant, null, "USER_REASON").forEach(row -> reasons
+        reader.items(range, tenant, mode, "USER_REASON").forEach(row -> reasons
                 .computeIfAbsent(row.item(), ignored -> new LinkedHashMap<>()).merge(row.detail(), row.counted(), Long::sum));
         // The trust screen's rule of the latest hour, so both screens read the same status for a user
-        Map<String, String> baselines = reader.latestBaselines(range, tenant, top.stream().map(ItemRow::item).toList());
+        Map<String, String> baselines = reader.latestBaselines(range, tenant, mode,
+                top.stream().map(ItemRow::item).toList());
         List<ChallengedUser> users = new ArrayList<>();
         for (ItemRow row : top) {
             // The reason the user's challenges cited first most often; a tie goes to the code first in order.
@@ -567,13 +737,14 @@ public class ZeroTrustConsoleService {
         return users;
     }
 
-    private List<RankedItem> ranked(ZeroTrustConsoleRange range, String tenant, String dimension, List<String> details) {
-        List<ItemRow> top = reader.top(range, tenant, null, dimension, details, TOP);
+    private List<RankedItem> ranked(ZeroTrustConsoleRange range, String tenant, String mode, String dimension,
+                                    List<String> details) {
+        List<ItemRow> top = reader.top(range, tenant, mode, dimension, details, TOP);
         if (top.isEmpty()) {
             return List.of();
         }
         Map<String, Map<String, Long>> byDetail = new LinkedHashMap<>();
-        for (ItemRow row : reader.items(range, tenant, null, dimension)) {
+        for (ItemRow row : reader.items(range, tenant, mode, dimension)) {
             if (details == null || details.contains(row.detail())) {
                 byDetail.computeIfAbsent(row.item(), ignored -> new LinkedHashMap<>())
                         .merge(row.detail(), row.counted(), Long::sum);
@@ -597,7 +768,9 @@ public class ZeroTrustConsoleService {
     private Trust trustOf(String period, String from, String to, String tenant, Locale locale) {
         ZeroTrustConsoleRange range = range(period, from, to);
         ZeroTrustConsoleMetrics metrics = new ZeroTrustConsoleMetrics(messages, locale);
-        List<StatsRow> rows = reader.stats(range, tenant);
+        List<StatsRow> all = reader.stats(range, tenant);
+        String counted = countedMode(all);
+        List<StatsRow> rows = ofMode(all, counted);
         long decisions = decisions(rows);
         long model = sum(rows, r -> r.decision() && "MODEL".equals(r.source()), StatsRow::decisions);
         long engine = sum(rows, r -> r.decision() && "ENGINE_CHANGED".equals(r.source()), StatsRow::decisions);
@@ -629,15 +802,15 @@ public class ZeroTrustConsoleService {
         context.put("UNKNOWN", Math.max(0, decisions - withContext));
         List<UnknownFact> unknown = new ArrayList<>();
         Map<String, Map<String, Long>> unknownFacts = new LinkedHashMap<>();
-        reader.items(range, tenant, null, "UNKNOWN_FACT").forEach(row -> unknownFacts
+        reader.items(range, tenant, counted, "UNKNOWN_FACT").forEach(row -> unknownFacts
                 .computeIfAbsent(row.item(), ignored -> new LinkedHashMap<>()).merge(row.detail(), row.counted(), Long::sum));
         unknownFacts.forEach((fact, reasons) -> unknown.add(new UnknownFact(fact,
                 ZeroTrustConsoleMetrics.sum(reasons.values()), reasons.entrySet().stream()
                 .max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null))));
         unknown.sort(Comparator.comparingLong(UnknownFact::decisions).reversed().thenComparing(UnknownFact::fact));
         EvidenceSection evidence = new EvidenceSection(ZeroTrustConsoleMetrics.sharesOf(baseline, decisions),
-                reader.usersWithLatestBaseline(range, tenant, "ESTABLISHED"),
-                reader.distinct(range, tenant, null, "USER", null), ZeroTrustConsoleMetrics.sharesOf(context, decisions),
+                reader.usersWithLatestBaseline(range, tenant, counted, "ESTABLISHED"),
+                reader.distinct(range, tenant, counted, "USER", null), ZeroTrustConsoleMetrics.sharesOf(context, decisions),
                 unknown.size() > TOP ? unknown.subList(0, TOP) : unknown);
 
         long challenges = sum(rows, r -> "CHALLENGE".equals(r.action()), StatsRow::decisions);
@@ -650,7 +823,7 @@ public class ZeroTrustConsoleService {
                 metrics.ranged("challengePass", passed, challenges, ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR),
                 metrics.ranged("blockRelease", released, blocks, ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR),
                 metrics.ranged("reviewValid", valid, reviewed, ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR),
-                ZeroTrustConsoleMetrics.shares(reader.invalidReasons(range, tenant)), reader.reviewPending());
+                ZeroTrustConsoleMetrics.shares(reader.invalidReasons(range, tenant, counted)), reader.reviewPending());
 
         QualitySection quality = new QualitySection(
                 metrics.ratio("corrected", sum(rows, StatsRow::decision, StatsRow::retried), decisions,
@@ -660,8 +833,8 @@ public class ZeroTrustConsoleService {
                 metrics.ratio("contractFallback", sum(rows, r -> r.decision() && "CONTRACT_FALLBACK".equals(r.cause()),
                         StatsRow::decisions), decisions, ZeroTrustConsoleMetrics.NO_DECISIONS));
         // The daily sources of the decisions beside their shares of the period.
-        return new Trust(header(range, tenant, rows), source, evidence, outcomes, quality, bundleModels(rows),
-                trend(range, tenant));
+        return new Trust(header(range, tenant, all, counted), source, evidence, outcomes, quality, bundleModels(rows),
+                trend(range, tenant, counted));
     }
 
     /** A fallback for an answer whose action had no usable form. */
@@ -873,12 +1046,10 @@ public class ZeroTrustConsoleService {
     private Adoption adoptionOf(String tenant, Locale locale) {
         ZeroTrustConsoleMetrics metrics = new ZeroTrustConsoleMetrics(messages, locale);
         SecurityZeroTrustProperties.Adoption criteria = properties.getConsole().getAdoption();
-        String mode = properties.getMode() != null ? properties.getMode().name() : null;
-        // What is weighed is the SHADOW trial: since SHADOW started, or the last 90 days of SHADOW decisions.
-        Instant shadowSince = SHADOW.equals(mode) ? modeSince(SHADOW) : null;
-        Instant now = clock.instant();
-        Instant from = shadowSince != null ? shadowSince : now.minus(Duration.ofDays(90));
-        ZeroTrustConsoleRange range = new ZeroTrustConsoleRange("custom", from, now);
+        String mode = modeInEffect();
+        // What is weighed is the SHADOW trial: the one that goes on, or the last one from its start to its end.
+        Trial trial = trial(mode);
+        ZeroTrustConsoleRange range = new ZeroTrustConsoleRange("custom", trial.from(), trial.to());
         List<StatsRow> rows = shadowRows(range, tenant);
         // The record of a prompt version or a model no longer used says nothing of the one that would be enforced:
         // the trial counts from the hour the one in use took over.
@@ -886,13 +1057,13 @@ public class ZeroTrustConsoleService {
         Instant versionSince = versionSince(rows);
         if (versionSince != null) {
             long before = decisions(rows);
-            range = new ZeroTrustConsoleRange("custom", versionSince, now);
+            range = new ZeroTrustConsoleRange("custom", versionSince, trial.to());
             rows = shadowRows(range, tenant);
             versionChange = new TrialRestart(versionSince.toString(), before - decisions(rows));
         }
         Instant first = rows.stream().map(StatsRow::first).filter(Objects::nonNull).min(Comparator.naturalOrder())
                 .orElse(null);
-        long days = first == null ? 0 : Math.max(1, Duration.between(first, now).toDays());
+        long days = first == null ? 0 : Math.max(1, Duration.between(first, trial.to()).toDays());
         long decisions = decisions(rows);
         long model = sum(rows, r -> r.decision() && "MODEL".equals(r.source()), StatsRow::decisions);
         long modelLess = sum(rows, r -> r.decision() && "MODEL_LESS".equals(r.source()), StatsRow::decisions);
@@ -944,42 +1115,108 @@ public class ZeroTrustConsoleService {
                         : metrics.unavailable("wouldFollow", "COUNT", ZeroTrustConsoleMetrics.TENANT_FILTERED),
                 reader.distinct(range, tenant, SHADOW, "USER", STOPPED),
                 reader.distinct(range, tenant, SHADOW, "USER", List.of("BLOCK")),
+                sum(rows, r -> "BLOCK".equals(r.action()), StatsRow::decisions),
                 metrics.value("burdenMedianPerWeek", ZeroTrustConsoleMetrics.percentileOf(burden, 0.5), "PER_USER_WEEK",
                         ZeroTrustConsoleMetrics.NO_DECISIONS),
                 metrics.value("burdenP95PerWeek", burdenP95, "PER_USER_WEEK", ZeroTrustConsoleMetrics.NO_DECISIONS));
+        // SHADOW's decisions are no coverage of their own, so its days are shown without one.
         return new Adoption(header(range, tenant, rows, SHADOW), verdict, unmet, mode,
-                first != null ? first.toString() : null, days, versionChange, list, wouldHave, trend(range, tenant, SHADOW),
+                first != null ? first.toString() : null, trial.ended() ? trial.to().toString() : null, days, versionChange,
+                list, wouldHave, trend(range, tenant, SHADOW, reader.days(range, tenant, SHADOW), Map.of()),
                 modeHistory(), tenant == null ? reader.pastWindows(20) : List.of());
     }
 
-    private List<StatsRow> shadowRows(ZeroTrustConsoleRange range, String tenant) {
-        return reader.stats(range, tenant).stream().filter(row -> SHADOW.equals(row.mode())).toList();
+    /** A SHADOW trial: from when to when, and whether it is over. */
+    private record Trial(Instant from, Instant to, boolean ended) {
     }
 
     /**
-     * The hour the prompt version and model in use began to decide when they replaced another, or null when nothing was
-     * replaced. One was replaced when it stopped deciding by the hour another began that went on after it; versions and
-     * models that decide side by side (a model of each analysis, a second provider) replace nothing.
+     * The SHADOW trial the screen weighs. While SHADOW is in effect it runs from the change to it up to now. After it,
+     * it is the last one: from the change to SHADOW to the change away from it, so what came later, a time in which
+     * SHADOW judged nothing, is not counted as observed. Where the changes were not made in the console, its decisions
+     * of the last 90 days bound it.
+     */
+    private Trial trial(String mode) {
+        Instant now = clock.instant();
+        Instant earliest = now.minus(Duration.ofDays(90));
+        if (SHADOW.equals(mode)) {
+            Instant since = modeSince(SHADOW);
+            return new Trial(since != null ? since : earliest, now, false);
+        }
+        Instant from = null;
+        Instant to = null;
+        for (ModeChange change : modeHistory(50)) {
+            // The latest change first: the one away from SHADOW is met before the one to it.
+            if (SHADOW.equals(change.to())) {
+                from = Instant.parse(change.at());
+                break;
+            }
+            if (SHADOW.equals(change.from())) {
+                to = Instant.parse(change.at());
+            }
+        }
+        if (from == null) {
+            from = earliest;
+        }
+        if (to == null || to.isBefore(from)) {
+            to = shadowRows(new ZeroTrustConsoleRange("custom", from, now), null).stream().map(StatsRow::last)
+                    .filter(Objects::nonNull).max(Comparator.naturalOrder()).map(last -> last.plus(Duration.ofHours(1)))
+                    .filter(end -> end.isBefore(now)).orElse(now);
+        }
+        return new Trial(from, to, true);
+    }
+
+    private List<StatsRow> shadowRows(ZeroTrustConsoleRange range, String tenant) {
+        return ofMode(reader.stats(range, tenant), SHADOW);
+    }
+
+    /**
+     * The hour from which only the prompt version and the models in use decided, or null when none was replaced. The
+     * version and the model of each analysis are looked at apart: the first analysis may change its model while the
+     * second keeps its own. A decision made without the model names what was asked and not what answered, so it says
+     * nothing of what was in use.
      */
     static Instant versionSince(List<StatsRow> rows) {
-        Map<String, Instant[]> spans = new LinkedHashMap<>();
+        Map<String, Map<String, Instant[]>> used = new LinkedHashMap<>();
         for (StatsRow row : rows) {
-            // A decision made without the model names none, and says nothing of what was in use.
-            if (!row.decision() || row.model() == null || row.model().isBlank() || row.first() == null
-                    || row.last() == null) {
+            if (!row.decision() || "MODEL_LESS".equals(row.source()) || row.first() == null || row.last() == null) {
                 continue;
             }
-            Instant[] span = spans.computeIfAbsent(row.bundle() + '\u0000' + row.model(),
-                    ignored -> new Instant[] {row.first(), row.last()});
-            span[0] = row.first().isBefore(span[0]) ? row.first() : span[0];
-            span[1] = row.last().isAfter(span[1]) ? row.last() : span[1];
+            decided(used, "version", row.bundle(), row);
+            decided(used, "model of " + row.stage(), row.model(), row);
         }
-        List<Instant[]> inUse = spans.values().stream().filter(span -> spans.values().stream()
-                .noneMatch(other -> !other[0].isBefore(span[1])
-                        && (other[1].isAfter(span[1]) || other[0].isAfter(span[0])))).toList();
-        Instant started = spans.values().stream().map(span -> span[0]).min(Comparator.naturalOrder()).orElse(null);
-        return inUse.stream().map(span -> span[0]).min(Comparator.naturalOrder())
-                .filter(since -> since.isAfter(started)).orElse(null);
+        return used.values().stream().map(ZeroTrustConsoleService::replacedAt).filter(Objects::nonNull)
+                .max(Comparator.naturalOrder()).orElse(null);
+    }
+
+    private static void decided(Map<String, Map<String, Instant[]>> used, String kind, String name, StatsRow row) {
+        if (name == null || name.isBlank()) {
+            return;
+        }
+        Instant[] span = used.computeIfAbsent(kind, ignored -> new LinkedHashMap<>())
+                .computeIfAbsent(name, ignored -> new Instant[] {row.first(), row.last()});
+        span[0] = row.first().isBefore(span[0]) ? row.first() : span[0];
+        span[1] = row.last().isAfter(span[1]) ? row.last() : span[1];
+    }
+
+    /**
+     * When the last one was replaced, by the first and last hour each decided in: one that stopped while another that
+     * began after it went on. The time is the later of its last hour and the other's first, so a version tried on a part
+     * of the users before it took over counts from when the one before it stopped. One that began after another and
+     * stopped before it (a trial on a part of the users given up, a second provider) replaced nothing.
+     */
+    private static Instant replacedAt(Map<String, Instant[]> spans) {
+        Instant latest = null;
+        for (Instant[] old : spans.values()) {
+            List<Instant[]> later = spans.values().stream().filter(other -> other[1].isAfter(old[1])).toList();
+            if (later.isEmpty() || later.stream().anyMatch(other -> !other[0].isAfter(old[0]))) {
+                continue;
+            }
+            Instant began = later.stream().map(other -> other[0]).min(Comparator.naturalOrder()).orElseThrow();
+            Instant since = began.isAfter(old[1]) ? began : old[1];
+            latest = latest == null || since.isAfter(latest) ? since : latest;
+        }
+        return latest;
     }
 
     /**
@@ -1040,19 +1277,24 @@ public class ZeroTrustConsoleService {
     private Operations operationsOf(String period, String from, String to, String tenant, Locale locale) {
         ZeroTrustConsoleRange range = range(period, from, to);
         ZeroTrustConsoleMetrics metrics = new ZeroTrustConsoleMetrics(messages, locale);
+        // How the product ran is a matter of every decision, whichever mode it was made in.
         List<StatsRow> rows = reader.stats(range, tenant);
         long decisions = decisions(rows);
         CoverageCard coverage = coverage(range, tenant, rows, metrics);
         SecurityPlaneAgent planeAgent = agent.get();
         Throughput throughput = throughput(range, tenant, metrics, decisions, planeAgent);
         Map<LocalDate, Map<String, Long>> failures = new TreeMap<>();
-        for (DayRow row : reader.days(range, tenant)) {
+        for (DayRow row : reader.days(range, tenant, null)) {
             boolean noDecision = NO_DECISION.equals(row.action());
             if (noDecision || "MODEL_LESS".equals(row.source())) {
                 String cause = row.cause() == null || row.cause().isEmpty() ? "UNKNOWN" : row.cause();
                 failures.computeIfAbsent(row.day(), ignored -> new LinkedHashMap<>())
                         .merge((noDecision ? "NO_DECISION:" : "MODEL_LESS:") + cause, row.decisions(), Long::sum);
             }
+        }
+        for (ItemDay again : reader.itemDays(range, tenant, ZeroTrustHourlyStats.ASKED_AGAIN_FAILED)) {
+            failures.computeIfAbsent(again.day(), ignored -> new LinkedHashMap<>())
+                    .merge("ASKED_AGAIN:" + (again.item().isEmpty() ? "UNKNOWN" : again.item()), again.counted(), Long::sum);
         }
         List<FailureDay> failureTrend = new ArrayList<>();
         failures.forEach((day, kinds) -> failureTrend.add(new FailureDay(day.toString(), kinds)));
@@ -1094,14 +1336,14 @@ public class ZeroTrustConsoleService {
                         ZeroTrustConsoleMetrics.NO_DECISIONS),
                 metrics.value("costPerDay", cost, "CURRENCY_PER_DAY", ZeroTrustConsoleMetrics.NO_PRICE),
                 console.getPriceCurrency());
-        List<RankedItem> failedPaths = ranked(range, tenant, "FAILED_PATH", null);
+        List<RankedItem> failedPaths = ranked(range, tenant, null, "FAILED_PATH", null);
         List<HourPoint> hourly = new ArrayList<>();
         reader.hours(range, tenant).forEach((hour, hourCounts) -> hourly.add(new HourPoint(hour.toString(),
                 hourCounts[0], hourCounts[1] < 0 ? null : hourCounts[1])));
-        return new Operations(header(range, tenant, rows),
+        return new Operations(header(range, tenant, rows, null),
                 components(range, tenant, rows, throughput, stages, planeAgent), throughput, hourly,
-                coverage.noDecisionReasons(), failureTrend, failedPaths, latency, histogram, trend(range, tenant),
-                costs, bundleModels(rows), ranked(range, tenant, "PROVIDER", null), triggers(range, tenant, decisions),
+                coverage.noDecisionReasons(), failureTrend, failedPaths, latency, histogram, trend(range, tenant, null),
+                costs, bundleModels(rows), ranked(range, tenant, null, "PROVIDER", null), triggers(range, tenant, decisions),
                 new Storage(console.getDecisionRetentionDays(), console.getAggregateRetentionDays(), standalone,
                         reader.decisionRowsEstimate(), nextCleanup(console.getRetentionCron())));
     }
@@ -1180,12 +1422,10 @@ public class ZeroTrustConsoleService {
                 pastMs == null ? null : String.valueOf(pastMs), pastMs != null ? null
                 : decisions(rows) == 0 ? ZeroTrustConsoleMetrics.NO_DECISIONS : ZeroTrustConsoleMetrics.NOT_MEASURED));
         long decisions = decisions(rows);
-        long modelLess = sum(rows, r -> r.decision() && "MODEL_LESS".equals(r.source()), StatsRow::decisions);
-        long failed = sum(rows, r -> !r.decision(), StatsRow::decisions);
-        double maxModelLess = properties.getConsole().getAdoption().getMaxModelLessRatio();
-        String modelStatus = decisions + failed == 0 ? "UNKNOWN"
-                : (double) (modelLess + failed) / (decisions + failed) > maxModelLess ? "WARN" : "GOOD";
-        components.add(new Component("MODEL", modelStatus, String.valueOf(modelLess + failed), null));
+        Failures failures = failures(range, tenant);
+        String modelStatus = decisions + failures.total() == 0 ? "UNKNOWN"
+                : failures.ratio() > properties.getConsole().getAdoption().getMaxModelLessRatio() ? "WARN" : "GOOD";
+        components.add(new Component("MODEL", modelStatus, String.valueOf(failures.total()), null));
         LatencyRow persist = stages.get("PERSIST");
         Long persistMs = persist == null ? null : ZeroTrustConsoleMetrics.percentile(persist.buckets(), 0.5);
         // Without a measured store time the reason is that the period had no decision, or that its decisions were
@@ -1193,8 +1433,10 @@ public class ZeroTrustConsoleService {
         components.add(new Component("DECISION_STORE", persistMs == null ? "UNKNOWN" : "GOOD",
                 persistMs == null ? null : String.valueOf(persistMs), persistMs != null ? null
                 : decisions == 0 ? ZeroTrustConsoleMetrics.NO_DECISIONS : ZeroTrustConsoleMetrics.NOT_MEASURED));
-        components.add(new Component("STATE_STORE", standalone ? "WARN" : "GOOD", standalone ? "MEMORY" : "REDIS",
-                null));
+        // Without Redis no action in force can be read, and every protected call goes on without a decision.
+        boolean down = stateStoreDown();
+        components.add(new Component("STATE_STORE", standalone ? "WARN" : down ? "BAD" : "GOOD",
+                standalone ? "MEMORY" : down ? "REDIS_DOWN" : "REDIS", null));
         Instant computed = reader.lastComputed();
         long interval = Math.max(60_000L, properties.getConsole().getAggregationIntervalMs());
         String aggregation = computed == null ? "UNKNOWN"

@@ -40,9 +40,19 @@ public final class ZeroTrustConsoleDtos {
     public record Period(String key, String from, String to) {
     }
 
-    /** The band above every screen. */
+    /**
+     * The band above every screen.
+     *
+     * @param countedMode the mode whose decisions the screen's numbers count; null where they count every mode's
+     * @param otherModes  the decisions of the period the numbers leave out, by the mode they were made in
+     */
     public record Header(Period period, String mode, String modeSince, long decisions, long users,
-                         List<Share> bundles, List<Share> models, boolean standalone, String tenant) {
+                         List<Share> bundles, List<Share> models, boolean standalone, String tenant,
+                         String countedMode, List<ModeDecisions> otherModes) {
+    }
+
+    /** The decisions made in a mode, and those among them that stopped, or in SHADOW would have stopped, their request. */
+    public record ModeDecisions(String mode, long decisions, long stopped) {
     }
 
     /** A ratio with its 95% range (Wilson) and the sample it was read from. */
@@ -88,7 +98,14 @@ public final class ZeroTrustConsoleDtos {
 
     public record Overview(Header header, OverviewSummary summary, CoverageCard coverage, StoppedCard stopped,
                            ImpactCard impact, TrustCard trust, List<DayPoint> trend, List<Share> stopReasonGroups,
-                           List<Alert> alerts, Previous previous) {
+                           List<Alert> alerts, Previous previous, ListedDecisions listed) {
+    }
+
+    /**
+     * What the decision list holds for the period, which shows every mode's decisions: how many, and how many by the
+     * action, NO_DECISION for the requests a technical failure left without one.
+     */
+    public record ListedDecisions(long decisions, Map<String, Long> byAction) {
     }
 
     /**
@@ -244,6 +261,14 @@ public final class ZeroTrustConsoleDtos {
                               String firstReasonGroup, String outcome, Long totalMs, String mode, String actor) {
     }
 
+    /**
+     * One decision.
+     *
+     * @param sameRequest        the other judgements of the request
+     * @param shadowBlockStands  whether SHADOW still remembers this block, so its user is not decided on again
+     * @param learningReversedAt when what the request taught was taken back; null when it was not
+     * @param breachStillLearned whether the request was confirmed a breach and what it or its session taught still stands
+     */
     public record DecisionDetail(String observationId, String requestId, String createdAt, String mode, String actor,
                                  String action, String proposedAction, String source, String cause, String timing,
                                  Long totalMs, String bundle, String model, boolean explained, String conclusion,
@@ -255,7 +280,17 @@ public final class ZeroTrustConsoleDtos {
                                  boolean usualKept, List<Map<String, Object>> ruleBreaches, String reviewReason,
                                  boolean standalone, String stage, Integer modelCalls, Long promptTokens,
                                  Long outputTokens, Boolean retried, Long baselineLearned, Integer baselineDays,
-                                 boolean learned, Integer bundleNumber) {
+                                 boolean learned, Integer bundleNumber, String attempt,
+                                 List<RequestDecision> sameRequest, boolean shadowBlockStands,
+                                 String learningReversedAt, boolean breachStillLearned) {
+    }
+
+    /**
+     * Another judgement of a decision's request.
+     *
+     * @param attempt FIRST, AGAIN (asked again after a failure), or TIMEOUT and REJECTED for a try without an action
+     */
+    public record RequestDecision(String observationId, String createdAt, String action, String source, String attempt) {
     }
 
     /**
@@ -281,15 +316,28 @@ public final class ZeroTrustConsoleDtos {
     public record Evaluation(Boolean valid, String reason, String note) {
     }
 
-    public record EvaluationSaved(String outcomeId, String observationId, String kind, boolean observedAgain) {
+    /**
+     * @param observedAgain whether the block SHADOW remembered was lifted, so its user is decided on again
+     * @param blockStands   whether the block SHADOW remembered stands on
+     */
+    public record EvaluationSaved(String outcomeId, String observationId, String kind, boolean observedAgain,
+                                  boolean blockStands) {
+    }
+
+    /** A block SHADOW remembered, ended by an administrator, kept as an outcome of its decision. */
+    public record ObservedAgain(String outcomeId, String observationId) {
     }
 
     /**
      * The outcome that the request a decision allowed was a breach, kept on its decision.
      *
-     * @param already whether the decision had the outcome already, which is then the one returned
+     * @param already         whether the decision had the outcome already, which is then the one returned
+     * @param reversed        how many allowed requests, the breach and those of its session, stopped being the user's
+     *                        usual behaviour now
+     * @param learningReversed whether all of them did; false when a store failed and some still are
      */
-    public record BreachConfirmed(String outcomeId, String observationId, String requestId, boolean already) {
+    public record BreachConfirmed(String outcomeId, String observationId, String requestId, boolean already,
+                                  int reversed, boolean learningReversed) {
     }
 
     // ----- adoption -----
@@ -300,11 +348,12 @@ public final class ZeroTrustConsoleDtos {
      */
     /**
      * @param verdict       ENFORCING while decisions are enforced; the criteria then show the SHADOW trial before it
+     * @param observedUntil when the trial shown ended; null while SHADOW goes on
      * @param versionChange the change of the prompt version or the model the trial counts from; null for none
      * @param pastWindows   the measuring windows the AI monitor's reset closed, newest first
      */
     public record Adoption(Header header, String verdict, int unmet, String observedMode, String observedSince,
-                           long observedDays, TrialRestart versionChange, List<Criterion> criteria,
+                           String observedUntil, long observedDays, TrialRestart versionChange, List<Criterion> criteria,
                            WouldHave wouldHave, List<DayPoint> trend, List<ModeChange> modeHistory,
                            List<PastWindow> pastWindows) {
     }
@@ -332,9 +381,10 @@ public final class ZeroTrustConsoleDtos {
      * @param stopped  the decisions that would have stopped their request
      * @param followed the later requests of a user a block stood on: ENFORCE stops them by that block, without a
      *                 decision of their own (the nodes' count over every tenant)
+     * @param blocks   the block decisions of the accounts that would have been blocked, as the decision list holds them
      */
-    public record WouldHave(long stopped, MetricValue followed, long users, long blockedAccounts, MetricValue burdenMedianPerWeek,
-                            MetricValue burdenP95PerWeek) {
+    public record WouldHave(long stopped, MetricValue followed, long users, long blockedAccounts, long blocks,
+                            MetricValue burdenMedianPerWeek, MetricValue burdenP95PerWeek) {
     }
 
     public record ModeChange(String at, String from, String to, String by, String reason) {

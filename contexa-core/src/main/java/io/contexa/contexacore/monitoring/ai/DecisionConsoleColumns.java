@@ -56,9 +56,6 @@ public final class DecisionConsoleColumns {
     /** The most a decision summary keeps, in characters. */
     static final int SUMMARY_LIMIT = 16_000;
 
-    /** The user prompt of the decision's last model call, as the event keeps it. */
-    private static final String USER_PROMPT = "userPrompt";
-
     public static final String ATTEMPT_FIRST = "FIRST";
     public static final String ATTEMPT_RETRY = "RETRY";
     public static final String ATTEMPT_AGAIN = "AGAIN";
@@ -68,6 +65,29 @@ public final class DecisionConsoleColumns {
     public static final String SOURCE_MODEL = "MODEL";
     public static final String SOURCE_ENGINE_CHANGED = "ENGINE_CHANGED";
     public static final String SOURCE_MODEL_LESS = "MODEL_LESS";
+
+    /**
+     * Whether an attempt that reached an action is a decision of its request, which the console lists and counts: the
+     * first analysis, and a later one the model answered. When the model fails, the engine sets an action without it
+     * and the request is asked about again; the answer then takes the place of that action, so it is a decision too. A
+     * request asked about again without an answer keeps the action it had, and a retry repeats a decision.
+     */
+    public static boolean isDecision(String attemptKind, String decisionSource) {
+        return ATTEMPT_FIRST.equals(attemptKind)
+                || ATTEMPT_AGAIN.equals(attemptKind) && !SOURCE_MODEL_LESS.equals(decisionSource);
+    }
+
+    /** {@link #isDecision} as a condition on the decision rows of the alias. */
+    public static String decisionRows(String alias) {
+        return "(" + alias + ".attempt_kind = '" + ATTEMPT_FIRST + "' OR (" + alias + ".attempt_kind = '" + ATTEMPT_AGAIN
+                + "' AND COALESCE(" + alias + ".decision_source, '') <> '" + SOURCE_MODEL_LESS + "'))";
+    }
+
+    /** The rows of the alias that asked about a request again after a failure and got no answer of the model either. */
+    public static String askedAgainInVain(String alias) {
+        return "(" + alias + ".attempt_kind = '" + ATTEMPT_AGAIN + "' AND " + alias + ".decision_source = '"
+                + SOURCE_MODEL_LESS + "')";
+    }
 
     public static final String TIMING_BEFORE_RESPONSE = "BEFORE_RESPONSE";
     public static final String TIMING_NEXT_REQUEST = "NEXT_REQUEST";
@@ -129,7 +149,9 @@ public final class DecisionConsoleColumns {
         String depth = result != null && result.getAiAnalysisLevel() > 0 ? String.valueOf(result.getAiAnalysisLevel()) : null;
         String[] source = decisionSource(meta, result, stage);
         String timing = enforcementTiming(meta);
-        List<Reason> reasons = reasons(result, facts, PromptFactLines.read(text(meta.get(USER_PROMPT))));
+        // The facts of the prompt the reasons were given on; a result without them names the facts of the context only.
+        List<Reason> reasons = reasons(result, facts, result != null && result.getPromptFacts() != null
+                ? result.getPromptFacts() : PromptFactLines.read(null));
         Long promptTokens = sum(longValue(meta.get("layer1ActualPromptTokens")), longValue(meta.get("layer2ActualPromptTokens")));
         if (promptTokens == null) {
             promptTokens = longValue(meta.get("actualPromptTokens"));

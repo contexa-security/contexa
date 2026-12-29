@@ -59,13 +59,13 @@
     // ----- the band: back to the list, the request, its time, its mode and who acted -----
 
     function drawBand(detail) {
-        band.replaceChildren(
+        band.replaceChildren(...[
             el('a', {class: 'zt-link', href: PAGES + '/decisions', text: t(P + 'band.back')}),
             el('span', {text: t(P + 'band.request', detail.requestId || '—')}),
             el('span', {text: ZT.time(detail.createdAt)}),
             detail.mode ? el('span', {class: 'status-badge zt-mode', 'data-mode': detail.mode, text: t(P + 'band.mode', detail.mode)})
                 : null,
-            detail.actor ? el('span', {text: known(D + 'actor.' + detail.actor, detail.actor)}) : null);
+            detail.actor ? el('span', {text: known(D + 'actor.' + detail.actor, detail.actor)}) : null].filter(Boolean));
         if (detail.mode === 'SHADOW') {
             band.append(el('span', {class: 'zt-band-note', text: t('zt.console.ui.band.shadow')}));
         }
@@ -105,9 +105,33 @@
         return ZT.card(t(P + 'conclusion.title'), subject || null,
             el('div', {class: 'zt-conclusion'}, ZT.chip(detail.action, t(P + 'chip.final', actionLabel(detail.action))),
                 el('div', {class: 'zt-summary'}, parts.conclusion)),
-            // Where the decision ended, the first analysis or the second
-            detail.stage ? el('div', {class: 'zt-toolbar'}, ZT.statusChip('INFO', known(P + 'stage.' + detail.stage,
-                detail.stage))) : null, grid, breaches(detail));
+            stateChips(detail), grid, sameRequest(detail), breaches(detail));
+    }
+
+    /** Where the decision ended, the first analysis or the second, and whether its request was asked about again. */
+    function stateChips(detail) {
+        const again = detail.attempt === 'AGAIN'
+            ? (detail.source === 'MODEL_LESS' ? 'attempt.AGAIN_FAILED' : 'attempt.AGAIN') : null;
+        const chips = [detail.stage ? known(P + 'stage.' + detail.stage, detail.stage) : null, again ? t(P + again) : null]
+            .filter(Boolean).map(text => ZT.statusChip('INFO', text));
+        return chips.length ? el('div', {class: 'zt-toolbar'}, chips) : null;
+    }
+
+    /**
+     * The other judgements of the same request, each opening its own record: a request the model did not answer is
+     * asked about again, and the answer is the decision that applied from then on.
+     */
+    function sameRequest(detail) {
+        const others = detail.sameRequest || [];
+        if (!others.length) {
+            return null;
+        }
+        return el('div', {class: 'zt-item', 'data-zt': 'same-request'}, muted(t(P + 'sameRequest.title')),
+            others.map(other => el('a', {class: 'zt-link',
+                href: PAGES + '/decisions/' + encodeURIComponent(other.observationId),
+                text: [ZT.time(other.createdAt), known(P + 'attempt.' + other.attempt, other.attempt),
+                    other.source === 'MODEL_LESS' ? known(D + 'source.MODEL_LESS', other.source) : null,
+                    actionLabel(other.action)].filter(Boolean).join(' · ') + ' ›'})));
     }
 
     /**
@@ -304,6 +328,10 @@
         if (detail.learned) {
             list.append(el('li', {class: 'zt-muted', text: t(P + 'outcomes.learned')}));
         }
+        // What a breach taught was taken back
+        if (detail.learningReversedAt) {
+            list.append(outcomeItem(t(P + 'outcomes.learningReversed'), detail.learningReversedAt, null));
+        }
     }
 
     function outcomesCard(detail, parts) {
@@ -367,11 +395,10 @@
         const status = el('div', {class: 'zt-item', role: 'status', 'aria-live': 'polite'});
         // The evaluation can make the decision a labelled case in the same step, from its seal.
         const promote = caseChoice(detail);
-        // SHADOW does not decide on a user it would have blocked again until the block is evaluated.
-        const again = detail.mode === 'SHADOW' && detail.action === 'BLOCK'
-            ? muted(t(P + 'evaluation.observeAgain')) : null;
-        form.append(verdict, reasons, el('label', {for: noteId, text: t(P + 'evaluation.note')}), note, again,
-            promote ? promote.node : null, el('div', {class: 'zt-toolbar'}, save), status);
+        // SHADOW does not decide on a user it would have blocked again while the block stands, as ENFORCE does not.
+        parts.standing = detail.shadowBlockStands ? muted(t(P + 'evaluation.standing')) : null;
+        form.append(...[verdict, reasons, el('label', {for: noteId, text: t(P + 'evaluation.note')}), note, parts.standing,
+            promote ? promote.node : null, el('div', {class: 'zt-toolbar'}, save), status].filter(Boolean));
         if (promote) {
             promote.box.addEventListener('change', () => {
                 save.lastChild.textContent = t(P + (promote.box.checked ? 'case.save' : 'evaluation.save'));
@@ -419,11 +446,72 @@
             }
         });
         const card = ZT.card(t(P + 'evaluation.title'), detail.inReview ? t(P + 'evaluation.inReview') : null, form);
-        const breach = breachButton(detail, parts, status);
-        if (breach) {
-            card.append(el('div', {class: 'zt-card-foot'}, breach));
+        parts.observe = observeButton(detail, parts, status);
+        const more = [parts.observe, breachButton(detail, parts, status)].filter(Boolean);
+        if (more.length) {
+            card.append(el('div', {class: 'zt-card-foot'}, more));
         }
         return card;
+    }
+
+    /** A block SHADOW remembers, ended without calling it not valid: its user is decided on again from the next request. */
+    function observeButton(detail, parts, status) {
+        if (!PARTS || !detail.shadowBlockStands) {
+            return null;
+        }
+        const button = PARTS.button(t(P + 'observeAgain.button'), 'fa-eye', 'secondary',
+            {'data-zt': 'observe-again', title: t(P + 'observeAgain.tip')});
+        button.addEventListener('click', async () => {
+            const asked = await PARTS.dialog({title: t(P + 'observeAgain.title'),
+                rows: [[t(P + 'case.decision'), actionLabel(detail.action) + ' · ' + (detail.resource || '—')],
+                    [t(P + 'observeAgain.user'), detail.user || '—']],
+                content: [muted(t(P + 'observeAgain.explain'))],
+                confirmLabel: t(P + 'observeAgain.confirm'), cancelLabel: t(P + 'case.cancel'), icon: 'fa-eye'});
+            if (!asked) {
+                return;
+            }
+            button.disabled = true;
+            let result;
+            try {
+                result = await ZT.post(path + '/observe-again', {});
+            } catch (error) {
+                result = {ok: false, status: null, body: null};
+            }
+            if (result.ok) {
+                status.replaceChildren();
+                await reread(parts, status, true);
+                return;
+            }
+            const ended = result.body && result.body.code === 'NO_STANDING_BLOCK';
+            status.replaceChildren(el('div', {class: 'zt-warning', role: 'alert', text: ended ? t(P + 'observeAgain.ended')
+                : t(P + 'observeAgain.failed', result.status == null ? '—' : result.status)}));
+            button.disabled = ended;
+        });
+        return button;
+    }
+
+    /**
+     * The decision read again after something was kept on it: its outcomes, its conclusion, and whether the block
+     * SHADOW remembered still stands.
+     */
+    async function reread(parts, status, stood) {
+        let fresh;
+        try {
+            fresh = await ZT.load(path);
+        } catch (error) {
+            status.append(muted(t(P + 'evaluation.reloadFailed')));
+            return;
+        }
+        fillOutcomes(parts.outcomes, fresh);
+        parts.conclusion.textContent = fresh.conclusion || '—';
+        if (stood) {
+            status.append(el('div', {text: t(P + (fresh.shadowBlockStands ? 'evaluation.blockStands'
+                : 'evaluation.observedAgain'))}));
+        }
+        if (stood && !fresh.shadowBlockStands) {
+            [parts.standing, parts.observe].filter(Boolean).forEach(node => node.remove());
+            parts.standing = null;
+        }
     }
 
     // ----- the decision made a labelled case, and an allowed request found a breach -----
@@ -477,15 +565,25 @@
         }
     }
 
-    /** An allowed request later found a breach: kept as the outcome of its decision, once. */
+    /**
+     * An allowed request later found a breach: kept as the outcome of its decision, once, and what the requests of its
+     * session taught is taken back. While something they taught still stands, the button takes back the rest.
+     */
     function breachButton(detail, parts, status) {
         if (!PARTS || detail.action !== 'ALLOW') {
             return null;
         }
         const already = (detail.outcomes || []).some(outcome => outcome.kind === 'ALLOWED_BREACH_CONFIRMED');
-        const button = PARTS.button(t(P + (already ? 'laterBreach.already' : 'laterBreach.button')), 'fa-exclamation-triangle',
-            'secondary', {'data-zt': 'breach', disabled: already ? true : null, title: t(P + 'laterBreach.tip')});
+        let left = already && detail.breachStillLearned;
+        const button = PARTS.button(t(P + (left ? 'laterBreach.takeBack' : already ? 'laterBreach.already'
+            : 'laterBreach.button')), 'fa-exclamation-triangle', 'secondary', {'data-zt': 'breach',
+            disabled: already && !left ? true : null, title: t(P + (left ? 'laterBreach.takeBackTip' : 'laterBreach.tip'))});
+        button.dataset.left = String(Boolean(left));
         button.addEventListener('click', async () => {
+            if (left) {
+                left = await keepBreach(button, null, parts, status);
+                return;
+            }
             const note = el('textarea', {class: 'modern-input zt-textarea', name: 'breachNote', rows: '3',
                 maxlength: String(NOTE_LIMIT), placeholder: t(P + 'laterBreach.noteHint'), 'aria-label': t(P + 'laterBreach.note')});
             const asked = await PARTS.dialog({title: t(P + 'laterBreach.title'),
@@ -494,32 +592,45 @@
                 content: [PARTS.field(t(P + 'laterBreach.note'), note), muted(t(P + 'laterBreach.explain'))],
                 confirmLabel: t(P + 'laterBreach.confirm'), cancelLabel: t(P + 'case.cancel'),
                 icon: 'fa-exclamation-triangle'});
-            if (!asked) {
-                return;
-            }
-            button.disabled = true;
-            let result;
-            try {
-                result = await ZT.post(path + '/breach', {note: note.value.trim() || null});
-            } catch (error) {
-                result = {ok: false, status: null, body: null};
-            }
-            if (result.ok) {
-                status.replaceChildren(el('div', {text: t(P + (result.body.already ? 'laterBreach.kept' : 'laterBreach.saved'))}));
-                button.lastChild.textContent = t(P + 'laterBreach.already');
-                try {
-                    fillOutcomes(parts.outcomes, await ZT.load(path));
-                } catch (error) {
-                    status.append(muted(t(P + 'evaluation.reloadFailed')));
-                }
-            } else {
-                const why = result.body && result.body.detail ? result.body.detail : '';
-                status.replaceChildren(el('div', {class: 'zt-warning', role: 'alert', text: result.status === 400
-                    ? t(P + 'laterBreach.refused', why) : t(P + 'laterBreach.failed', result.status == null ? '—' : result.status)}));
-                button.disabled = false;
+            if (asked) {
+                left = await keepBreach(button, note.value.trim() || null, parts, status);
             }
         });
         return button;
+    }
+
+    /**
+     * Records the breach and says what stopped being the user's usual behaviour.
+     *
+     * @returns whether something the breach taught still stands, to be taken back by the button
+     */
+    async function keepBreach(button, note, parts, status) {
+        button.disabled = true;
+        let result;
+        try {
+            result = await ZT.post(path + '/breach', {note});
+        } catch (error) {
+            result = {ok: false, status: null, body: null};
+        }
+        if (!result.ok) {
+            const why = result.body && result.body.detail ? result.body.detail : '';
+            status.replaceChildren(el('div', {class: 'zt-warning', role: 'alert', text: result.status === 400
+                ? t(P + 'laterBreach.refused', why) : t(P + 'laterBreach.failed', result.status == null ? '—' : result.status)}));
+            button.disabled = false;
+            return button.dataset.left === 'true';
+        }
+        const kept = result.body;
+        status.replaceChildren(...[
+            kept.already && kept.reversed ? null
+                : el('div', {text: t(P + (kept.already ? 'laterBreach.kept' : 'laterBreach.saved'))}),
+            kept.reversed ? el('div', {text: t(P + 'laterBreach.reversed', ZT.count(kept.reversed))}) : null,
+            kept.learningReversed ? null : el('div', {class: 'zt-warning', role: 'alert',
+                text: t(P + 'laterBreach.reverseFailed')})].filter(Boolean));
+        button.lastChild.textContent = t(P + (kept.learningReversed ? 'laterBreach.already' : 'laterBreach.takeBack'));
+        button.disabled = kept.learningReversed;
+        button.dataset.left = String(!kept.learningReversed);
+        await reread(parts, status, false);
+        return !kept.learningReversed;
     }
 
     function problem(result) {
@@ -537,15 +648,8 @@
     async function saved(body, parts, status) {
         const kind = body && body.kind ? body.kind : null;
         status.replaceChildren(el('div', {text: t(P + 'evaluation.saved',
-            kind ? known('zt.console.outcome.' + kind, kind) : '')}),
-            body && body.observedAgain ? el('div', {text: t(P + 'evaluation.observedAgain')}) : null);
-        try {
-            const fresh = await ZT.load(path);
-            fillOutcomes(parts.outcomes, fresh);
-            parts.conclusion.textContent = fresh.conclusion || '—';
-        } catch (error) {
-            status.append(muted(t(P + 'evaluation.reloadFailed')));
-        }
+            kind ? known('zt.console.outcome.' + kind, kind) : '')}));
+        await reread(parts, status, Boolean(parts.standing));
         try {
             const queue = await ZT.load('/review-queue', {cursor: null});
             const next = queue.items.find(item => item.observationId !== observationId);

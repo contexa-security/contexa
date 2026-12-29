@@ -32,17 +32,17 @@ import io.contexa.contexacommon.security.bridge.CredentialFacts;
 import io.contexa.contexacore.std.rag.constants.VectorDocumentMetadata;
 import io.contexa.contexacore.autonomous.service.VerificationLearningService;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
+import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import org.springframework.util.StringUtils;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collection;
-import java.util.HexFormat;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -241,6 +241,43 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
                 ? observation.withAgent(agentFacts(event, observation)) : observation;
         dataStore.addWorkProfileObservation(resolveTenantId(event),
                 subject != null ? subject.key() : event.getUserId().trim(), serialize(learned.withWeight(weight)));
+    }
+
+    @Override
+    public void forget(Collection<SecurityEvent> requests) {
+        Map<List<String>, List<SecurityEvent>> profiles = new LinkedHashMap<>();
+        for (SecurityEvent request : requests) {
+            LearningSubject subject = LearningSubject.of(request);
+            if (subject != null) {
+                profiles.computeIfAbsent(Arrays.asList(resolveTenantId(request), subject.key()),
+                        key -> new ArrayList<>()).add(request);
+            }
+        }
+        profiles.forEach((profile, made) -> forget(profile.get(0), profile.get(1), made));
+    }
+
+    private void forget(String tenantId, String learningKey, List<SecurityEvent> requests) {
+        Set<String> sessions = new HashSet<>();
+        for (SecurityEvent request : requests) {
+            String session = sessionKey(request.getSessionId());
+            if (session != null) {
+                sessions.add(session);
+            }
+        }
+        for (String raw : dataStore.getRecentWorkProfileObservations(tenantId, learningKey,
+                dataStore.observationCapacity())) {
+            WorkProfileObservation observation = deserialize(raw);
+            if (observation == null) {
+                continue;
+            }
+            boolean ofTheSession = observation.sessionKey() != null
+                    && sessions.contains(observation.sessionKey());
+            if (ofTheSession || requests.stream().anyMatch(request -> observationId(request.getEventId(),
+                    observation.requestPath(), observation.actionFamily(), observation.decisionState(),
+                    request.getDescription()).equals(observation.observationId()))) {
+                dataStore.removeWorkProfileObservation(tenantId, learningKey, raw);
+            }
+        }
     }
 
     /**
@@ -891,16 +928,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
     }
 
     private static String sessionKey(String sessionId) {
-        if (!StringUtils.hasText(sessionId)) {
-            return null;
-        }
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(sessionId.trim().getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest, 0, 12);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return RequestFactRedaction.sessionKey(sessionId);
     }
 
     /**
@@ -935,18 +963,23 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
 
     private String resolveObservationId(SecurityEvent event, long timestampMs, String requestPath, String actionFamily, String decisionState) {
         Map<String, Object> metadata = event.getMetadata();
+        return observationId(firstText(event.getEventId(),
+                metadata != null ? metadata.get("correlationId") : null,
+                metadata != null ? metadata.get("executionId") : null,
+                event.getSessionId(),
+                event.getUserId(),
+                resolveTenantId(event),
+                Long.toString(timestampMs)), requestPath, actionFamily, decisionState, event.getDescription());
+    }
+
+    private String observationId(String identity, String requestPath, String actionFamily, String decisionState,
+                                 String description) {
         String fingerprint = String.join("|",
-                safeText(firstText(event.getEventId(),
-                        metadata != null ? metadata.get("correlationId") : null,
-                        metadata != null ? metadata.get("executionId") : null,
-                        event.getSessionId(),
-                        event.getUserId(),
-                        resolveTenantId(event),
-                        Long.toString(timestampMs))),
+                safeText(identity),
                 safeText(requestPath),
                 safeText(actionFamily),
                 safeText(decisionState),
-                safeText(event.getDescription()));
+                safeText(description));
         return UUID.nameUUIDFromBytes(fingerprint.getBytes(StandardCharsets.UTF_8)).toString();
     }
 

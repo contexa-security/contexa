@@ -110,12 +110,34 @@ class ZeroTrustConsoleMetricsTest {
                 decided("v1", "a", 22, 50)))).as("the first came back: it was in use throughout").isNull();
     }
 
+    /** What is replaced a part at a time: one analysis's model, a version tried on a part of the users first. */
+    @Test
+    void theVersionInUseStartsWhereTheLastPartOfItWasReplaced() {
+        assertThat(ZeroTrustConsoleService.versionSince(List.of(decided("v1", "a", 1, 50), decided("v1", "b", 50, 100),
+                decided("LAYER2", "MODEL", "v1", "c", 1, 95)))).as("the first analysis alone changed its model")
+                .isEqualTo(hour(50));
+        assertThat(ZeroTrustConsoleService.versionSince(List.of(decided("v1", "a", 1, 50), decided("v1", "b", 50, 100),
+                decided("LAYER2", "MODEL", "v1", "c", 5, 95)))).as("the second analysis began later")
+                .isEqualTo(hour(50));
+        assertThat(ZeroTrustConsoleService.versionSince(List.of(decided("v1", "a", 1, 60), decided("v2", "a", 20, 100))))
+                .as("tried on a part of the users, then given to all").isEqualTo(hour(60));
+        assertThat(ZeroTrustConsoleService.versionSince(List.of(decided("v1", "a", 1, 50), decided("v2", "a", 50, 50))))
+                .as("only just being tried on a part of the users").isNull();
+        assertThat(ZeroTrustConsoleService.versionSince(List.of(decided("v1", "a", 1, 99),
+                decided("LAYER1", "MODEL_LESS", "v1", "asked", 100, 105)))).as("an outage names the model asked").isNull();
+    }
+
     private static Instant hour(int hour) {
         return Instant.parse("2026-12-01T00:00:00Z").plus(Duration.ofHours(hour));
     }
 
     private static ZeroTrustConsoleReader.StatsRow decided(String bundle, String model, int from, int to) {
-        return new ZeroTrustConsoleReader.StatsRow("SHADOW", "ALLOW", "MODEL", null, "LAYER1", null, null, "HUMAN", null,
+        return decided("LAYER1", "MODEL", bundle, model, from, to);
+    }
+
+    private static ZeroTrustConsoleReader.StatsRow decided(String stage, String source, String bundle, String model,
+                                                           int from, int to) {
+        return new ZeroTrustConsoleReader.StatsRow("SHADOW", "ALLOW", source, null, stage, null, null, "HUMAN", null,
                 bundle, model, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, hour(from), hour(to),
                 new long[0], 0, 0);
     }

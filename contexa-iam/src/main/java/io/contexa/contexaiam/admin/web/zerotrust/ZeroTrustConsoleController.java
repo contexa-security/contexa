@@ -22,6 +22,7 @@ import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.DecisionPa
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.DecisionRow;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Evaluation;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.EvaluationSaved;
+import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.ObservedAgain;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Impact;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Operations;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Overview;
@@ -272,6 +273,21 @@ public class ZeroTrustConsoleController {
         } catch (IllegalArgumentException invalid) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, invalid.getMessage());
             problem.setProperty("code", "INVALID_EVALUATION");
+            return ResponseEntity.badRequest().body(problem);
+        }
+    }
+
+    /** Ends the block SHADOW remembers of a decision, so its user is decided on again. */
+    @ResponseBody
+    @PostMapping(API + "/decisions/{observationId}/observe-again")
+    public ResponseEntity<?> observeAgain(@PathVariable String observationId, Authentication authentication) {
+        requireAdmin(authentication);
+        try {
+            ObservedAgain ended = records.observeAgain(observationId, authentication.getName());
+            return ended == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(ended);
+        } catch (IllegalArgumentException refused) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, refused.getMessage());
+            problem.setProperty("code", "NO_STANDING_BLOCK");
             return ResponseEntity.badRequest().body(problem);
         }
     }

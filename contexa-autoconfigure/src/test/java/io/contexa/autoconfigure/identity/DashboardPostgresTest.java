@@ -621,6 +621,8 @@ class DashboardPostgresTest {
         challenges("often", first, 2);
         challenges("often", second, 2);
         challenges("twice", second, 2);
+        // SHADOW asked nobody: what it would have asked is not added to what ENFORCE asked
+        challenges("SHADOW", "twice", second, 3);
         challenges("long.ago", now.minus(Duration.ofDays(10)).truncatedTo(ChronoUnit.HOURS), 5);
         // The decisions behind the counts; the latest step-up, not its hour, is the user's last signal
         decision("often-1", "often", "CHALLENGE", "FIRST", first.plus(Duration.ofMinutes(5)));
@@ -744,7 +746,8 @@ class DashboardPostgresTest {
     /** A decision of a user as the decision service keeps it, with what the console reads of it. */
     private static void decision(String id, String user, String action, String attempt, Instant moment) {
         jdbc.update("insert into ctxa_ai_security_decision_observation (observation_id, user_id, final_action, "
-                + "attempt_kind, created_at) values (?, ?, ?, ?, ?)", id, user, action, attempt, at(moment));
+                + "attempt_kind, decision_boundary_mode, created_at) values (?, ?, ?, ?, 'ENFORCE', ?)", id, user, action,
+                attempt, at(moment));
     }
 
     private static LocalDateTime local(Instant moment) {
@@ -752,8 +755,12 @@ class DashboardPostgresTest {
     }
 
     private static void challenges(String user, Instant hour, long count) {
-        jdbc.update("insert into ctxa_zt_item_hourly (bucket_start, dimension, item, detail, counted) "
-                + "values (?, 'USER', ?, 'CHALLENGE', ?)", at(hour), user, count);
+        challenges("ENFORCE", user, hour, count);
+    }
+
+    private static void challenges(String mode, String user, Instant hour, long count) {
+        jdbc.update("insert into ctxa_zt_item_hourly (bucket_start, decision_boundary_mode, dimension, item, detail, "
+                + "counted) values (?, ?, 'USER', ?, 'CHALLENGE', ?)", at(hour), mode, user, count);
     }
 
     /** A decision record sealed after the one before it, written as the audit writes it; returns its hash. */

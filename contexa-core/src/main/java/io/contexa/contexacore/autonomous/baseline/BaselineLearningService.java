@@ -289,6 +289,120 @@ public class BaselineLearningService {
         return locks;
     }
 
+    /**
+     * Takes back what these allowed requests of the user taught, once they are found to be no usual behaviour (a
+     * breach): each value of a request counts once less, and a value no other request taught leaves the baseline. A
+     * personal baseline only these requests taught goes. The organization a person's request names gives them up too.
+     * The average trust, the learned dates and the members stay: they name no value of a request.
+     *
+     * @return false when a baseline could not be read or stored and still holds them
+     */
+    public boolean unlearn(String userId, Collection<SecurityEvent> events) {
+        if (!StringUtils.hasText(userId) || events == null || events.isEmpty()) {
+            return true;
+        }
+        Map<String, List<SecurityEvent>> personal = new LinkedHashMap<>();
+        Map<String, List<SecurityEvent>> organizations = new LinkedHashMap<>();
+        for (SecurityEvent event : events) {
+            personal.computeIfAbsent(personalKey(userId, event), key -> new ArrayList<>()).add(event);
+            String organizationId = agentRequest(userId, event) ? null : resolveOrganizationId(event, userId);
+            if (organizationId != null) {
+                organizations.computeIfAbsent(organizationId, key -> new ArrayList<>()).add(event);
+            }
+        }
+        boolean taken = true;
+        for (Map.Entry<String, List<SecurityEvent>> entry : personal.entrySet()) {
+            taken &= Boolean.TRUE.equals(underLock(USER_LOCK_PREFIX + entry.getKey(),
+                    () -> unlearnPersonal(entry.getKey(), entry.getValue())));
+        }
+        for (Map.Entry<String, List<SecurityEvent>> entry : organizations.entrySet()) {
+            taken &= Boolean.TRUE.equals(underLock(ORGANIZATION_LOCK_PREFIX + entry.getKey(),
+                    () -> unlearnOrganization(entry.getKey(), entry.getValue())));
+        }
+        return taken;
+    }
+
+    private boolean unlearnPersonal(String key, List<SecurityEvent> events) {
+        BaselineDataStore.BaselineRead read = readPersonal(key);
+        if (read.isFailed()) {
+            log.error("[BaselineLearningService] Personal baseline could not be read, nothing taken back: key={}", key);
+            return false;
+        }
+        if (read.baseline() == null) {
+            return true;
+        }
+        BaselineVector left = withoutRequests(read.baseline(), events);
+        if (left.getElementFrequencies() != null && left.getElementFrequencies().isEmpty()) {
+            baselineDataStore.deleteUserBaselineKey(key);
+            return true;
+        }
+        if (!saveWithOneRetry(key, left)) {
+            log.error("[BaselineLearningService] Personal baseline could not be stored, nothing taken back: key={}", key);
+            return false;
+        }
+        return true;
+    }
+
+    private boolean unlearnOrganization(String organizationId, List<SecurityEvent> events) {
+        BaselineDataStore.BaselineRead read = baselineDataStore.readOrganizationBaseline(organizationId);
+        if (read == null) {
+            read = BaselineDataStore.BaselineRead.of(baselineDataStore.getOrganizationBaseline(organizationId));
+        }
+        if (read.isFailed()) {
+            log.error("[BaselineLearningService] Organization baseline could not be read, nothing taken back: "
+                    + "organizationId={}", organizationId);
+            return false;
+        }
+        if (read.baseline() != null) {
+            baselineDataStore.saveOrganizationBaseline(organizationId, withoutRequests(read.baseline(), events));
+        }
+        return true;
+    }
+
+    /** The baseline with each value of these requests counted once less per request, and out of it at none. */
+    private BaselineVector withoutRequests(BaselineVector baseline, List<SecurityEvent> events) {
+        Map<String, Long> frequencies = new HashMap<>(baseline.getElementFrequencies() != null
+                ? baseline.getElementFrequencies() : Map.of());
+        if (frequencies.isEmpty()) {
+            return baseline;
+        }
+        Set<String> gone = new HashSet<>();
+        for (SecurityEvent event : events) {
+            for (String key : requestKeys(event)) {
+                Long count = frequencies.get(key);
+                if (count != null && count > 1) {
+                    frequencies.put(key, count - 1);
+                } else if (count != null) {
+                    frequencies.remove(key);
+                    gone.add(key);
+                }
+            }
+        }
+        BaselineVector left = withoutElements(baseline, frequencies, gone);
+        left.setUpdateCount(fewer(baseline.getUpdateCount(), events.size()));
+        left.setAvgRequestCount(fewer(baseline.getAvgRequestCount(), events.size()));
+        return left;
+    }
+
+    private static Long fewer(Long count, int requests) {
+        return count != null ? Math.max(0L, count - requests) : null;
+    }
+
+    /** The frequency keys the learning of this request counted. */
+    private List<String> requestKeys(SecurityEvent event) {
+        String browser = extractBrowser(event);
+        String operatingSystem = SecuritySemanticNormalizer.normalizeOperatingSystem(
+                extractMetadataText(event, "deviceOs", "os"), extractOS(event.getUserAgent()));
+        return requestKeys(
+                SecuritySemanticNormalizer.normalizeNetwork(event.getSourceIp(), extractMetadataText(event, "ipBand")),
+                extractHourFromSecurityEvent(event), extractDayFromSecurityEvent(event), extractPathFamily(event), browser,
+                SecuritySemanticNormalizer.device(browser, operatingSystem),
+                SecuritySemanticNormalizer.normalizeAuthenticationType(
+                        extractMetadataText(event, "authMethod", "authenticationType")),
+                extractActionFamily(event), extractResourceFamily(event), extractUASignature(event.getUserAgent()),
+                operatingSystem);
+    }
+
     private boolean shouldLearnFromSecurityEvent(SecurityDecision decision) {
         return decision.resolveAutonomousAction() == ZeroTrustAction.ALLOW;
     }
@@ -582,30 +696,40 @@ public class BaselineLearningService {
         }
         Map<String, Long> frequencies = new HashMap<>(baseline.getElementFrequencies());
         frequencies.keySet().removeAll(expired);
+        return withoutElements(baseline, frequencies, expired);
+    }
+
+    /** The baseline with these frequencies and without the values that left it, their stamps included. */
+    private static BaselineVector withoutElements(BaselineVector baseline, Map<String, Long> frequencies,
+                                                  Set<String> gone) {
         Map<String, Long> stamps = new HashMap<>(baseline.getElementLastSeen() != null
                 ? baseline.getElementLastSeen() : Map.of());
-        stamps.keySet().removeAll(expired);
+        stamps.keySet().removeAll(gone);
+        Set<String> verified = new HashSet<>(baseline.getVerifiedElements() != null
+                ? baseline.getVerifiedElements() : Set.of());
+        verified.removeAll(gone);
         return BaselineVector.builder()
                 .userId(baseline.getUserId())
-                .normalIpRanges(kept(baseline.getNormalIpRanges(), FREQ_PREFIX_IP, expired))
-                .normalAccessHours(keptNumbers(baseline.getNormalAccessHours(), FREQ_PREFIX_HOUR, expired))
-                .normalAccessDays(keptNumbers(baseline.getNormalAccessDays(), FREQ_PREFIX_DAY, expired))
-                .frequentPaths(kept(baseline.getFrequentPaths(), FREQ_PREFIX_PATH, expired))
-                .normalUserAgents(kept(baseline.getNormalUserAgents(), FREQ_PREFIX_UA, expired))
-                .normalOperatingSystems(kept(baseline.getNormalOperatingSystems(), FREQ_PREFIX_OS, expired))
-                .normalBrowsers(kept(baseline.getNormalBrowsers(), FREQ_PREFIX_BROWSER, expired))
-                .normalDevices(kept(baseline.getNormalDevices(), FREQ_PREFIX_DEVICE, expired))
-                .normalIpBands(kept(baseline.getNormalIpBands(), FREQ_PREFIX_IP_BAND, expired))
-                .normalAuthenticationTypes(kept(baseline.getNormalAuthenticationTypes(), FREQ_PREFIX_AUTH, expired))
-                .frequentActionFamilies(kept(baseline.getFrequentActionFamilies(), FREQ_PREFIX_ACTION, expired))
-                .frequentResourceFamilies(kept(baseline.getFrequentResourceFamilies(), FREQ_PREFIX_RESOURCE, expired))
+                .normalIpRanges(kept(baseline.getNormalIpRanges(), FREQ_PREFIX_IP, gone))
+                .normalAccessHours(keptNumbers(baseline.getNormalAccessHours(), FREQ_PREFIX_HOUR, gone))
+                .normalAccessDays(keptNumbers(baseline.getNormalAccessDays(), FREQ_PREFIX_DAY, gone))
+                .frequentPaths(kept(baseline.getFrequentPaths(), FREQ_PREFIX_PATH, gone))
+                .normalUserAgents(kept(baseline.getNormalUserAgents(), FREQ_PREFIX_UA, gone))
+                .normalOperatingSystems(kept(baseline.getNormalOperatingSystems(), FREQ_PREFIX_OS, gone))
+                .normalBrowsers(kept(baseline.getNormalBrowsers(), FREQ_PREFIX_BROWSER, gone))
+                .normalDevices(kept(baseline.getNormalDevices(), FREQ_PREFIX_DEVICE, gone))
+                .normalIpBands(kept(baseline.getNormalIpBands(), FREQ_PREFIX_IP_BAND, gone))
+                .normalAuthenticationTypes(kept(baseline.getNormalAuthenticationTypes(), FREQ_PREFIX_AUTH, gone))
+                .frequentActionFamilies(kept(baseline.getFrequentActionFamilies(), FREQ_PREFIX_ACTION, gone))
+                .frequentResourceFamilies(kept(baseline.getFrequentResourceFamilies(), FREQ_PREFIX_RESOURCE, gone))
                 .vocabularyVersion(baseline.getVocabularyVersion())
+                .learnedMembers(baseline.getLearnedMembers())
                 .learnedDates(baseline.getLearnedDates())
                 .recentNovelty(baseline.getRecentNovelty())
                 .updateCount(baseline.getUpdateCount())
                 .elementFrequencies(frequencies)
                 .elementLastSeen(stamps)
-                .verifiedElements(new HashSet<>(verified))
+                .verifiedElements(verified)
                 .lastUpdated(baseline.getLastUpdated())
                 .avgRequestCount(baseline.getAvgRequestCount())
                 .avgTrustScore(baseline.getAvgTrustScore())

@@ -106,6 +106,7 @@ public class PromptEvidenceComposer {
         String userPrompt = promptResult.getUserPrompt();
         if (userPrompt != null && !userPrompt.isBlank()) {
             metadata.putIfAbsent(PromptRuntimeTelemetrySupport.FIRST_PASS_USER_PROMPT, userPrompt);
+            metadata.put(PromptRuntimeTelemetrySupport.LAST_USER_PROMPT, userPrompt);
         }
         putPromptLength(metadata, context, "systemPromptLength", promptResult.getSystemPrompt());
         putPromptLength(metadata, context, "userPromptLength", promptResult.getUserPrompt());

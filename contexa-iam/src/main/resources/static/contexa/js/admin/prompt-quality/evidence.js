@@ -614,11 +614,11 @@
             return;
         }
         crumbs(detail);
-        band.replaceChildren(actionChip(detail.action),
+        band.replaceChildren(...[actionChip(detail.action),
             el('span', {text: m('band.version', detail.version || '—')}),
             el('span', {text: m('band.sealedAt', ZT.time(detail.capturedAt))}),
             detail.stage === 'SHADOW' ? el('span', {class: 'zt-band-note', text: m('band.shadow')}) : null,
-            ZT.info(m('band.note')));
+            ZT.info(m('band.note'))].filter(Boolean));
         const replay = P.button(m('replay.run'), 'fa-redo', 'refresh', {'data-pqa-action': 'replay-top'});
         const promote = P.button(m('promote.run'), 'fa-upload', 'primary', {'data-pqa-action': 'promote'});
         const holder = el('div', {class: 'zt-item'});

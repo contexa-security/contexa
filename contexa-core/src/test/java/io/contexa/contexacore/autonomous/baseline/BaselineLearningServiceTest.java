@@ -778,6 +778,66 @@ class BaselineLearningServiceTest {
     }
 
     @Test
+    @DisplayName("Requests found to be a breach stop being the user's and the organization's usual behaviour")
+    void unlearnedRequestsLeaveTheBaselinesAndTheUsersOwnStay() {
+        InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(400));
+        BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
+        Instant own = Instant.parse("2026-03-01T01:00:00Z");
+        SecurityEvent first = organizationNetworkEvent("10.0.0.1", own);
+        SecurityEvent second = organizationNetworkEvent("10.0.0.1", own.plus(Duration.ofMinutes(5)));
+        SecurityEvent breach = organizationNetworkEvent("203.0.113.77", own.plus(Duration.ofMinutes(9)));
+        for (SecurityEvent event : List.of(first, second, breach)) {
+            learning.learnIfNormal("user-u", allowDecision(), event);
+        }
+
+        assertThat(learning.unlearn("user-u", List.of(breach))).isTrue();
+
+        for (BaselineVector left : List.of(store.getUserBaseline("user-u"), store.getOrganizationBaseline("org-u"))) {
+            assertThat(left.getNormalIpBands()).containsExactly("10.0.0.0/24");
+            assertThat(left.getNormalIpRanges()).containsExactly("10.0.0.0/24");
+            assertThat(left.getElementFrequencies()).containsEntry("ipBand:10.0.0.0/24", 2L)
+                    .doesNotContainKey("ipBand:203.0.113.0/24");
+            // The browser both used stays, counted once less.
+            assertThat(left.getNormalBrowsers()).hasSize(1);
+            assertThat(left.getUpdateCount()).isEqualTo(2L);
+            assertThat(left.getElementLastSeen()).doesNotContainKey("ipBand:203.0.113.0/24");
+        }
+    }
+
+    @Test
+    @DisplayName("A baseline only the breach taught goes, and the next decision reads none")
+    void aBaselineOnlyTheBreachTaughtGoes() {
+        InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(400));
+        BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
+        SecurityEvent breach = networkEvent("203.0.113.77", Instant.parse("2026-03-01T10:00:00Z"), false);
+        learning.learnIfNormal("user-v", allowDecision(), breach);
+
+        assertThat(learning.unlearn("user-v", List.of(breach))).isTrue();
+
+        assertThat(store.getUserBaseline("user-v")).isNull();
+        assertThat(learning.getPersonalBaseline("user-v", breach)).isNull();
+        // A user without a baseline has nothing to take back.
+        assertThat(learning.unlearn("user-w", List.of(breach))).isTrue();
+    }
+
+    @Test
+    @DisplayName("A baseline the store did not read is left as it is and the reversal says so")
+    void aBaselineTheStoreDidNotReadIsNotTakenBack() {
+        doReturn(BaselineDataStore.BaselineRead.failed()).when(baselineDataStore).readUserBaseline("user-z");
+
+        assertThat(service.unlearn("user-z", List.of(networkEvent("10.0.0.1", Instant.now(), false)))).isFalse();
+
+        verify(baselineDataStore, never()).saveUserBaseline(anyString(), any());
+        verify(baselineDataStore, never()).deleteUserBaselineKey(anyString());
+    }
+
+    private static SecurityEvent organizationNetworkEvent(String ip, Instant at) {
+        SecurityEvent event = networkEvent(ip, at, false);
+        event.addMetadata("organizationId", "org-u");
+        return event;
+    }
+
+    @Test
     @DisplayName("When a dimension is full, the value whose frequency counts least after its age leaves")
     void theValueWhoseAgedFrequencyCountsLeastGivesUpItsPlace() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(400));

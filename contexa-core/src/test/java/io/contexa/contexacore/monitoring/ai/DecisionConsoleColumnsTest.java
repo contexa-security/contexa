@@ -181,8 +181,9 @@ class DecisionConsoleColumnsTest {
                 tuple("BaselineStatus", "NONE (no learned requests)", null, false),
                 tuple("RoleScope", "no peers besides the user", "UNAVAILABLE_NOW", false),
                 tuple(null, null, null, true));
-        DecisionConsoleColumns.Values kept = DecisionConsoleColumns.of(meta("userPrompt", prompt), result,
-                ZeroTrustAction.CHALLENGE, Instant.now());
+        result.setPromptFacts(PromptFactLines.read(prompt));
+        DecisionConsoleColumns.Values kept = DecisionConsoleColumns.of(Map.of(), result, ZeroTrustAction.CHALLENGE,
+                Instant.now());
         assertThat(kept.reasons()).extracting(DecisionConsoleColumns.Reason::factName)
                 .containsExactly("BaselineStatus", "RoleScope", null);
     }

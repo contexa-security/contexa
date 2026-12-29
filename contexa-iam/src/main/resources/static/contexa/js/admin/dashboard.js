@@ -204,6 +204,9 @@
         if (shadow) {
             node.append(el('span', {class: 'zt-band-note', text: t('zt.console.ui.band.shadow')}));
         }
+        if (!off) {
+            node.append(...ZT.otherModes(zt.header || {}, {period: periodKey}));
+        }
         if (s.standalone) {
             node.append(el('span', {class: 'zt-warning', role: 'note', text: t('zt.console.ui.band.standalone')}));
         }
@@ -231,7 +234,7 @@
             add('policy', 'BAD', d('todo.policyConflicts', ZT.count(policy.conflictCount), ZT.count(policy.duplicateCount)),
                 POLICY_ISSUES, d('todo.policyConflicts.rule'));
         }
-        (zt.alerts || []).filter(alert => alert.severity === 'WARN').forEach(alert => add('zeroTrust', 'WARN',
+        (zt.alerts || []).filter(alert => alert.severity !== 'INFO').forEach(alert => add('zeroTrust', alert.severity,
             alert.message, ZT.keepPeriod(alert.link), t('zt.console.ui.overview.alerts.rule.' + alert.key)));
         if (zt.reviewPending > 0) {
             add('zeroTrust', 'WARN', d('todo.reviewQueue', ZT.count(zt.reviewPending)), Z + '/decisions?view=review',

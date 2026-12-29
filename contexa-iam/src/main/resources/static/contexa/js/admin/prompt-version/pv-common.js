@@ -395,7 +395,7 @@
                     }
                     close({reason: text});
                 }, {primary: true, name: 'confirm'});
-            modal.replaceChildren(
+            modal.replaceChildren(...[
                 el('button', {type: 'button', class: 'modal-close-x', 'aria-label': t('pv.confirm.cancel'), text: '×'}),
                 el('h4', {class: 'pv-confirm-title', id: 'pv-confirm-title', text: options.title}),
                 rows, ...(options.content || []),
@@ -404,7 +404,7 @@
                     text: options.reasonRequired ? t('pv.confirm.reason') : t('pv.confirm.reasonLabel')}), reason) : null,
                 problem,
                 el('div', {class: 'ai-confirm-actions'}, confirmButton,
-                    button(t('pv.confirm.cancel'), null, () => close(null), {name: 'cancel'})));
+                    button(t('pv.confirm.cancel'), null, () => close(null), {name: 'cancel'}))].filter(Boolean));
             modal.querySelector('.modal-close-x').addEventListener('click', () => close(null));
             overlay.setAttribute('aria-labelledby', 'pv-confirm-title');
             overlay.classList.remove('hidden');

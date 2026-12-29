@@ -22,6 +22,7 @@ import io.contexa.contexacore.ThreatAssessment;
 import io.contexa.contexacore.autonomous.event.CompositeLlmAnalysisEventListener;
 import io.contexa.contexacore.autonomous.event.LlmAnalysisEventListener;
 import io.contexa.contexacore.autonomous.store.ExpiringStateStore;
+import io.contexa.contexacore.autonomous.tiered.prompt.PromptFactLines;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionCitationCheck;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContract;
 import io.contexa.contexacore.autonomous.tiered.SecurityDecision;
@@ -98,13 +99,7 @@ public class ColdPathEventProcessor implements IPathProcessor, ExpiringStateStor
                     .success(true)
                     .build();
             ThreatAnalysisResult analysisResult = performTieredAIAnalysis(event, riskScore, listenerMetadata);
-            // The first prompt was kept only for the second pass; so were the first reason codes,
-            // and the explanations it weighed.
-            if (event.getMetadata() != null) {
-                event.getMetadata().remove(PromptRuntimeTelemetrySupport.FIRST_PASS_USER_PROMPT);
-                event.getMetadata().remove(PromptRuntimeTelemetrySupport.FIRST_PASS_REASON_CODES);
-                event.getMetadata().remove(PromptRuntimeTelemetrySupport.FIRST_PASS_HYPOTHESES);
-            }
+            result.setPromptFacts(promptFactsOf(event, analysisResult.getReasonCodes()));
             result.setAction(analysisResult.getAction());
             result.setProposedAction(analysisResult.getProposedAction());
             result.setConfidence(analysisResult.getConfidence());
@@ -178,7 +173,39 @@ public class ColdPathEventProcessor implements IPathProcessor, ExpiringStateStor
                     ProcessingResult.ProcessingPath.COLD_PATH,
                     "AI analysis failed: " + e.getMessage()
             );
+        } finally {
+            // The prompts were kept only for the second pass and for naming the facts the reasons cite; so
+            // were the first reason codes, and the explanations it weighed. An analysis that failed leaves none either.
+            dropAnalysisText(event);
         }
+    }
+
+    private static void dropAnalysisText(SecurityEvent event) {
+        Map<String, Object> metadata = event != null ? event.getMetadata() : null;
+        if (metadata == null) {
+            return;
+        }
+        for (String key : PromptRuntimeTelemetrySupport.analysisOnlyKeys()) {
+            if (metadata.containsKey(key)) {
+                metadata.remove(key);
+            }
+        }
+    }
+
+    /**
+     * The numbered facts of the prompt the kept reason codes were given on: the first one when a second pass kept the
+     * first reasons, else the last one drawn.
+     */
+    private static PromptFactLines promptFactsOf(SecurityEvent event,
+                                                 List<SecurityDecisionOutputContract.Citation> reasonCodes) {
+        Map<String, Object> metadata = event.getMetadata();
+        if (metadata == null || reasonCodes == null || reasonCodes.isEmpty()) {
+            return null;
+        }
+        boolean firstReasonsKept = reasonCodes.equals(metadata.get(PromptRuntimeTelemetrySupport.FIRST_PASS_REASON_CODES));
+        Object prompt = metadata.get(firstReasonsKept ? PromptRuntimeTelemetrySupport.FIRST_PASS_USER_PROMPT
+                : PromptRuntimeTelemetrySupport.LAST_USER_PROMPT);
+        return prompt instanceof String text ? PromptFactLines.read(text) : null;
     }
 
     private ThreatAnalysisResult performTieredAIAnalysis(SecurityEvent event, double riskScore, Map<String, Object> listenerMetadata) {

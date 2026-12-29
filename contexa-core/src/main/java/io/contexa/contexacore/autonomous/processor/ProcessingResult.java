@@ -15,12 +15,15 @@
  */
 package io.contexa.contexacore.autonomous.processor;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import io.contexa.contexacore.autonomous.tiered.prompt.PromptFactLines;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionCitationCheck;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContract;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -82,6 +85,13 @@ public class ProcessingResult {
     private List<Map<String, Object>> hypotheses;
     /** What the response check found of the reason codes of the answer; null without a model answer. */
     private SecurityDecisionCitationCheck citationCheck;
+    /**
+     * The numbered facts of the prompt the reason codes were given on, which name what a cited ID meant; null when no
+     * prompt was drawn. They hold request values, so the result is neither written nor printed with them.
+     */
+    @JsonIgnore
+    @ToString.Exclude
+    private PromptFactLines promptFacts;
 
     @Builder.Default
     private Map<String, Object> analysisData = new HashMap<>();

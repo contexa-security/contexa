@@ -25,7 +25,9 @@ import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionCitationCheck;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
+import io.contexa.contexacore.autonomous.service.RecordedDecisionLearning;
 import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
+import io.contexa.contexacore.std.components.prompt.PromptRuntimeTelemetrySupport;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcOperations;
@@ -192,6 +194,11 @@ public class AiSecurityDecisionObservationWriter {
         Map<String, Object> storedMetadata = metadataWithLatencyBreakdown(metadata, result, System.currentTimeMillis());
         storedMetadata.computeIfPresent("sessionId",
                 (key, session) -> RequestFactRedaction.sessionReference(String.valueOf(session)));
+        // What the request's learning is known by when an administrator finds the decision wrong later.
+        if (event.getDescription() != null) {
+            storedMetadata.put(RecordedDecisionLearning.EVENT_DESCRIPTION,
+                    SensitiveValueSanitizer.sanitizeText(event.getDescription()));
+        }
         if (result != null && result.getReasoning() != null) {
             storedMetadata.put("finalDecisionReasoning", SensitiveValueSanitizer.sanitizeText(result.getReasoning()));
         }
@@ -350,7 +357,8 @@ public class AiSecurityDecisionObservationWriter {
 
     /**
      * Why the decision joins the review queue as it is written, or null: a rule its model answer still broke, else
-     * a first block SHADOW would have made. A test run is no decision to review.
+     * a block SHADOW would have made, by the first analysis of the request or by the model asked about it again after
+     * a failure. A test run is no decision to review.
      */
     static String reviewReason(DecisionConsoleColumns.Values console, String testRunId, Map<String, Object> metadata,
                                ZeroTrustAction finalAction) {
@@ -361,7 +369,7 @@ public class AiSecurityDecisionObservationWriter {
             return REVIEW_RULE_BREACH;
         }
         boolean shadowBlock = finalAction == ZeroTrustAction.BLOCK && "SHADOW".equals(zeroTrustBoundary(metadata))
-                && DecisionConsoleColumns.ATTEMPT_FIRST.equals(console.attemptKind());
+                && DecisionConsoleColumns.isDecision(console.attemptKind(), console.decisionSource());
         return shadowBlock ? REVIEW_SHADOW_BLOCK : null;
     }
 
@@ -560,6 +568,8 @@ public class AiSecurityDecisionObservationWriter {
         if (metadata != null) {
             metadata.forEach((key, value) -> copy.put(key, SensitiveValueSanitizer.sanitizeValueForKey(key, value)));
         }
+        // A row stored before its analysis ended (a timeout, a rejection) still finds the prompt on the event.
+        copy.keySet().removeAll(PromptRuntimeTelemetrySupport.analysisOnlyKeys());
         copy.putIfAbsent("analysisObservationRecordedAt", observationRecordedAtMs);
         Long executionStartedAt = longValue(copy.get("analysisExecutionStartedAt"));
         if (executionStartedAt != null && result != null && result.getProcessingTimeMs() > 0) {

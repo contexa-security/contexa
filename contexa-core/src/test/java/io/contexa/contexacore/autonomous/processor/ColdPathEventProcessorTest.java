@@ -31,12 +31,26 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import io.contexa.contexacore.autonomous.tiered.prompt.PromptFactLines;
+import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionContext;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContract;
+import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionRequest;
+import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionStandardPromptTemplate;
+import io.contexa.contexacore.monitoring.ai.DecisionConsoleColumns;
+import io.contexa.contexacore.std.components.prompt.PromptGenerationResult;
+import io.contexa.contexacore.std.components.prompt.PromptGenerator;
+import io.contexa.contexacore.std.pipeline.PipelineExecutionContext;
+import io.contexa.contexacore.std.pipeline.step.PromptEvidenceComposer;
+
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -127,6 +141,79 @@ class ColdPathEventProcessorTest {
         ProcessingResult layer2 = processor.processEvent(event, 0.5);
 
         assertThat(layer2.getReasonCodes()).containsExactly(new SecurityDecisionOutputContract.Citation("DEVIATION_TIME", "F1"));
+    }
+
+    /**
+     * What the reasons cite is named from the prompt the pipeline drew for the event, by the real composer: the last
+     * one when the second analysis gives reasons of its own, the first one when it keeps the first reasons. No prompt
+     * stays on the event.
+     */
+    @Test
+    @DisplayName("The facts the reasons cite are named from the drawn prompt, and no prompt stays on the event")
+    void theCitedFactsAreNamedFromTheDrawnPromptAndNoPromptStays() {
+        SecurityDecisionOutputContract.Citation first = new SecurityDecisionOutputContract.Citation("BASELINE_MATCH", "B1");
+        SecurityDecisionOutputContract.Citation second = new SecurityDecisionOutputContract.Citation("BASELINE_MATCH", "B2");
+        String firstPrompt = "=== USER BASELINE (learned) ===\n[B1] BaselineStatus: ESTABLISHED\n";
+        String secondPrompt = firstPrompt + "[B2] UsualDevices: Chrome/143 on WINDOWS\n";
+
+        SecurityEvent decidedFirst = decided(firstPrompt, null, List.of(first), null);
+        ProcessingResult one = processor.processEvent(decidedFirst, 0.2);
+        assertThat(one.getPromptFacts().find("B1")).get().extracting(PromptFactLines.Line::name).isEqualTo("BaselineStatus");
+        assertThat(names(one)).containsExactly("BaselineStatus");
+        assertThat(decidedFirst.getMetadata()).doesNotContainKeys("firstPassUserPrompt", "lastUserPrompt");
+        assertThat(decidedFirst.getMetadata().toString()).doesNotContain("USER BASELINE");
+
+        SecurityEvent decidedAgain = decided(firstPrompt, secondPrompt, List.of(first), List.of(second));
+        assertThat(names(processor.processEvent(decidedAgain, 0.5))).containsExactly("UsualDevices");
+        assertThat(decidedAgain.getMetadata().toString()).doesNotContain("USER BASELINE");
+    }
+
+    @Test
+    @DisplayName("An analysis that failed leaves no prompt on the event either")
+    void aFailedAnalysisLeavesNoPromptOnTheEvent() {
+        SecurityEvent event = SecurityEvent.builder().eventId("failed-1").userId("user-1").metadata(new HashMap<>()).build();
+        when(contextualStrategy.evaluate(any(SecurityEvent.class))).thenAnswer(call -> {
+            compose(call.getArgument(0), "=== USER BASELINE (learned) ===\n[B1] BaselineStatus: ESTABLISHED\n");
+            throw new IllegalStateException("model unavailable");
+        });
+
+        ProcessingResult result = processor.processEvent(event, 0.2);
+
+        assertThat(result.getPromptFacts()).isNull();
+        assertThat(event.getMetadata()).doesNotContainKeys("firstPassUserPrompt", "lastUserPrompt");
+    }
+
+    private SecurityEvent decided(String firstPrompt, String secondPrompt,
+                                  List<SecurityDecisionOutputContract.Citation> firstReasons,
+                                  List<SecurityDecisionOutputContract.Citation> secondReasons) {
+        SecurityEvent event = SecurityEvent.builder().eventId("facts-1").userId("user-1").metadata(new HashMap<>()).build();
+        when(contextualStrategy.evaluate(any(SecurityEvent.class))).thenAnswer(call -> {
+            compose(call.getArgument(0), firstPrompt);
+            return ThreatAssessment.builder().action(secondPrompt == null ? "ALLOW" : "ESCALATE").reasoning("Usual work")
+                    .reasonCodes(firstReasons).shouldEscalate(secondPrompt != null).build();
+        });
+        when(expertStrategy.evaluate(any(SecurityEvent.class))).thenAnswer(call -> {
+            compose(call.getArgument(0), secondPrompt);
+            return ThreatAssessment.builder().action("ALLOW").reasoning("Usual work").reasonCodes(secondReasons)
+                    .shouldEscalate(false).build();
+        });
+        return event;
+    }
+
+    /** Draws a prompt as the pipeline does: the composer keeps it on the event for the analysis. */
+    private static void compose(SecurityEvent event, String prompt) {
+        PromptGenerator generator = mock(PromptGenerator.class);
+        when(generator.generatePrompt(any(), any(), any())).thenReturn(new PromptGenerationResult(null, "SYSTEM", prompt,
+                Map.of(), null));
+        new PromptEvidenceComposer(generator).compose(new SecurityDecisionRequest(new SecurityDecisionContext(event,
+                new SecurityDecisionStandardPromptTemplate.SessionContext(), null, List.of())),
+                new PipelineExecutionContext(event.getEventId()));
+    }
+
+    /** The names the decision's record keeps for the facts its reasons cite. */
+    private static List<String> names(ProcessingResult result) {
+        return DecisionConsoleColumns.of(Map.of(), result, ZeroTrustAction.ALLOW, Instant.now()).reasons().stream()
+                .map(DecisionConsoleColumns.Reason::factName).toList();
     }
 
     @Test

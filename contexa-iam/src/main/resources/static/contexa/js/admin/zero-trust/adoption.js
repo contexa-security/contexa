@@ -156,7 +156,7 @@
                 title: t(P + 'kpi.stoppedDefinition')}),
             ZT.kpi({tone: 'red', icon: 'fa-user-lock', label: t(P + 'wouldHave.blockedAccounts'),
                 value: would.blockedAccounts == null ? null : ZT.count(would.blockedAccounts),
-                sub: t(P + 'links.shadowBlocks'), href: shadowBlocksUrl(adoption),
+                sub: t(P + 'links.shadowBlocks', ZT.count(would.blocks || 0)), href: trialUrl(adoption, 'BLOCK'),
                 title: t(P + 'wouldHave.blockedAccountsDefinition')}));
     }
 
@@ -168,13 +168,14 @@
     // ----- the verdict and the gauge of the criteria -----
 
     function observation(adoption) {
-        if (adoption.observedMode === 'SHADOW' && adoption.observedSince) {
-            return t(P + 'observing', ZT.count(adoption.observedDays), ZT.day(adoption.observedSince));
+        if (!adoption.observedSince) {
+            return t(P + 'notObserved');
         }
-        if (adoption.observedSince) {
-            return t(P + 'observedBefore', ZT.count(adoption.observedDays), ZT.day(adoption.observedSince));
-        }
-        return t(P + 'notObserved');
+        // The trial that is over says when it ended: what came after it is not weighed.
+        return adoption.observedUntil
+            ? t(P + 'observedBefore', ZT.count(adoption.observedDays), ZT.day(adoption.observedSince),
+                ZT.day(adoption.observedUntil))
+            : t(P + 'observing', ZT.count(adoption.observedDays), ZT.day(adoption.observedSince));
     }
 
     function gaugeCard(weighed) {
@@ -276,23 +277,18 @@
             box, baseline);
     }
 
-    /**
-     * A block SHADOW would have made blocks nobody, so the accounts it would have blocked are
-     * reviewed in the review queue, which holds those blocks for it.
-     */
-    function shadowBlocksUrl() {
-        return PAGES + '/decisions?view=review&reason=SHADOW_BLOCK';
-    }
-
-    /** The requests SHADOW would have stopped, in the decision list of the trial's period. */
-    function stoppedUrl(adoption) {
-        const params = new URLSearchParams({mode: 'SHADOW', action: 'STOPPED'});
+    /** The decisions of the trial with the action, in the decision list of the trial's period. */
+    function trialUrl(adoption, action) {
+        const params = new URLSearchParams({mode: 'SHADOW', action});
         const period = adoption.header && adoption.header.period;
         if (period && period.from) {
             // The trial's own period from the moment it starts (the list reads it from that hour, as the
-            // number counts it) to today.
+            // number counts it) to its end, or to now while it goes on.
             params.set('period', 'custom');
             params.set('from', String(period.from));
+            if (adoption.observedUntil) {
+                params.set('to', String(period.to));
+            }
         }
         if (adoption.header && adoption.header.tenant) {
             params.set('tenant', adoption.header.tenant);
@@ -307,10 +303,10 @@
         const median = would.burdenMedianPerWeek || {};
         const top = would.burdenP95PerWeek || {};
         return ZT.card(t(P + 'wouldHave.title'), t(P + 'wouldHave.aside'), ZT.valueRows([
-            Object.assign(count('stopped', would.stopped), {href: stoppedUrl(adoption)}),
+            Object.assign(count('stopped', would.stopped), {href: trialUrl(adoption, 'STOPPED')}),
             {label: t(P + 'wouldHave.followed'), value: ZT.metricText(would.followed || {}),
                 title: t(P + 'wouldHave.followedDefinition')}, count('users', would.users),
-            Object.assign(count('blockedAccounts', would.blockedAccounts), {href: shadowBlocksUrl(adoption)}),
+            Object.assign(count('blockedAccounts', would.blockedAccounts), {href: trialUrl(adoption, 'BLOCK')}),
             {label: median.label || '', value: ZT.metricText(median), title: median.description || null},
             {label: top.label || t(P + 'wouldHave.burdenP95', ''), value: ZT.metricText(top),
                 title: top.description || null}]));

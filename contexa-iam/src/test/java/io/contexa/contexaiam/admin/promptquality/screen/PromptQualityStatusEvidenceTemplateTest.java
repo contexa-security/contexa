@@ -68,8 +68,8 @@ class PromptQualityStatusEvidenceTemplateTest {
                 .contains("id=\"zt-period\"", "id=\"zt-band\"", "id=\"pqa-notice\"", "id=\"pqa-confirm-overlay\"",
                         "id=\"zt-messages\"", "id=\"pqa-paths\"", "class=\"zt-toolbar\"");
         assertThat(tabs(korean)).containsExactly("status*", "cases", "measure", "versions", "evidence");
-        assertThat(scripts(korean)).containsExactly("/contexa/js/admin/zero-trust/console-common.js?v=20261118-k119",
-                "/contexa/js/admin/prompt-quality/pqa-parts.js?v=20261122-s3",
+        assertThat(scripts(korean)).containsExactly("/contexa/js/admin/zero-trust/console-common.js?v=20261229-m2",
+                "/contexa/js/admin/prompt-quality/pqa-parts.js?v=20261229-m2",
                 "/contexa/js/admin/prompt-quality/status.js?v=20261223-ev1");
 
         String english = render("status", Locale.ENGLISH, true, null);
@@ -91,10 +91,10 @@ class PromptQualityStatusEvidenceTemplateTest {
                 .contains("id=\"zt-period\"", "id=\"zt-band\"", "id=\"pqa-notice\"", "id=\"pqa-confirm-overlay\"")
                 .doesNotContain("data-package-id=");
         assertThat(tabs(list)).containsExactly("status", "cases", "measure", "versions", "evidence*");
-        assertThat(scripts(list)).containsExactly("/contexa/js/admin/zero-trust/console-common.js?v=20261118-k119",
-                "/contexa/js/admin/prompt-quality/pqa-parts.js?v=20261122-s3",
+        assertThat(scripts(list)).containsExactly("/contexa/js/admin/zero-trust/console-common.js?v=20261229-m2",
+                "/contexa/js/admin/prompt-quality/pqa-parts.js?v=20261229-m2",
                 "/contexa/js/admin/prompt-quality/case-answer.js?v=20261123-sup3",
-                "/contexa/js/admin/prompt-quality/evidence.js?v=20261123-sup3");
+                "/contexa/js/admin/prompt-quality/evidence.js?v=20261229-m2");
 
         String decision = render("evidence", Locale.ENGLISH, true, "3f2b-91c0");
         assertThat(decision).contains("id=\"pv-title\">Sealed evidence</h1>")

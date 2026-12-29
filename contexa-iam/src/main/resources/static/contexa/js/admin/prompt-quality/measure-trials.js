@@ -140,7 +140,7 @@
             return wrap;
         }
         const same = result.sameAction;
-        wrap.append(
+        wrap.append(...[
             el('div', {class: 'zt-verdict', role: 'status'}, el('p', {text: verdict(result)})),
             ZT.kpiRow(
                 ZT.kpi({tone: 'green', icon: 'fa-equals', label: t('pv.trial.same'),
@@ -158,7 +158,7 @@
                     sub: t('pv.trial.vsSub', result.reference.name, PV.tokens(result.reference.averageAnswerTokens))})),
             distributionCard(result),
             changedCard(result, view.writable && !open ? await divergentOf(trial.id) : null, trial),
-            open ? null : nextActions(view));
+            open ? null : nextActions(view)].filter(Boolean));
         return wrap;
     }
 

@@ -17,8 +17,14 @@ package io.contexa.contexaiam.admin.web.zerotrust;
 
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.json.ContexaJsonMappers;
+import io.contexa.contexacommon.store.ContexaStores;
+import io.contexa.contexacommon.store.StoreGate;
+import io.contexa.contexacore.autonomous.audit.UndecidedCallsAudit;
 import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ShadowDecisionMemory;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
+import io.contexa.contexacore.autonomous.service.RecordedDecisionLearning;
+import io.contexa.contexacore.autonomous.service.RecordedDecisionLearning.RecordedRequest;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustHourlyStats;
@@ -42,6 +48,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.mockito.ArgumentCaptor;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -64,6 +71,12 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 /**
  * On a real database: every screen's numbers against decision rows whose numbers are known,
@@ -574,12 +587,14 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * SHADOW decides on a blocked user no more until an administrator lifts the block, which SHADOW has nothing to lift:
-     * the review of the decision lifts it, of that decision and no other.
+     * SHADOW decides on a blocked user no more until an administrator handles the block, as ENFORCE does: a block found
+     * wrong is lifted and its request learned, one found right stands until it is ended, of that decision and no other.
      */
     @Test
-    @DisplayName("A reviewed block of SHADOW is lifted, so its user is decided on again")
-    void aReviewedBlockOfShadowIsLifted() {
+    @DisplayName("A block of SHADOW found wrong is lifted and learned, and one found right stands until it is ended")
+    void aBlockOfShadowFoundWrongIsLiftedAndOneFoundRightStands() {
+        RecordedDecisionLearning learning = mock(RecordedDecisionLearning.class);
+        records.setRecordedLearning(learning);
         ShadowDecisionMemory memory = new ShadowDecisionMemory(new InMemoryZeroTrustActionRepository(), () -> false);
         records.setShadowMemory(memory);
         for (String user : List.of("s1", "s2", "s3")) {
@@ -590,15 +605,268 @@ class ZeroTrustConsolePostgresTest {
                     "processingGeneration", "1"));
         }
         Evaluation valid = new Evaluation(true, null, null);
+        Evaluation wrong = new Evaluation(false, "OVERREACTION", null);
 
-        assertThat(records.evaluate("shadow-s1", valid, "admin").observedAgain()).isTrue();
-        assertThat(records.evaluate("shadow-s2", valid, "admin").observedAgain()).as("a later block stands").isFalse();
-        assertThat(records.evaluate("block-1", valid, "admin").observedAgain()).as("ENFORCE has its release").isFalse();
+        assertThat(records.detail("shadow-s1", Locale.ENGLISH).shadowBlockStands()).isTrue();
+        assertThat(records.evaluate("shadow-s1", wrong, "admin")).satisfies(saved -> {
+            assertThat(saved.observedAgain()).isTrue();
+            assertThat(saved.blockStands()).isFalse();
+        });
+        assertThat(records.evaluate("shadow-s3", valid, "admin")).satisfies(saved -> {
+            assertThat(saved.observedAgain()).isFalse();
+            assertThat(saved.blockStands()).isTrue();
+        });
+        assertThat(records.evaluate("shadow-s2", wrong, "admin").observedAgain()).as("a later block stands").isFalse();
+        assertThat(records.evaluate("block-1", wrong, "admin").observedAgain()).as("ENFORCE has its release").isFalse();
 
         assertThat(memory.remembers().getCurrentAction("s1")).isNotEqualTo(ZeroTrustAction.BLOCK);
         assertThat(memory.remembers().getCurrentAction("s2")).isEqualTo(ZeroTrustAction.BLOCK);
         assertThat(memory.remembers().getCurrentAction("s3")).isEqualTo(ZeroTrustAction.BLOCK);
-        assertThat(records.evaluate("shadow-s1", valid, "admin").observedAgain()).as("nothing left to lift").isFalse();
+        ArgumentCaptor<RecordedRequest> learned = ArgumentCaptor.forClass(RecordedRequest.class);
+        verify(learning).learnReleased(learned.capture());
+        assertThat(learned.getValue().userId()).isEqualTo("s1");
+
+        assertThat(records.observeAgain("shadow-s3", "admin").observationId()).isEqualTo("shadow-s3");
+        assertThat(memory.remembers().getCurrentAction("s3")).isNotEqualTo(ZeroTrustAction.BLOCK);
+        assertThat(records.detail("shadow-s3", Locale.ENGLISH)).satisfies(detail -> {
+            assertThat(detail.shadowBlockStands()).isFalse();
+            assertThat(detail.outcomes()).extracting(outcome -> outcome.kind())
+                    .containsExactlyInAnyOrder("EVALUATED_VALID", "OBSERVED_AGAIN");
+        });
+        assertThatThrownBy(() -> records.observeAgain("shadow-s3", "admin")).as("nothing left to end")
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(records.observeAgain("missing", "admin")).isNull();
+        verifyNoMoreInteractions(learning);
+    }
+
+    /**
+     * A breach is not the user's usual behaviour, nor is what the same session was allowed: each of them is taken back
+     * once, a store that fails leaves them to be taken back again, and the allowance they left standing ends.
+     */
+    @Test
+    @DisplayName("A confirmed breach takes back what its session taught")
+    void aConfirmedBreachTakesBackWhatItsSessionTaught() {
+        RecordedDecisionLearning learning = mock(RecordedDecisionLearning.class);
+        records.setRecordedLearning(learning);
+        ZeroTrustActionRepository inForce = new InMemoryZeroTrustActionRepository();
+        records.setDecisionsInForce(inForce);
+        inForce.writeFinalAction("thief", ZeroTrustAction.ALLOW, Map.of("requestId", "request-later-allow"));
+        Instant at = now.minus(Duration.ofHours(1));
+        for (String id : List.of("breach", "same-session", "other-session", "kept-stricter", "stopped")) {
+            decision(Map.of("observation_id", id, "user_id", "thief", "final_action", "stopped".equals(id) ? "BLOCK"
+                    : "ALLOW", "session_id", "other-session".equals(id) ? "sid-other" : "sid-stolen", "enforcement_result",
+                    "kept-stricter".equals(id) ? "KEPT_STRICTER" : "APPLIED"), at);
+        }
+        when(learning.reverse(anyList())).thenReturn(false, true);
+
+        assertThat(records.confirmBreach("request-breach", "a stolen session", "admin")).satisfies(first -> {
+            assertThat(first.already()).isFalse();
+            assertThat(first.learningReversed()).as("a store failed").isFalse();
+        });
+        assertThat(records.detail("breach", Locale.ENGLISH).breachStillLearned()).isTrue();
+        assertThat(records.confirmBreach("request-breach", null, "admin")).satisfies(again -> {
+            assertThat(again.already()).isTrue();
+            assertThat(again.reversed()).isEqualTo(2);
+            assertThat(again.learningReversed()).isTrue();
+        });
+        assertThat(records.confirmBreach("request-breach", null, "admin").reversed()).as("each once").isZero();
+
+        ArgumentCaptor<List<RecordedRequest>> reversed = ArgumentCaptor.captor();
+        verify(learning, times(2)).reverse(reversed.capture());
+        assertThat(reversed.getValue()).extracting(RecordedRequest::eventId)
+                .containsExactlyInAnyOrder("event-breach", "event-same-session");
+        assertThat(inForce.getCurrentAction("thief")).isNotEqualTo(ZeroTrustAction.ALLOW);
+        assertThat(records.detail("breach", Locale.ENGLISH)).satisfies(detail -> {
+            assertThat(detail.learningReversedAt()).isNotNull();
+            assertThat(detail.breachStillLearned()).isFalse();
+        });
+        assertThat(records.detail("other-session", Locale.ENGLISH).learningReversedAt()).isNull();
+    }
+
+    /**
+     * When the model fails, an action is set without it and the request is asked about again: the answer is a decision
+     * of its own, which the numbers count, the list shows and the request opens. Asked again in vain it is a failure.
+     */
+    @Test
+    @DisplayName("The decision made once the model came back is counted, listed and opened")
+    void theDecisionMadeOnceTheModelCameBackIsCountedListedAndOpened() {
+        Instant at = now.minus(Duration.ofHours(1));
+        decision(Map.of("observation_id", "failed-first", "request_id", "request-outage", "final_action", "CHALLENGE",
+                "decision_source", "MODEL_LESS", "decision_change_cause", "TECHNICAL_FALLBACK"), at);
+        decision(Map.of("observation_id", "again-in-vain", "request_id", "request-outage", "final_action", "CHALLENGE",
+                "decision_source", "MODEL_LESS", "decision_change_cause", "TECHNICAL_FALLBACK", "attempt_kind", "AGAIN"),
+                at.plusSeconds(10));
+        decision(Map.of("observation_id", "again-block", "request_id", "request-outage", "final_action", "BLOCK",
+                "attempt_kind", "AGAIN"), at.plusSeconds(20));
+        new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock).rebuildOnce();
+        ZeroTrustConsoleRange week = service.range("week", null, null);
+
+        Overview overview = service.overview("week", null, null, null, Locale.ENGLISH);
+        List<String> blocks = rows(week, new ZeroTrustDecisionRecords.Filter("BLOCK", null, null, null, null, null, null,
+                null));
+        List<String> failed = rows(week, new ZeroTrustDecisionRecords.Filter(ZeroTrustDecisionRecords.FAILED, null, null,
+                null, null, null, null, null));
+        long failures = service.operations("week", null, null, null, Locale.ENGLISH).failureTrend().stream()
+                .mapToLong(point -> point.byKind().values().stream().mapToLong(Long::longValue).sum()).sum();
+        DecisionDetail again = records.detail("again-block", Locale.ENGLISH);
+
+        assertThat(overview.summary().decisions()).as("the ten, the first and the answer").isEqualTo(12);
+        assertThat(overview.summary().blocks()).isEqualTo(2);
+        assertThat(overview.listed().decisions()).isEqualTo(12);
+        assertThat(overview.listed().byAction()).containsEntry("BLOCK", (long) blocks.size());
+        assertThat(blocks).containsExactlyInAnyOrder("block-1", "again-block");
+        assertThat(failed).containsExactlyInAnyOrder("timeout-1", "block-1", "failed-first", "again-in-vain");
+        assertThat(failures).isEqualTo(failed.size());
+        assertThat(records.observationOfRequest("request-outage")).as("what applies now").isEqualTo("again-block");
+        assertThat(again.action()).isEqualTo("BLOCK");
+        assertThat(again.attempt()).isEqualTo("AGAIN");
+        assertThat(again.sameRequest()).extracting(other -> other.observationId()).containsExactly("failed-first");
+    }
+
+    /** SHADOW stops nothing: its decisions are never added to those that did stop a request, and are said beside them. */
+    @Test
+    @DisplayName("A screen counts the decisions of one mode and says what it leaves out")
+    void aScreenCountsTheDecisionsOfOneModeAndSaysWhatItLeavesOut() {
+        Instant at = now.minus(Duration.ofHours(1));
+        for (int i = 0; i < 3; i++) {
+            decision(Map.of("observation_id", "shadow-" + i, "user_id", "s" + i, "final_action", i == 0 ? "BLOCK" : "ALLOW",
+                    "decision_boundary_mode", "SHADOW"), at);
+        }
+        new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock).rebuildOnce();
+
+        Overview enforce = service.overview("week", null, null, null, Locale.ENGLISH);
+        assertThat(enforce.summary().stopped()).isEqualTo(4);
+        assertThat(enforce.header().countedMode()).isEqualTo("ENFORCE");
+        assertThat(enforce.header().otherModes()).singleElement().satisfies(other -> {
+            assertThat(other.mode()).isEqualTo("SHADOW");
+            assertThat(other.decisions()).isEqualTo(3);
+            assertThat(other.stopped()).isEqualTo(1);
+        });
+        assertThat(enforce.listed().decisions()).as("the list shows every mode's").isEqualTo(13);
+        assertThat(service.impact("week", null, null, null, Locale.ENGLISH).header().decisions()).isEqualTo(10);
+        assertThat(service.trust("week", null, null, null, Locale.ENGLISH).header().decisions()).isEqualTo(10);
+
+        properties.setMode(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
+        assertThat(service.overview("week", null, null, null, Locale.ENGLISH)).satisfies(shadow -> {
+            assertThat(shadow.summary().decisions()).isEqualTo(3);
+            assertThat(shadow.summary().stopped()).isEqualTo(1);
+        });
+        properties.setMode(SecurityZeroTrustProperties.EnforcementMode.DISABLED);
+        assertThat(service.overview("week", null, null, null, Locale.ENGLISH).header().countedMode())
+                .as("off: the mode that decided last").isEqualTo("SHADOW");
+    }
+
+    /** An outage leaves most requests without any decision, which is what is warned of. */
+    @Test
+    @DisplayName("Requests the model left undecided are warned of")
+    void requestsTheModelLeftUndecidedAreWarnedOf() {
+        Instant at = now.minus(Duration.ofMinutes(20));
+        // With the time-out and the decision without the model every test has: nine failures.
+        for (int i = 0; i < 7; i++) {
+            decision(Map.of("observation_id", "timeout-out-" + i, "final_action", "PENDING_ANALYSIS", "attempt_kind",
+                    "TIMEOUT", "success", false, "failure_type", "EVENT_TIMEOUT"), at);
+        }
+        new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock).rebuildOnce();
+        assertThat(service.overview("week", null, null, null, Locale.ENGLISH).alerts()).extracting(Alert::key)
+                .doesNotContain("decisionFailures");
+
+        decision(Map.of("observation_id", "again-in-vain", "final_action", "CHALLENGE", "attempt_kind", "AGAIN",
+                "decision_source", "MODEL_LESS", "decision_change_cause", "TECHNICAL_FALLBACK"), at);
+        new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock).rebuildOnce();
+        assertThat(service.overview("week", null, null, null, Locale.ENGLISH).alerts())
+                .filteredOn(alert -> "decisionFailures".equals(alert.key())).singleElement().satisfies(alert -> {
+                    assertThat(alert.severity()).isEqualTo("WARN");
+                    assertThat(alert.message()).startsWith("10 ");
+                    assertThat(alert.link()).endsWith("/decisions?period=day&action=FAILED");
+                });
+    }
+
+    /** While the store the decisions are kept in does not answer, the calls go on: the screens say so. */
+    @Test
+    @DisplayName("A store that does not answer is shown, and the calls it let through once it is back")
+    void aStoreThatDoesNotAnswerIsShownAndTheCallsItLetThroughOnceItIsBack() {
+        StoreGate redis = mock(StoreGate.class);
+        ContexaStores stores = mock(ContexaStores.class);
+        when(stores.redis()).thenReturn(redis);
+        when(redis.isDown()).thenReturn(true);
+        ZeroTrustConsoleService distributed = new ZeroTrustConsoleService(() -> jdbc, properties, null,
+                ContexaJsonMappers.mapper(), () -> null, false, clock);
+        distributed.setStores(() -> stores);
+
+        assertThat(distributed.overview("week", null, null, null, Locale.ENGLISH).alerts()).first().satisfies(alert -> {
+            assertThat(alert.key()).isEqualTo("storeDown");
+            assertThat(alert.severity()).isEqualTo("BAD");
+        });
+        assertThat(stateStore(distributed)).isEqualTo("BAD REDIS_DOWN");
+
+        when(redis.isDown()).thenReturn(false);
+        assertThat(stateStore(distributed)).isEqualTo("GOOD REDIS");
+        assertThat(distributed.overview("week", null, null, null, Locale.ENGLISH).alerts()).extracting(Alert::key)
+                .doesNotContain("storeDown", "storeWasDown");
+        jdbc.update("INSERT INTO ctxa_audit_log (timestamp, principal_name, resource_identifier, decision, event_category, "
+                + "action, details) VALUES (?, 'SYSTEM', 'ContexaStores', 'NO_DECISION', 'SECURITY_ERROR', ?, "
+                + "'{\"calls\":7}')", Timestamp.from(now.minus(Duration.ofHours(3))), UndecidedCallsAudit.ACTION);
+        try {
+            assertThat(distributed.overview("week", null, null, null, Locale.ENGLISH).alerts()).first()
+                    .satisfies(alert -> {
+                        assertThat(alert.key()).isEqualTo("storeWasDown");
+                        assertThat(alert.message()).startsWith("7 ");
+                    });
+        } finally {
+            // The audit log is no table the other tests empty.
+            jdbc.update("DELETE FROM ctxa_audit_log WHERE action = ?", UndecidedCallsAudit.ACTION);
+        }
+    }
+
+    private static String stateStore(ZeroTrustConsoleService console) {
+        return console.operations("week", null, null, null, Locale.ENGLISH).components().stream()
+                .filter(component -> "STATE_STORE".equals(component.key()))
+                .map(component -> component.status() + " " + component.value()).findFirst().orElseThrow();
+    }
+
+    /** The trial shown while ENFORCE is in effect ended when it took over: nothing after that was observed. */
+    @Test
+    @DisplayName("The trial before ENFORCE ends where ENFORCE took over")
+    void theTrialBeforeEnforceEndsWhereEnforceTookOver() {
+        Instant started = now.minus(Duration.ofDays(6));
+        Instant ended = now.minus(Duration.ofDays(2));
+        modeChange(started, "ENFORCE", "SHADOW");
+        modeChange(ended, "SHADOW", "ENFORCE");
+        try {
+            decision(Map.of("observation_id", "trial-allow", "final_action", "ALLOW", "decision_boundary_mode", "SHADOW"),
+                    started.plus(Duration.ofHours(2)));
+            decision(Map.of("observation_id", "trial-block", "final_action", "BLOCK", "decision_boundary_mode", "SHADOW"),
+                    ended.minus(Duration.ofHours(3)));
+            decision(Map.of("observation_id", "trial-block-2", "final_action", "BLOCK", "decision_boundary_mode", "SHADOW"),
+                    ended.minus(Duration.ofHours(2)));
+            decision(Map.of("observation_id", "before-trial", "final_action", "BLOCK", "decision_boundary_mode", "SHADOW"),
+                    started.minus(Duration.ofDays(3)));
+            // A first run rebuilds the last 48 hours alone, so each part of the time before is counted by a run of its day
+            for (Instant run : List.of(started.minus(Duration.ofDays(2)), started.plus(Duration.ofHours(3)), ended)) {
+                new ZeroTrustHourlyStats(() -> jdbc, properties, null, Clock.fixed(run, ZoneId.systemDefault()))
+                        .rebuildOnce();
+            }
+
+            Adoption adoption = service.adoption(null, Locale.ENGLISH);
+
+            assertThat(Instant.parse(adoption.observedUntil())).isEqualTo(ended);
+            assertThat(adoption.observedDays()).as("the days up to the change").isEqualTo(3);
+            assertThat(adoption.header().decisions()).isEqualTo(3);
+            assertThat(adoption.wouldHave().blockedAccounts()).as("one user").isEqualTo(1);
+            assertThat(adoption.wouldHave().blocks()).isEqualTo(2);
+            ZeroTrustConsoleRange linked = service.range("custom", adoption.header().period().from(),
+                    adoption.header().period().to());
+            assertThat(rows(linked, new ZeroTrustDecisionRecords.Filter("BLOCK", null, null, null, null, null, "SHADOW",
+                    null))).containsExactlyInAnyOrder("trial-block", "trial-block-2");
+        } finally {
+            jdbc.update("DELETE FROM ctxa_audit_log WHERE event_category = 'ZERO_TRUST_MODE_CHANGED'");
+        }
+    }
+
+    private static void modeChange(Instant at, String from, String to) {
+        jdbc.update("INSERT INTO ctxa_audit_log (timestamp, principal_name, resource_identifier, decision, event_category, "
+                + "details) VALUES (?, 'admin', 'contexa.security.zerotrust.mode', ?, 'ZERO_TRUST_MODE_CHANGED', ?)",
+                Timestamp.from(at), to, "{\"previousMode\":\"" + from + "\"}");
     }
 
     /** What a reason cites is read from the row, or from the sealed prompt for a row stored before it was kept. */
@@ -1035,7 +1303,8 @@ class ZeroTrustConsolePostgresTest {
         // block-1 of every test was released; block-twice was released and evaluated, and counts once.
         assertThat(listed).containsExactlyInAnyOrder("block-asked", "block-open");
         assertThat(alert.message()).isEqualTo("2 blocks no administrator has reviewed");
-        assertThat(alert.link()).isEqualTo("/contexa/admin/zero-trust/decisions?action=BLOCK&outcome=UNREVIEWED");
+        assertThat(alert.link())
+                .isEqualTo("/contexa/admin/zero-trust/decisions?action=BLOCK&outcome=UNREVIEWED&mode=ENFORCE");
         assertThat(rows(week, new ZeroTrustDecisionRecords.Filter("BLOCK", null, null, null, null, "NONE", null, null)))
                 .containsExactly("block-open");
     }
@@ -1077,6 +1346,7 @@ class ZeroTrustConsolePostgresTest {
         String day = LocalDate.ofInstant(at, ZoneId.systemDefault()).toString();
 
         Adoption adoption = service.adoption(null, Locale.ENGLISH);
+        properties.setMode(SecurityZeroTrustProperties.EnforcementMode.ENFORCE);
         Overview overview = service.overview("week", null, null, null, Locale.ENGLISH);
 
         assertThat(adoption.trend()).filteredOn(point -> day.equals(point.day())).singleElement().satisfies(point -> {
@@ -1084,7 +1354,7 @@ class ZeroTrustConsolePostgresTest {
             assertThat(point.totalP95Ms()).as("the SHADOW decisions took 1.5 s").isNotNull().isLessThanOrEqualTo(2_000L);
         });
         assertThat(overview.trend()).filteredOn(point -> day.equals(point.day())).singleElement()
-                .satisfies(point -> assertThat(point.totalP95Ms()).as("every mode").isGreaterThan(30_000L));
+                .satisfies(point -> assertThat(point.totalP95Ms()).as("the ENFORCE decisions").isGreaterThan(30_000L));
     }
 
     /** A challenge's code request is a value of the outcome filter. */

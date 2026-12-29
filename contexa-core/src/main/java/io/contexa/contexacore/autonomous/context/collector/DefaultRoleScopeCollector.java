@@ -37,6 +37,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -119,6 +120,40 @@ public class DefaultRoleScopeCollector implements RoleScopeCollector {
             return new StoredRoleScopeHistory("HISTORY_UNAVAILABLE", raw, scopeKey, List.of(), historyScanLimit());
         }
         return new StoredRoleScopeHistory("API_RETURN_OBSERVED", raw, scopeKey, history, historyScanLimit());
+    }
+
+    /**
+     * A request's observation is found by its event id in the scope its roles name, and in the scope last stored for its
+     * user: a value the recorded request no longer holds may name another scope.
+     */
+    @Override
+    public void forget(Collection<SecurityEvent> requests) {
+        Map<List<String>, Set<String>> scopes = new LinkedHashMap<>();
+        for (SecurityEvent request : requests) {
+            LearningSubject subject = LearningSubject.of(request);
+            if (subject == null || request.getEventId() == null) {
+                continue;
+            }
+            String tenantId = resolveTenantId(request);
+            String observationId = stableObservationId(request.getEventId());
+            AuthorizationScopeState named = resolveAuthorizationScopeState(request.getMetadata());
+            AuthorizationScopeState stored = deserializeAuthorizationState(
+                    dataStore.getAuthorizationScopeState(tenantId, subject.key()));
+            for (AuthorizationScopeState scope : Arrays.asList(named, stored)) {
+                if (scope != null && scope.scopeKey() != null) {
+                    scopes.computeIfAbsent(Arrays.asList(tenantId, scope.scopeKey()), key -> new HashSet<>())
+                            .add(observationId);
+                }
+            }
+        }
+        scopes.forEach((scope, observationIds) -> {
+            for (String raw : dataStore.getRecentRoleScopeObservations(scope.get(0), scope.get(1), historyScanLimit())) {
+                RoleScopeObservation observation = deserializeObservation(raw);
+                if (observation != null && observationIds.contains(observation.observationId())) {
+                    dataStore.removeRoleScopeObservation(scope.get(0), scope.get(1), raw);
+                }
+            }
+        });
     }
 
     /**

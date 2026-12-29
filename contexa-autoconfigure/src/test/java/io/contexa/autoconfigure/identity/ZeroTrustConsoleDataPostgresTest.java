@@ -349,22 +349,28 @@ class ZeroTrustConsoleDataPostgresTest {
                 .containsEntry("decision_change_cause", "KEPT_STRICTER");
     }
 
-    /** A retry, a re-judgement, a timeout, a rejection and a test run are no decisions of their own. */
+    /**
+     * A retry, a timeout, a rejection, a test run and a request asked about again in vain are no decisions of their own;
+     * the answer to a request asked about again after its analysis failed is one, since it is what applies.
+     */
     @Test
-    @DisplayName("The hourly table counts first decisions only")
-    void theHourlyTableCountsFirstDecisionsOnly() {
+    @DisplayName("The hourly table counts the decisions and no other attempt")
+    void theHourlyTableCountsTheDecisionsAndNoOtherAttempt() {
         Instant at = clock.instant().minus(Duration.ofMinutes(10));
         decision("first-allow", at, "FIRST", "ALLOW", null, null);
         decision("first-challenge", at, "FIRST", "CHALLENGE", null, null);
         decision("retry", at, "RETRY", "CHALLENGE", null, null);
         decision("again", at, "AGAIN", "CHALLENGE", null, null);
+        decision("again-in-vain", at, "AGAIN", "CHALLENGE", null, null);
+        jdbc.update("UPDATE ctxa_ai_security_decision_observation SET decision_source = 'MODEL_LESS', "
+                + "decision_change_cause = 'MODEL_ERROR' WHERE observation_id = 'again-in-vain'");
         decision("timeout", at, "TIMEOUT", "PENDING_ANALYSIS", null, null);
         decision("rejected", at, "REJECTED", "PENDING_ANALYSIS", null, null);
         decision("test-run", at, "FIRST", "BLOCK", null, "run-1");
 
         new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock).rebuildOnce();
 
-        assertThat(hourly("SUM(decision_count)", "final_action <> 'NO_DECISION'", hourOf(at))).isEqualTo(2L);
+        assertThat(hourly("SUM(decision_count)", "final_action <> 'NO_DECISION'", hourOf(at))).isEqualTo(3L);
         assertThat(jdbc.queryForList("SELECT final_action FROM ctxa_zt_stats_hourly WHERE bucket_start = ?",
                 String.class, Timestamp.from(hourOf(at))))
                 .as("the timeout and the rejection got no decision of their request, one row for each failure")
@@ -373,9 +379,12 @@ class ZeroTrustConsoleDataPostgresTest {
                 + "WHERE final_action = 'NO_DECISION'", String.class)).containsExactlyInAnyOrder("TIMEOUT", "REJECTED");
         assertThat(hourly("SUM(decision_count)", "final_action = 'NO_DECISION'", hourOf(at))).isEqualTo(2L);
         assertThat(jdbc.queryForObject("SELECT SUM(measured) FROM ctxa_zt_latency_hourly WHERE stage = 'TOTAL'",
-                Long.class)).as("the latency of the decisions only").isEqualTo(2L);
+                Long.class)).as("the latency of the decisions only").isEqualTo(3L);
         assertThat(jdbc.queryForObject("SELECT SUM(counted) FROM ctxa_zt_item_hourly WHERE dimension = 'USER'",
-                Long.class)).isEqualTo(2L);
+                Long.class)).isEqualTo(3L);
+        assertThat(jdbc.queryForList("SELECT item || ' ' || counted FROM ctxa_zt_item_hourly WHERE dimension = ?",
+                String.class, ZeroTrustHourlyStats.ASKED_AGAIN_FAILED)).as("the failure is counted apart, by its cause")
+                .containsExactly("MODEL_ERROR 1");
     }
 
     /** The decisions by provider and model, and by what started their analysis. */

@@ -45,6 +45,7 @@ public interface PromptVersionAudit {
     String CASE_SUBMITTED = "PROMPT_QUALITY_CASE_SUBMITTED";
     String CASE_ANSWER_CHANGED = "PROMPT_QUALITY_CASE_ANSWER_CHANGED";
     String CASE_CONFIRMED = "PROMPT_QUALITY_CASE_CONFIRMED";
+    String CASE_DELETED = "PROMPT_QUALITY_CASE_DELETED";
     String CASE_SET_PUBLISHED = "PROMPT_QUALITY_CASE_SET_PUBLISHED";
 
     /** Who the product's versions are registered by at start: the product, no person. */
