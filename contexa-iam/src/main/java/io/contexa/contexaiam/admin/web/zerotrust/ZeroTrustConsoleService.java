@@ -59,11 +59,13 @@ import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.StoppedCar
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.StoppedSide;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Throughput;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Trust;
+import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.TrialRestart;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.TrustCard;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.UserChallenges;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.Previous;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.UnknownFact;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.WouldHave;
+import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionChange;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.PeriodRate;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionPeriod;
@@ -168,6 +170,11 @@ public class ZeroTrustConsoleService {
     // ----- the band above every screen -----
 
     Header header(ZeroTrustConsoleRange range, String tenant, List<StatsRow> rows) {
+        return header(range, tenant, rows, null);
+    }
+
+    /** The band of a screen that reads the decisions of one mode, their rows given; every mode's for null. */
+    private Header header(ZeroTrustConsoleRange range, String tenant, List<StatsRow> rows, String decidedIn) {
         String mode = properties.getMode() != null ? properties.getMode().name() : null;
         Instant since = modeSince(mode);
         Map<String, Long> bundles = new LinkedHashMap<>();
@@ -179,7 +186,7 @@ public class ZeroTrustConsoleService {
             }
         }
         return new Header(range.period(), mode, since != null ? since.toString() : null, decisions(rows),
-                reader.distinct(range, tenant, null, "USER", null), ZeroTrustConsoleMetrics.shares(bundles),
+                reader.distinct(range, tenant, decidedIn, "USER", null), ZeroTrustConsoleMetrics.shares(bundles),
                 ZeroTrustConsoleMetrics.shares(models), standalone, tenant);
     }
 
@@ -872,8 +879,17 @@ public class ZeroTrustConsoleService {
         Instant now = clock.instant();
         Instant from = shadowSince != null ? shadowSince : now.minus(Duration.ofDays(90));
         ZeroTrustConsoleRange range = new ZeroTrustConsoleRange("custom", from, now);
-        List<StatsRow> all = reader.stats(range, tenant);
-        List<StatsRow> rows = all.stream().filter(r -> SHADOW.equals(r.mode())).toList();
+        List<StatsRow> rows = shadowRows(range, tenant);
+        // The record of a prompt version or a model no longer used says nothing of the one that would be enforced:
+        // the trial counts from the hour the one in use took over.
+        TrialRestart versionChange = null;
+        Instant versionSince = versionSince(rows);
+        if (versionSince != null) {
+            long before = decisions(rows);
+            range = new ZeroTrustConsoleRange("custom", versionSince, now);
+            rows = shadowRows(range, tenant);
+            versionChange = new TrialRestart(versionSince.toString(), before - decisions(rows));
+        }
         Instant first = rows.stream().map(StatsRow::first).filter(Objects::nonNull).min(Comparator.naturalOrder())
                 .orElse(null);
         long days = first == null ? 0 : Math.max(1, Duration.between(first, now).toDays());
@@ -898,12 +914,13 @@ public class ZeroTrustConsoleService {
         list.add(ratioCriterion(metrics, "baselineEstablished", established, decisions,
                 criteria.getMinBaselineEstablishedRatio(), true));
         RangedMetric review = metrics.ranged("reviewValid", valid, reviewed, ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR);
-        String reviewStatus = reviewed < criteria.getMinReviewSample() ? "INSUFFICIENT"
+        long reviewSample = reviewSample(criteria.getMinReviewSample(), criteria.getMinReviewValidLowerBound());
+        String reviewStatus = reviewed < reviewSample ? "INSUFFICIENT"
                 : review.lower95() != null && review.lower95() >= criteria.getMinReviewValidLowerBound() ? "MET" : "UNMET";
         list.add(new Criterion("reviewValid", new MetricValue(review.metric().key(), review.metric().label(),
                 review.metric().description(), review.lower95(), review.metric().numerator(),
                 review.metric().denominator(), "RATIO", review.metric().noDataReason()),
-                criteria.getMinReviewValidLowerBound() + "/" + criteria.getMinReviewSample(), reviewStatus));
+                criteria.getMinReviewValidLowerBound() + "/" + reviewSample, reviewStatus));
         list.add(new Criterion("burdenP95", metrics.value("burdenP95PerWeek", burdenP95, "PER_USER_WEEK",
                 ZeroTrustConsoleMetrics.NO_DECISIONS), String.valueOf(criteria.getMaxBurdenP95PerWeek()),
                 burdenP95 == null ? "INSUFFICIENT" : burdenP95 <= criteria.getMaxBurdenP95PerWeek() ? "MET" : "UNMET"));
@@ -916,17 +933,69 @@ public class ZeroTrustConsoleService {
                 ZeroTrustConsoleMetrics.NO_DECISIONS), null, "INFO"));
         int unmet = (int) list.stream().filter(c -> "UNMET".equals(c.status()) || "INSUFFICIENT".equals(c.status()))
                 .count();
-        String verdict = !enough ? "DATA_INSUFFICIENT" : unmet > 0 ? "CONDITIONS_UNMET" : "RECOMMENDED";
+        // While decisions are enforced there is nothing to recommend: the criteria show the trial before it.
+        String verdict = ENFORCE.equals(mode) ? "ENFORCING" : !enough ? "DATA_INSUFFICIENT"
+                : unmet > 0 ? "CONDITIONS_UNMET" : "RECOMMENDED";
 
         long stopped = sum(rows, r -> STOPPED.contains(r.action()), StatsRow::decisions);
-        WouldHave wouldHave = new WouldHave(stopped, reader.distinct(range, tenant, SHADOW, "USER", STOPPED),
+        WouldHave wouldHave = new WouldHave(stopped,
+                tenant == null ? metrics.count("wouldFollow", reader.coverage(range).getOrDefault(
+                        ZeroTrustCoverageCounter.Kind.WOULD_STOP.name() + ":BLOCK", 0L))
+                        : metrics.unavailable("wouldFollow", "COUNT", ZeroTrustConsoleMetrics.TENANT_FILTERED),
+                reader.distinct(range, tenant, SHADOW, "USER", STOPPED),
                 reader.distinct(range, tenant, SHADOW, "USER", List.of("BLOCK")),
                 metrics.value("burdenMedianPerWeek", ZeroTrustConsoleMetrics.percentileOf(burden, 0.5), "PER_USER_WEEK",
                         ZeroTrustConsoleMetrics.NO_DECISIONS),
                 metrics.value("burdenP95PerWeek", burdenP95, "PER_USER_WEEK", ZeroTrustConsoleMetrics.NO_DECISIONS));
-        return new Adoption(header(range, tenant, all), verdict, unmet, mode,
-                first != null ? first.toString() : null, days, list, wouldHave, trend(range, tenant, SHADOW),
+        return new Adoption(header(range, tenant, rows, SHADOW), verdict, unmet, mode,
+                first != null ? first.toString() : null, days, versionChange, list, wouldHave, trend(range, tenant, SHADOW),
                 modeHistory(), tenant == null ? reader.pastWindows(20) : List.of());
+    }
+
+    private List<StatsRow> shadowRows(ZeroTrustConsoleRange range, String tenant) {
+        return reader.stats(range, tenant).stream().filter(row -> SHADOW.equals(row.mode())).toList();
+    }
+
+    /**
+     * The hour the prompt version and model in use began to decide when they replaced another, or null when nothing was
+     * replaced. One was replaced when it stopped deciding by the hour another began that went on after it; versions and
+     * models that decide side by side (a model of each analysis, a second provider) replace nothing.
+     */
+    static Instant versionSince(List<StatsRow> rows) {
+        Map<String, Instant[]> spans = new LinkedHashMap<>();
+        for (StatsRow row : rows) {
+            // A decision made without the model names none, and says nothing of what was in use.
+            if (!row.decision() || row.model() == null || row.model().isBlank() || row.first() == null
+                    || row.last() == null) {
+                continue;
+            }
+            Instant[] span = spans.computeIfAbsent(row.bundle() + '\u0000' + row.model(),
+                    ignored -> new Instant[] {row.first(), row.last()});
+            span[0] = row.first().isBefore(span[0]) ? row.first() : span[0];
+            span[1] = row.last().isAfter(span[1]) ? row.last() : span[1];
+        }
+        List<Instant[]> inUse = spans.values().stream().filter(span -> spans.values().stream()
+                .noneMatch(other -> !other[0].isBefore(span[1])
+                        && (other[1].isAfter(span[1]) || other[0].isAfter(span[0])))).toList();
+        Instant started = spans.values().stream().map(span -> span[0]).min(Comparator.naturalOrder()).orElse(null);
+        return inUse.stream().map(span -> span[0]).min(Comparator.naturalOrder())
+                .filter(since -> since.isAfter(started)).orElse(null);
+    }
+
+    /**
+     * The reviewed decisions the review criterion needs: the sample chosen, or as many as reach the lower bound at all
+     * when it is larger. With every one of n decisions found valid the 95% lower bound is n / (n + 1.96²), so 30
+     * reviews never reach 90%.
+     */
+    static long reviewSample(int chosen, double lowerBound) {
+        if (lowerBound <= 0 || lowerBound >= 1) {
+            return chosen;
+        }
+        long reaching = Math.max(1, (long) Math.floor(lowerBound / (1 - lowerBound) * 1.96 * 1.96));
+        while (ZeroTrustConsoleMetrics.wilson(reaching, reaching)[0] < lowerBound) {
+            reaching++;
+        }
+        return Math.max(chosen, reaching);
     }
 
     private Criterion ratioCriterion(ZeroTrustConsoleMetrics metrics, String key, long numerator, long denominator,

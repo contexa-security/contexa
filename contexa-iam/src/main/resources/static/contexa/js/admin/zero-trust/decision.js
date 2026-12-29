@@ -170,7 +170,8 @@
             list.append(el('div', {class: 'zt-indicator zt-fact-row', id, 'data-severity': 'INFO'},
                 el('div', {class: 'zt-indicator-text'},
                     el('span', {class: 'zt-indicator-title', text: name, title: name}),
-                    el('span', {class: 'zt-fact-value', text: reason.factText || reason.factValue || t(P + 'reasons.noValue')}),
+                    el('span', {class: 'zt-fact-value', text: reason.factText || reason.factValue || t(P + 'reasons.noValue'),
+                        title: reason.factValue || null}),
                     el('span', {class: 'zt-indicator-rule', text: t(P + 'reasons.code', group, ZT.reasonName(reason.code)),
                         title: reason.code || ''})),
                 el('span', {class: 'zt-fact-id', text: reason.fact || '—'})));
@@ -366,7 +367,10 @@
         const status = el('div', {class: 'zt-item', role: 'status', 'aria-live': 'polite'});
         // The evaluation can make the decision a labelled case in the same step, from its seal.
         const promote = caseChoice(detail);
-        form.append(verdict, reasons, el('label', {for: noteId, text: t(P + 'evaluation.note')}), note,
+        // SHADOW does not decide on a user it would have blocked again until the block is evaluated.
+        const again = detail.mode === 'SHADOW' && detail.action === 'BLOCK'
+            ? muted(t(P + 'evaluation.observeAgain')) : null;
+        form.append(verdict, reasons, el('label', {for: noteId, text: t(P + 'evaluation.note')}), note, again,
             promote ? promote.node : null, el('div', {class: 'zt-toolbar'}, save), status);
         if (promote) {
             promote.box.addEventListener('change', () => {
@@ -533,7 +537,8 @@
     async function saved(body, parts, status) {
         const kind = body && body.kind ? body.kind : null;
         status.replaceChildren(el('div', {text: t(P + 'evaluation.saved',
-            kind ? known('zt.console.outcome.' + kind, kind) : '')}));
+            kind ? known('zt.console.outcome.' + kind, kind) : '')}),
+            body && body.observedAgain ? el('div', {text: t(P + 'evaluation.observedAgain')}) : null);
         try {
             const fresh = await ZT.load(path);
             fillOutcomes(parts.outcomes, fresh);

@@ -34,6 +34,7 @@ final class InspectionSchema {
                     || lower.equals("alter table ctxa_sealed_evidence_package add column if not exists request_facts_jsonb jsonb")
                     || lower.contains("prompt_inspection_")
                     || lower.startsWith("create table if not exists ctxa_prompt_governance_registry ")
+                    || lower.startsWith("alter table ctxa_prompt_governance_registry add column if not exists earlier_artifact_hashes")
                     || lower.startsWith("create unique index if not exists ctxa_idx_prompt_governance_registry_identity")) {
                 wanted.add(text);
             }

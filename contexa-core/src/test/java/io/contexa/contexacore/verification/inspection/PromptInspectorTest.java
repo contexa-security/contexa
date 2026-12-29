@@ -65,8 +65,9 @@ class PromptInspectorTest {
         // 26: the argument origin line and the tool output sentence; 27: the learned and the
         // arguments fields of a past record line; 28: a missing signature and a broken link of the chain;
         // 29: a key the installation never held, and a lowered package with any text as its signature; 30: the
-        // evidence audit only, the source truth compared with what the sealed decision collected.
-        assertThat(PromptInspector.INSPECTOR_VERSION).isEqualTo("prompt-inspector/30");
+        // evidence audit only, the source truth compared with what the sealed decision collected; 31: the
+        // bundle trace compared with every content the sealed version was published with.
+        assertThat(PromptInspector.INSPECTOR_VERSION).isEqualTo("prompt-inspector/31");
     }
 
     /**

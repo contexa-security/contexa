@@ -15,7 +15,10 @@
  */
 package io.contexa.contexaiam.admin.web.zerotrust;
 
+import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.json.ContexaJsonMappers;
+import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
+import io.contexa.contexacore.autonomous.repository.ShadowDecisionMemory;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustHourlyStats;
@@ -499,6 +502,132 @@ class ZeroTrustConsolePostgresTest {
         assertThat(recommended.criteria()).filteredOn(criterion -> !"INFO".equals(criterion.status()))
                 .allSatisfy(criterion -> assertThat(criterion.status()).as(criterion.key()).isEqualTo("MET"));
         assertThat(recommended.verdict()).isEqualTo("RECOMMENDED");
+        assertThat(recommended.header().decisions()).as("the SHADOW decisions alone").isEqualTo(4);
+        assertThat(recommended.header().users()).isEqualTo(4);
+        assertThat(recommended.versionChange()).isNull();
+
+        properties.setMode(SecurityZeroTrustProperties.EnforcementMode.ENFORCE);
+        assertThat(service.adoption(null, Locale.ENGLISH).verdict()).as("nothing to recommend once enforced")
+                .isEqualTo("ENFORCING");
+    }
+
+    /**
+     * The requests of a user a block stands on are decided by that block and leave no decision of their own: the nodes
+     * count them, and only the calls of the trial, over every tenant.
+     */
+    @Test
+    @DisplayName("The adoption counts the requests a block would have gone on stopping")
+    void theAdoptionCountsTheRequestsABlockWouldHaveGoneOnStopping() {
+        properties.setMode(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
+        Instant at = now.minus(Duration.ofHours(1));
+        decision(Map.of("observation_id", "shadow-block", "user_id", "s1", "final_action", "BLOCK",
+                "decision_boundary_mode", "SHADOW"), at);
+        ZeroTrustCoverageCounter counter = new ZeroTrustCoverageCounter(() -> jdbc, "node-2", Clock.fixed(at,
+                ZoneId.systemDefault()));
+        counter.setObserving(() -> true);
+        for (int i = 0; i < 3; i++) {
+            counter.settled(ZeroTrustCoverageCounter.REUSED_OUTCOME, ZeroTrustAction.BLOCK);
+        }
+        counter.settled(ZeroTrustCoverageCounter.REUSED_OUTCOME, ZeroTrustAction.ALLOW);
+        counter.settled(ZeroTrustCoverageCounter.REUSED_OUTCOME, ZeroTrustAction.CHALLENGE);
+        Overview before = service.overview("week", null, null, null, Locale.ENGLISH);
+        counter.flush();
+        new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock).rebuildOnce();
+
+        Adoption adoption = service.adoption(null, Locale.ENGLISH);
+        Overview overview = service.overview("week", null, null, null, Locale.ENGLISH);
+
+        assertThat(adoption.wouldHave().stopped()).isEqualTo(1);
+        assertThat(adoption.wouldHave().followed().value()).isEqualTo(3.0);
+        assertThat(service.adoption("tenant-a", Locale.ENGLISH).wouldHave().followed().noDataReason())
+                .isEqualTo(ZeroTrustConsoleMetrics.TENANT_FILTERED);
+        assertThat(overview.coverage().coverage().denominator()).as("no call is counted twice")
+                .isEqualTo(before.coverage().coverage().denominator());
+        assertThat(overview.coverage().noDecisionReasons()).extracting(Share::key).doesNotContain("WOULD_STOP", "BLOCK");
+        assertThat(overview.coverage().noDecision().value() - before.coverage().noDecision().value())
+                .as("the five calls answered by a decision in force").isEqualTo(5.0);
+    }
+
+    /** A trial of a model or a prompt version no longer used says nothing of the one that would be enforced. */
+    @Test
+    @DisplayName("The adoption counts from the version in use")
+    void theAdoptionCountsFromTheVersionInUse() {
+        properties.setMode(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
+        Instant replaced = now.minus(Duration.ofHours(6));
+        Instant inUse = now.minus(Duration.ofHours(3));
+        for (int i = 0; i < 5; i++) {
+            decision(Map.of("observation_id", "old-" + i, "final_action", "BLOCK", "decision_boundary_mode", "SHADOW",
+                    "model_id", "model-old"), replaced);
+        }
+        for (int i = 0; i < 2; i++) {
+            decision(Map.of("observation_id", "new-" + i, "final_action", "ALLOW", "decision_boundary_mode", "SHADOW",
+                    "model_id", "model-new"), inUse);
+        }
+        new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock).rebuildOnce();
+
+        Adoption adoption = service.adoption(null, Locale.ENGLISH);
+
+        assertThat(adoption.versionChange().earlierDecisions()).isEqualTo(5);
+        assertThat(Instant.parse(adoption.versionChange().since())).isAfter(replaced).isBeforeOrEqualTo(inUse);
+        assertThat(adoption.header().decisions()).isEqualTo(2);
+        assertThat(adoption.wouldHave().stopped()).as("the blocks of the model before are not counted").isZero();
+    }
+
+    /**
+     * SHADOW decides on a blocked user no more until an administrator lifts the block, which SHADOW has nothing to lift:
+     * the review of the decision lifts it, of that decision and no other.
+     */
+    @Test
+    @DisplayName("A reviewed block of SHADOW is lifted, so its user is decided on again")
+    void aReviewedBlockOfShadowIsLifted() {
+        ShadowDecisionMemory memory = new ShadowDecisionMemory(new InMemoryZeroTrustActionRepository(), () -> false);
+        records.setShadowMemory(memory);
+        for (String user : List.of("s1", "s2", "s3")) {
+            decision(Map.of("observation_id", "shadow-" + user, "user_id", user, "final_action", "BLOCK",
+                    "decision_boundary_mode", "SHADOW"), now.minus(Duration.ofHours(1)));
+            memory.remembers().writeFinalAction(user, ZeroTrustAction.BLOCK, Map.of("requestId",
+                    "s2".equals(user) ? "request-later" : "request-shadow-" + user, "observationId", "shadow-" + user,
+                    "processingGeneration", "1"));
+        }
+        Evaluation valid = new Evaluation(true, null, null);
+
+        assertThat(records.evaluate("shadow-s1", valid, "admin").observedAgain()).isTrue();
+        assertThat(records.evaluate("shadow-s2", valid, "admin").observedAgain()).as("a later block stands").isFalse();
+        assertThat(records.evaluate("block-1", valid, "admin").observedAgain()).as("ENFORCE has its release").isFalse();
+
+        assertThat(memory.remembers().getCurrentAction("s1")).isNotEqualTo(ZeroTrustAction.BLOCK);
+        assertThat(memory.remembers().getCurrentAction("s2")).isEqualTo(ZeroTrustAction.BLOCK);
+        assertThat(memory.remembers().getCurrentAction("s3")).isEqualTo(ZeroTrustAction.BLOCK);
+        assertThat(records.evaluate("shadow-s1", valid, "admin").observedAgain()).as("nothing left to lift").isFalse();
+    }
+
+    /** What a reason cites is read from the row, or from the sealed prompt for a row stored before it was kept. */
+    @Test
+    @DisplayName("Every reason says what its fact stated")
+    void everyReasonSaysWhatItsFactStated() {
+        Instant at = now.minus(Duration.ofMinutes(20));
+        decision(Map.of("observation_id", "cited", "request_id", "request-cited", "idempotency_key", "identity-cited",
+                "decision_summary_json", "{\"reasons\":[{\"code\":\"NEW_USER\",\"fact\":\"B1\"},"
+                        + "{\"code\":\"MISSING_EVIDENCE\",\"fact\":\"U1\"},{\"code\":\"DEVIATION_DEVICE\",\"fact\":\"S6\"}]}"), at);
+        String[][] cited = {{"NEW_USER", "B1"}, {"MISSING_EVIDENCE", "U1"}, {"DEVIATION_DEVICE", "S6"}};
+        for (int i = 0; i < cited.length; i++) {
+            jdbc.update("INSERT INTO ctxa_zt_decision_reason (observation_id, reason_rank, reason_code, reason_group, "
+                    + "fact_id, created_at) VALUES ('cited', ?, ?, 'OTHER', ?, ?)", i + 1, cited[i][0], cited[i][1],
+                    Timestamp.from(at));
+        }
+        sealedPackage("package-cited", "request-cited", "identity-cited", at);
+        jdbc.update("UPDATE ctxa_sealed_evidence_package SET user_prompt_text = ? WHERE package_id = 'package-cited'",
+                "=== USER BASELINE (learned) ===\n[B1] BaselineStatus: NONE (no learned requests)\n"
+                        + "=== UNKNOWN ===\nUnknown: unavailable-now: [U1] RoleScope (no peers besides the user)\n");
+
+        List<ZeroTrustConsoleDtos.ReasonView> reasons = new ZeroTrustDecisionRecords(() -> jdbc, outcomes,
+                I18nTestSupport.englishMessageSource(), ContexaJsonMappers.mapper(), clock).detail("cited", Locale.ENGLISH)
+                .reasons();
+
+        assertThat(reasons).extracting(ZeroTrustConsoleDtos.ReasonView::factName)
+                .containsExactly("BaselineStatus", "RoleScope", null);
+        assertThat(reasons).extracting(ZeroTrustConsoleDtos.ReasonView::factText).as("none stands without words")
+                .doesNotContainNull().doesNotHaveDuplicates();
     }
 
     /** The slowest decisions first, decisions only, as the AI monitor's slow requests. */
@@ -1100,9 +1229,10 @@ class ZeroTrustConsolePostgresTest {
         Instant at = now.minus(Duration.ofHours(5));
         for (int i = 0; i < 25; i++) {
             String id = String.format("queued-%02d", i);
-            decision(Map.of("observation_id", id, "final_action", "BLOCK"), at.minusSeconds(i));
+            decision(Map.of("observation_id", id, "final_action", "BLOCK", "decision_boundary_mode",
+                    i < 6 ? "SHADOW" : "ENFORCE"), at.minusSeconds(i));
             jdbc.update("INSERT INTO ctxa_zt_review_queue (observation_id, sample_day, review_reason) VALUES (?, "
-                    + "CURRENT_DATE, ?)", id, i < 5 ? "SHADOW_BLOCK" : "SAMPLE");
+                    + "CURRENT_DATE, ?)", id, i < 5 ? "SHADOW_BLOCK" : i == 5 ? "RULE_BREACH" : "SAMPLE");
         }
 
         ZeroTrustConsoleDtos.ReviewPage first = records.reviewPage(null, null);
@@ -1115,8 +1245,11 @@ class ZeroTrustConsolePostgresTest {
         assertThat(first.items().stream().map(ZeroTrustConsoleDtos.ReviewItem::observationId))
                 .doesNotContainAnyElementsOf(second.items().stream().map(ZeroTrustConsoleDtos.ReviewItem::observationId)
                         .toList());
-        assertThat(records.reviewPage(null, "SHADOW_BLOCK").items()).hasSize(5)
-                .allSatisfy(item -> assertThat(item.reason()).isEqualTo("SHADOW_BLOCK"));
+        ZeroTrustConsoleDtos.ReviewPage shadowBlocks = records.reviewPage(null, "SHADOW_BLOCK");
+        assertThat(shadowBlocks.pending()).isEqualTo(6);
+        assertThat(shadowBlocks.items()).as("a block of SHADOW that also broke a rule is one of them").hasSize(6)
+                .extracting(ZeroTrustConsoleDtos.ReviewItem::reason).contains("RULE_BREACH").doesNotContain("SAMPLE");
+        assertThat(records.reviewPage(null, "RULE_BREACH").pending()).isEqualTo(1);
     }
 
     /** Where the decision ended, what its model calls cost, what it was learned from, which version. */

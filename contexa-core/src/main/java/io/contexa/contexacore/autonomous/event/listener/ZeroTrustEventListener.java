@@ -165,7 +165,7 @@ public class ZeroTrustEventListener {
             recordUnanalysed(event, skip.currentAction());
             ZeroTrustCoverageCounter counter = coverageCounter;
             if (counter != null) {
-                counter.settled(skip.reason());
+                counter.settled(skip.reason(), skip.currentAction());
             }
             return;
         }

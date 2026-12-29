@@ -81,6 +81,45 @@ class ZeroTrustConsoleMetricsTest {
         assertThat(ZeroTrustConsoleMetrics.percentileOf(List.of(), 0.5)).isNull();
     }
 
+    /** A bound no number of reviews of the sample chosen reaches asks for as many as can reach it. */
+    @Test
+    void theReviewSampleIsLargeEnoughToReachItsLowerBound() {
+        assertThat(ZeroTrustConsoleService.reviewSample(30, 0.90)).as("30 of 30 give 88.6%").isEqualTo(35);
+        assertThat(ZeroTrustConsoleMetrics.wilson(34, 34)[0]).isLessThan(0.90);
+        assertThat(ZeroTrustConsoleMetrics.wilson(35, 35)[0]).isGreaterThanOrEqualTo(0.90);
+        assertThat(ZeroTrustConsoleService.reviewSample(100, 0.90)).as("the larger sample chosen stays").isEqualTo(100);
+        assertThat(ZeroTrustConsoleService.reviewSample(1, 0.95)).isEqualTo(73);
+        assertThat(ZeroTrustConsoleService.reviewSample(1, 0.0)).isEqualTo(1);
+        assertThat(ZeroTrustConsoleService.reviewSample(1, 1.0)).as("no number reaches 100%").isEqualTo(1);
+    }
+
+    /** The trial counts from the version in use when it replaced another, not when two decide side by side. */
+    @Test
+    void theVersionInUseStartsWhereItReplacedAnother() {
+        assertThat(ZeroTrustConsoleService.versionSince(List.of())).isNull();
+        assertThat(ZeroTrustConsoleService.versionSince(List.of(decided("v1", "a", 0, 50)))).isNull();
+        assertThat(ZeroTrustConsoleService.versionSince(List.of(decided("v1", "a", 0, 20), decided("v1", "b", 30, 50))))
+                .as("another model").isEqualTo(hour(30));
+        assertThat(ZeroTrustConsoleService.versionSince(List.of(decided("v1", "a", 0, 20), decided("v2", "a", 21, 50))))
+                .as("another version").isEqualTo(hour(21));
+        assertThat(ZeroTrustConsoleService.versionSince(List.of(decided("v1", "a", 0, 50), decided("v1", "b", 10, 45))))
+                .as("two models side by side").isNull();
+        assertThat(ZeroTrustConsoleService.versionSince(List.of(decided("v1", "a", 0, 50), decided("v1", null, 60, 60))))
+                .as("a decision without the model names none").isNull();
+        assertThat(ZeroTrustConsoleService.versionSince(List.of(decided("v1", "a", 0, 10), decided("v1", "b", 12, 20),
+                decided("v1", "a", 22, 50)))).as("the first came back: it was in use throughout").isNull();
+    }
+
+    private static Instant hour(int hour) {
+        return Instant.parse("2026-12-01T00:00:00Z").plus(Duration.ofHours(hour));
+    }
+
+    private static ZeroTrustConsoleReader.StatsRow decided(String bundle, String model, int from, int to) {
+        return new ZeroTrustConsoleReader.StatsRow("SHADOW", "ALLOW", "MODEL", null, "LAYER1", null, null, "HUMAN", null,
+                bundle, model, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, hour(from), hour(to),
+                new long[0], 0, 0);
+    }
+
     @Test
     void sharesAreLargestFirstWithTheirPartOfTheWhole() {
         assertThat(ZeroTrustConsoleMetrics.shares(Map.of("A", 1L, "B", 3L)))

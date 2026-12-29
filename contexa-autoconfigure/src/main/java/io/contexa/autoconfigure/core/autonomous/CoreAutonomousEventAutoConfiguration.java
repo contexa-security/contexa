@@ -408,9 +408,13 @@ public class CoreAutonomousEventAutoConfiguration {
     @Bean(name = "contexaZeroTrustCoverageCounter")
     @ConditionalOnMissingBean
     public ZeroTrustCoverageCounter zeroTrustCoverageCounter(
-            @Qualifier("contexaJdbcTemplate") ObjectProvider<JdbcOperations> jdbcOperationsProvider) {
-        return new ZeroTrustCoverageCounter(jdbcOperationsProvider::getIfAvailable, ZeroTrustCoverageCounter.hostNodeId(),
-                null);
+            @Qualifier("contexaJdbcTemplate") ObjectProvider<JdbcOperations> jdbcOperationsProvider,
+            ObjectProvider<SecurityZeroTrustProperties> securityZeroTrustProperties) {
+        ZeroTrustCoverageCounter counter = new ZeroTrustCoverageCounter(jdbcOperationsProvider::getIfAvailable,
+                ZeroTrustCoverageCounter.hostNodeId(), null);
+        securityZeroTrustProperties.ifAvailable(properties -> counter.setObserving(
+                () -> properties.getMode() == SecurityZeroTrustProperties.EnforcementMode.SHADOW));
+        return counter;
     }
 
     /** What became of a decision afterwards (step-up, release, review). */

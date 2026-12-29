@@ -99,7 +99,9 @@ public final class PromptInspectorVersions {
             new Version(30, "the evidence audit only: the seal integrity, the bundle trace and the source truth, the "
                     + "source truth compared with what the sealed decision collected instead of the prompt's lines; the "
                     + "renderer's checks run in the build over the golden inputs and the reason codes on the decision "
-                    + "path"));
+                    + "path"),
+            new Version(31, "the bundle trace compared with every content the sealed version was published with, not only "
+                    + "the one it has now"));
 
     private PromptInspectorVersions() {
     }

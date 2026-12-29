@@ -756,8 +756,11 @@ public class SecurityZeroTrustProperties {
         private double minBaselineEstablishedRatio = 0.70;
         /** The lower bound (95%) of the share of reviewed decisions found valid, at least. */
         private double minReviewValidLowerBound = 0.90;
-        /** The reviewed decisions at least, for the review criterion to count. */
-        private int minReviewSample = 30;
+        /**
+         * The reviewed decisions at least, for the review criterion to count. Fewer than 35 cannot reach a lower bound of
+         * 90% even when every one was found valid.
+         */
+        private int minReviewSample = 35;
         /** The challenges of the 95th percentile user in a week, at most. */
         private double maxBurdenP95PerWeek = 3.0;
         /** The 95th percentile of a user's wait for a synchronous decision, at most, in milliseconds. */

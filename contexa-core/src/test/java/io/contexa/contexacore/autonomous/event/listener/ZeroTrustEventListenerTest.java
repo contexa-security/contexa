@@ -36,6 +36,7 @@ import org.mockito.quality.Strictness;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -319,6 +320,38 @@ class ZeroTrustEventListenerTest {
         assertThat(coverage.pendingSkipped(ZeroTrustCoverageCounter.DECISION_AUDIT_PENDING)).isEqualTo(1);
         assertThat(coverage.pending(ZeroTrustCoverageCounter.Kind.SKIPPED)).isEqualTo(1);
         verify(securityEventPublisher).publishGenericSecurityEvent(event);
+    }
+
+    /** A call the BLOCK of SHADOW answers is one ENFORCE would have stopped; in ENFORCE, and for an ALLOW, it is none. */
+    @Test
+    @DisplayName("The calls a block of SHADOW answers are counted as calls ENFORCE would stop")
+    void theCallsABlockOfShadowAnswersAreCountedAsStoppedCalls() {
+        AtomicBoolean observing = new AtomicBoolean(true);
+        ZeroTrustCoverageCounter coverage = new ZeroTrustCoverageCounter(null, "node", null);
+        coverage.setObserving(observing::get);
+        listener.setCoverageCounter(coverage);
+        ZeroTrustSpringEvent event = ZeroTrustSpringEvent.builder("test")
+                .category(ZeroTrustEventCategory.AUTHORIZATION)
+                .eventType("METHOD")
+                .userId("user-blocked")
+                .sessionId("session-blocked")
+                .clientIp("10.60.1.44")
+                .userAgent("browser")
+                .build();
+        String contextBindingHash = listener.generateAuthorizationContextBindingHash(event);
+
+        when(actionRepository.getCurrentAction("user-blocked", contextBindingHash)).thenReturn(ZeroTrustAction.ALLOW);
+        listener.handleZeroTrustEvent(event);
+        assertThat(coverage.pending(ZeroTrustCoverageCounter.Kind.WOULD_STOP)).isZero();
+
+        when(actionRepository.getCurrentAction("user-blocked", contextBindingHash)).thenReturn(ZeroTrustAction.BLOCK);
+        listener.handleZeroTrustEvent(event);
+        observing.set(false);
+        listener.handleZeroTrustEvent(event);
+
+        assertThat(coverage.pending(ZeroTrustCoverageCounter.Kind.WOULD_STOP)).as("while observing only").isEqualTo(1);
+        assertThat(coverage.pending(ZeroTrustCoverageCounter.Kind.REUSED)).as("each call settles once").isEqualTo(3);
+        assertThat(coverage.pending(ZeroTrustCoverageCounter.Kind.PROTECTED_CALL)).isZero();
     }
 
     @Test

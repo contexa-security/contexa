@@ -31,8 +31,10 @@ class BundleTraceCheckTest {
     private static final String OLD = "2026.07.30-v19";
     private static final String NEW = "2026.10.11-v19.8";
     private static final Map<String, PromptReleaseLookup.PromptRelease> REGISTRY = Map.of(
-            OLD, new PromptReleaseLookup.PromptRelease(OLD, "CORTEX_PROMPT_CONTRACT_V2", "928ec415", "approval-1", "ACTIVE"),
-            NEW, new PromptReleaseLookup.PromptRelease(NEW, "CORTEX_PROMPT_CONTRACT_V2", "b885cce7", "approval-2", "ACTIVE"));
+            OLD, new PromptReleaseLookup.PromptRelease(OLD, "CORTEX_PROMPT_CONTRACT_V2", "928ec415", List.of(),
+                    "approval-1", "ACTIVE"),
+            NEW, new PromptReleaseLookup.PromptRelease(NEW, "CORTEX_PROMPT_CONTRACT_V2", "b885cce7",
+                    List.of("a1b2c3d4", "ad247f7e"), "approval-2", "ACTIVE"));
     private static final PromptReleaseLookup LOOKUP = (scope, promptKey, templateKey, version) ->
             "PLATFORM_GLOBAL".equals(scope) && "cortex.security-decision".equals(promptKey)
                     && "SecurityDecisionStandard".equals(templateKey)
@@ -59,6 +61,18 @@ class BundleTraceCheckTest {
         assertThat(finding.reason()).contains("not a release");
     }
 
+    /**
+     * A product release may change the content of the version it carries. The registry then holds the new hash,
+     * and every prompt sealed before the upgrade was reported as tampered with.
+     */
+    @Test
+    void aPromptSealedUnderAContentTheVersionHadBeforeMatchesItsRelease() {
+        PromptInspectionCheckResult check = check(LOOKUP, descriptor(NEW, "AD247F7E"), "v20-dictionary-blocks");
+
+        assertThat(check.findings()).isEmpty();
+        assertThat(check.matched()).isEqualTo(10);
+    }
+
     @Test
     void anArtifactHashOtherThanTheReleasesIsPointedAt() {
         PromptInspectionFinding finding = single(check(LOOKUP, descriptor(NEW, "00000000"), "v20-dictionary-blocks"));
@@ -71,7 +85,7 @@ class BundleTraceCheckTest {
     @Test
     void aReleaseWithoutAnApprovalIsPointedAt() {
         PromptReleaseLookup unapproved = (scope, promptKey, templateKey, version) -> Optional.of(
-                new PromptReleaseLookup.PromptRelease(NEW, "CORTEX_PROMPT_CONTRACT_V2", "b885cce7", null, "DRAFT"));
+                new PromptReleaseLookup.PromptRelease(NEW, "CORTEX_PROMPT_CONTRACT_V2", "b885cce7", List.of(), null, "DRAFT"));
 
         PromptInspectionFinding finding = single(check(unapproved, descriptor(NEW, "b885cce7"), "v20-dictionary-blocks"));
         assertThat(finding.entry()).isEqualTo("releaseApprovalReference");

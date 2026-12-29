@@ -49,6 +49,18 @@ class JdbcPromptReleaseLookupTest {
                 .isEmpty();
     }
 
+    @Test
+    void theHashesTheVersionHadBeforeAreReadWithTheRelease() {
+        jdbc.update("update ctxa_prompt_governance_registry set earlier_artifact_hashes = 'ad247f7e, 8391f298'"
+                + " where prompt_version = '2026.07.30-v19'");
+        JdbcPromptReleaseLookup lookup = new JdbcPromptReleaseLookup(jdbc);
+
+        assertThat(lookup.find("PLATFORM_GLOBAL", "cortex.security-decision", "SecurityDecisionStandard",
+                "2026.07.30-v19").orElseThrow().earlierHashes()).containsExactly("ad247f7e", "8391f298");
+        assertThat(lookup.find("PLATFORM_GLOBAL", "cortex.security-decision", "SecurityDecisionStandard",
+                "2026.10.11-v19.8").orElseThrow().earlierHashes()).isEmpty();
+    }
+
     private void register(String version, String hash, String approval) {
         jdbc.update("""
                 insert into ctxa_prompt_governance_registry (registry_scope, prompt_key, template_key, prompt_version,

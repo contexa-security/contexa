@@ -52,6 +52,7 @@ import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleController;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleService;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustDecisionRecords;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
+import io.contexa.contexacore.autonomous.repository.ShadowDecisionMemory;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
 import io.contexa.contexacommon.json.ContexaJsonMappers;
 import tools.jackson.databind.ObjectMapper;
@@ -146,11 +147,13 @@ public class IamAdminMonitoringAutoConfiguration {
             ObjectProvider<ZeroTrustDecisionOutcomes> decisionOutcomes,
             MessageSource messageSource,
             @Qualifier("contexaObjectMapper") ObjectProvider<ObjectMapper> objectMapper,
+            ObjectProvider<ShadowDecisionMemory> shadowDecisionMemory,
             Environment environment) {
         ZeroTrustDecisionRecords records = new ZeroTrustDecisionRecords(jdbcOperationsProvider::getIfAvailable,
                 decisionOutcomes.getIfAvailable(), messageSource, objectMapper.getIfAvailable(), null);
         // The decision detail warns of the standalone mode as every screen's band does.
         records.setStandalone(!"distributed".equalsIgnoreCase(environment.getProperty("contexa.infrastructure.mode")));
+        records.setShadowMemory(shadowDecisionMemory.getIfAvailable());
         return records;
     }
 

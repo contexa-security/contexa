@@ -24,6 +24,7 @@ import io.contexa.contexacore.autonomous.context.decision.Deviation;
 import io.contexa.contexacore.autonomous.context.decision.DeviationDimension;
 import io.contexa.contexacore.autonomous.context.support.SecuritySemanticNormalizer;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
+import io.contexa.contexacore.autonomous.tiered.prompt.PromptFactLines;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionCitationCheck;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContract;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContractV4;
@@ -54,6 +55,9 @@ public final class DecisionConsoleColumns {
 
     /** The most a decision summary keeps, in characters. */
     static final int SUMMARY_LIMIT = 16_000;
+
+    /** The user prompt of the decision's last model call, as the event keeps it. */
+    private static final String USER_PROMPT = "userPrompt";
 
     public static final String ATTEMPT_FIRST = "FIRST";
     public static final String ATTEMPT_RETRY = "RETRY";
@@ -89,9 +93,25 @@ public final class DecisionConsoleColumns {
                          boolean ruleBroken, SecurityDecisionCitationCheck citationCheck) {
     }
 
-    /** One reason code the model gave, with the fact it cites. */
-    public record Reason(int rank, String code, String group, String factId, String factName) {
+    /**
+     * One reason code the model gave, with the fact it cites: the fact's name and value as the prompt stated them.
+     *
+     * @param factUnknown why the prompt did not know the fact (NOT_INTEGRATED, UNAVAILABLE_NOW), its value the reason
+     *                    the prompt gave; null for a fact it stated
+     * @param factNotDrawn whether the prompt numbered no fact with the cited ID
+     */
+    public record Reason(int rank, String code, String group, String factId, String factName, String factValue,
+                         String factUnknown, boolean factNotDrawn) {
     }
+
+    /** What a cited ID named in the prompt the model read. */
+    public record CitedFact(String name, String value, String unknown, boolean notDrawn) {
+
+        static final CitedFact NOT_KEPT = new CitedFact(null, null, null, false);
+    }
+
+    /** The most of a cited fact's value the summary keeps, in characters. */
+    static final int FACT_VALUE_LIMIT = 300;
 
     private DecisionConsoleColumns() {
     }
@@ -109,7 +129,7 @@ public final class DecisionConsoleColumns {
         String depth = result != null && result.getAiAnalysisLevel() > 0 ? String.valueOf(result.getAiAnalysisLevel()) : null;
         String[] source = decisionSource(meta, result, stage);
         String timing = enforcementTiming(meta);
-        List<Reason> reasons = reasons(result, facts);
+        List<Reason> reasons = reasons(result, facts, PromptFactLines.read(text(meta.get(USER_PROMPT))));
         Long promptTokens = sum(longValue(meta.get("layer1ActualPromptTokens")), longValue(meta.get("layer2ActualPromptTokens")));
         if (promptTokens == null) {
             promptTokens = longValue(meta.get("actualPromptTokens"));
@@ -325,7 +345,7 @@ public final class DecisionConsoleColumns {
         return (stages == null ? 0 : stages) + (retries == null ? 0 : retries);
     }
 
-    static List<Reason> reasons(ProcessingResult result, DecisionFacts facts) {
+    static List<Reason> reasons(ProcessingResult result, DecisionFacts facts, PromptFactLines lines) {
         List<Reason> reasons = new ArrayList<>();
         if (result == null || result.getReasonCodes() == null) {
             return reasons;
@@ -337,7 +357,9 @@ public final class DecisionConsoleColumns {
             }
             String code = truncate(citation.code().trim().toUpperCase(Locale.ROOT), 64);
             String factId = truncate(text(citation.fact()), 16);
-            reasons.add(new Reason(rank++, code, group(code), factId, factName(facts, factId)));
+            CitedFact fact = citedFact(facts, lines, factId);
+            reasons.add(new Reason(rank++, code, group(code), factId, truncate(fact.name(), 160), fact.value(),
+                    fact.unknown(), fact.notDrawn()));
         }
         return reasons;
     }
@@ -349,12 +371,33 @@ public final class DecisionConsoleColumns {
                 .findFirst().orElse(null);
     }
 
-    private static String factName(DecisionFacts facts, String factId) {
-        if (facts == null || factId == null) {
-            return null;
+    private static CitedFact citedFact(DecisionFacts facts, PromptFactLines lines, String factId) {
+        if (factId == null) {
+            return CitedFact.NOT_KEPT;
         }
-        return facts.facts().stream().filter(fact -> factId.equalsIgnoreCase(fact.id())).map(DecisionFact::name)
-                .findFirst().map(name -> truncate(name, 160)).orElse(null);
+        Optional<DecisionFact> fact = facts == null ? Optional.empty()
+                : facts.facts().stream().filter(found -> factId.equalsIgnoreCase(found.id())).findFirst();
+        return fact.map(found -> new CitedFact(found.name(), factValue(found.value()), null, false))
+                .orElseGet(() -> citedFact(lines, factId));
+    }
+
+    /**
+     * What an ID named in the prompt a decision's model read. The facts the engine states of a request carry only the
+     * IDs of their own block; the baseline, the session, the request, the past records and the facts the prompt did not
+     * know have theirs in the prompt alone.
+     */
+    public static CitedFact citedFact(PromptFactLines lines, String factId) {
+        if (factId == null || lines.isEmpty()) {
+            return CitedFact.NOT_KEPT;
+        }
+        return lines.find(factId)
+                .map(line -> new CitedFact(line.name(), factValue(line.value()),
+                        line.unknown() != null ? line.unknown().name() : null, false))
+                .orElseGet(() -> new CitedFact(null, null, null, true));
+    }
+
+    private static String factValue(String value) {
+        return truncate(SensitiveValueSanitizer.sanitizeText(value), FACT_VALUE_LIMIT);
     }
 
     /**
@@ -381,12 +424,16 @@ public final class DecisionConsoleColumns {
             item.put("code", reason.code());
             item.put("group", reason.group());
             item.put("fact", reason.factId());
-            Optional<DecisionFact> fact = facts == null || reason.factId() == null ? Optional.empty()
-                    : facts.facts().stream().filter(found -> reason.factId().equalsIgnoreCase(found.id())).findFirst();
-            fact.ifPresent(found -> {
-                item.put("factName", found.name());
-                item.put("factValue", truncate(SensitiveValueSanitizer.sanitizeText(found.value()), 300));
-            });
+            if (reason.factName() != null) {
+                item.put("factName", reason.factName());
+                item.put("factValue", reason.factValue());
+            }
+            if (reason.factUnknown() != null) {
+                item.put("factUnknown", reason.factUnknown());
+            }
+            if (reason.factNotDrawn()) {
+                item.put("factNotDrawn", true);
+            }
             cited.add(item);
         }
         summary.put("reasons", cited);

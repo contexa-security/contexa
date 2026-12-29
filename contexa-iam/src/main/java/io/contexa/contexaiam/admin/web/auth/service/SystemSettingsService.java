@@ -171,6 +171,7 @@ public class SystemSettingsService {
         // a console value out of its range is refused before any setting changes
         String consoleSettings = ZeroTrustConsoleSettings.merge(existing.getZeroTrustConsoleSettings(),
                 form.getZeroTrustConsole(), zeroTrustProperties);
+        requireReasonForModeChange(existing, form);
         NoPolicyDecision chosenUrlDecision = chosenNoMatchingUrlDecision(existing, form);
         Map<String, Object> before = values(existing);
         existing.setAuditLogRetentionDays(form.getAuditLogRetentionDays());
@@ -191,6 +192,23 @@ public class SystemSettingsService {
         existing.setZeroTrustConsoleSettings(consoleSettings);
         repository.save(existing);
         auditChange(before, values(existing));
+    }
+
+    /**
+     * A change of the mode starts or ends the stopping of requests at once, so it is made on purpose: the form must say
+     * why, and the reason stays in the mode history. A form that sends back the mode in effect changes nothing.
+     */
+    private void requireReasonForModeChange(SystemSettings existing, SystemSettingsForm form) {
+        String inEffect = zeroTrustProperties != null && zeroTrustProperties.getMode() != null
+                ? zeroTrustProperties.getMode().name() : existing.getSecurityZeroTrustMode();
+        boolean changes = StringUtils.hasText(form.getSecurityZeroTrustMode())
+                && StringUtils.hasText(inEffect)
+                && SystemRuntimeSettingsService.normalizeSecurityZeroTrustMode(form.getSecurityZeroTrustMode())
+                != SystemRuntimeSettingsService.normalizeSecurityZeroTrustMode(inEffect);
+        if (changes && !StringUtils.hasText(form.getModeChangeReason())) {
+            throw new SettingRefusedException("admin.system.settings.refused.required",
+                    "admin.system.settings.llm.mode.reason");
+        }
     }
 
     /**

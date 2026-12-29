@@ -19,6 +19,7 @@ import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.baseline.BaselineView;
 import io.contexa.contexacore.autonomous.context.decision.DeviationDimension;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
+import io.contexa.contexacore.autonomous.tiered.prompt.PromptFactLines;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContract;
 import io.contexa.contexacore.std.components.prompt.PromptRuntimeTelemetrySupport;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 /** The columns a decision row gets, as the console reads them. */
 class DecisionConsoleColumnsTest {
@@ -148,13 +150,41 @@ class DecisionConsoleColumnsTest {
                 new SecurityDecisionOutputContract.Citation("DEVIATION_DEVICE", "F3"),
                 new SecurityDecisionOutputContract.Citation("DEVIATION_NETWORK", "F4"))).build();
 
-        List<DecisionConsoleColumns.Reason> reasons = DecisionConsoleColumns.reasons(result, null);
+        List<DecisionConsoleColumns.Reason> reasons = DecisionConsoleColumns.reasons(result, null,
+                PromptFactLines.read(null));
 
         assertThat(reasons).extracting(DecisionConsoleColumns.Reason::rank).containsExactly(1, 2);
         assertThat(reasons).extracting(DecisionConsoleColumns.Reason::code)
                 .containsExactly("DEVIATION_DEVICE", "DEVIATION_NETWORK");
         assertThat(reasons).extracting(DecisionConsoleColumns.Reason::factId).containsExactly("F3", "F4");
         assertThat(reasons).extracting(DecisionConsoleColumns.Reason::group).doesNotContainNull();
+    }
+
+    /**
+     * A cited fact of any block of the prompt is kept with its name and value, a fact the prompt did not know with why,
+     * and an ID the prompt numbered nothing with as such: a reason never stands without what it rests on.
+     */
+    @Test
+    void aReasonKeepsWhatItsIdNamedInThePrompt() {
+        ProcessingResult result = ProcessingResult.builder().reasonCodes(List.of(
+                new SecurityDecisionOutputContract.Citation("NEW_USER", "B1"),
+                new SecurityDecisionOutputContract.Citation("MISSING_EVIDENCE", "U2"),
+                new SecurityDecisionOutputContract.Citation("DEVIATION_DEVICE", "S6"))).build();
+        String prompt = "=== USER BASELINE (learned) ===\n[B1] BaselineStatus: NONE (no learned requests)\n"
+                + "=== UNKNOWN ===\nUnknown: unavailable-now: [U1] OnCall, [U2] RoleScope (no peers besides the user)\n";
+
+        List<DecisionConsoleColumns.Reason> reasons = DecisionConsoleColumns.reasons(result, null,
+                PromptFactLines.read(prompt));
+
+        assertThat(reasons).extracting(DecisionConsoleColumns.Reason::factName, DecisionConsoleColumns.Reason::factValue,
+                DecisionConsoleColumns.Reason::factUnknown, DecisionConsoleColumns.Reason::factNotDrawn).containsExactly(
+                tuple("BaselineStatus", "NONE (no learned requests)", null, false),
+                tuple("RoleScope", "no peers besides the user", "UNAVAILABLE_NOW", false),
+                tuple(null, null, null, true));
+        DecisionConsoleColumns.Values kept = DecisionConsoleColumns.of(meta("userPrompt", prompt), result,
+                ZeroTrustAction.CHALLENGE, Instant.now());
+        assertThat(kept.reasons()).extracting(DecisionConsoleColumns.Reason::factName)
+                .containsExactly("BaselineStatus", "RoleScope", null);
     }
 
     /** Only the model's own sentence is kept as its words; the sentence the engine wrote or added is the engine's. */

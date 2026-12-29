@@ -16,7 +16,9 @@ import java.util.Optional;
  * Whether the governance descriptor the render sealed names a release of the prompt release registry, and the sealed
  * contract version, artifact hash and approval are that release's. The sealed version is compared with its own
  * release: the registry keeps no history of which release was executing when, so a later release never turns an
- * earlier prompt into a mismatch. It reads the registry, so the host adds it to the core checks; it runs on every user
+ * earlier prompt into a mismatch. A product release may change the content of the version it carries: the registry
+ * keeps the hashes the version had before, and a prompt sealed under one of them is that version's too. It reads the
+ * registry, so the host adds it to the core checks; it runs on every user
  * prompt layout.
  */
 public final class BundleTraceCheck implements PromptInspectionCheck {
@@ -99,8 +101,14 @@ public final class BundleTraceCheck implements PromptInspectionCheck {
         PromptReleaseLookup.PromptRelease release = found.get();
         compare(tally, "contractVersion", release.contractVersion(), descriptor.get("contractVersion"),
                 "the sealed contract version is not the release's");
-        compare(tally, "promptArtifactHashSha256", release.artifactHash(), descriptor.get("promptArtifactHashSha256"),
-                "the sealed prompt artifact hash is not the release's");
+        String sealedHash = descriptor.get("promptArtifactHashSha256").trim();
+        if (release.earlierHashes().stream().anyMatch(sealedHash::equalsIgnoreCase)) {
+            tally.matched();
+        }
+        else {
+            compare(tally, "promptArtifactHashSha256", release.artifactHash(), sealedHash,
+                    "the sealed prompt artifact hash is none the release was published with");
+        }
         if (StringUtils.hasText(release.approvalReference())) {
             tally.matched();
         }

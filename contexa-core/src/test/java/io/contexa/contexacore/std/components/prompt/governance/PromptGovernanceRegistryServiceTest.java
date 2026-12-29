@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -105,6 +106,8 @@ class PromptGovernanceRegistryServiceTest {
 
         assertThat(receipt.created()).isFalse();
         assertThat(existing.getPromptArtifactHashSha256()).isEqualTo(descriptor.artifactHashSha256());
+        // The hash the sync replaces stays with the row: the prompts sealed under it are this version's.
+        assertThat(existing.getEarlierArtifactHashes()).isEqualTo("stale-hash");
         assertThat(existing.getReleaseStatus()).isEqualTo("CANARY");
         assertThat(existing.getReleaseApprovalReference()).isEqualTo("PROMPT-RELEASE-WORKFLOW:operator");
         assertThat(existing.getEvaluationBaselineReference()).isEqualTo("eval-run-42");
@@ -149,6 +152,39 @@ class PromptGovernanceRegistryServiceTest {
         assertThat(receipt.releaseStatus()).isEqualTo("DEPRECATED");
         assertThat(existing.getUpdatedAt()).isEqualTo(operatorUpdate);
         verify(repository, never()).save(any(PromptGovernanceRegistryRecord.class));
+    }
+
+    /**
+     * A registry an earlier build synced had already lost the hashes it replaced. The product knows the ones its
+     * releases published the version with, and the sync puts them back.
+     */
+    @Test
+    @DisplayName("The hashes earlier product releases published the version with are kept with the row")
+    void theHashesEarlierProductReleasesPublishedTheVersionWithAreKeptWithTheRow() {
+        PromptGovernanceDescriptor descriptor = SecurityDecisionPromptBundles.V1.descriptor();
+        PromptGovernanceRegistryRecord existing = PromptGovernanceRegistryRecord.builder()
+                .id(7L)
+                .promptKey(descriptor.promptKey())
+                .promptVersion(descriptor.promptVersion())
+                .promptArtifactHashSha256(descriptor.artifactHashSha256())
+                .releaseStatus("ACTIVE")
+                .build();
+        when(repository.findFirstByRegistryScopeAndPromptKeyAndPromptVersionOrderByUpdatedAtDesc(
+                PromptGovernanceRegistryService.PLATFORM_GLOBAL_SCOPE,
+                descriptor.promptKey(),
+                descriptor.promptVersion())).thenReturn(Optional.of(existing));
+        when(repository.save(any(PromptGovernanceRegistryRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.registerPromptArtifact(PromptGovernanceRegistryService.PLATFORM_GLOBAL_SCOPE, descriptor, "SYNC");
+        String once = existing.getEarlierArtifactHashes();
+        service.registerPromptArtifact(PromptGovernanceRegistryService.PLATFORM_GLOBAL_SCOPE, descriptor, "SYNC");
+
+        assertThat(once.split(",")).containsExactlyElementsOf(
+                SecurityDecisionPromptBundles.publishedArtifactHashes(descriptor.promptVersion()));
+        assertThat(once).doesNotContain(descriptor.artifactHashSha256());
+        // The second sync finds nothing to change.
+        assertThat(existing.getEarlierArtifactHashes()).isEqualTo(once);
+        verify(repository, times(1)).save(existing);
     }
 
     @Test

@@ -21,6 +21,12 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
+import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacore.autonomous.repository.ShadowDecisionMemory;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
+import io.contexa.contexacore.autonomous.tiered.prompt.PromptFactLines;
+import io.contexa.contexacore.monitoring.ai.DecisionConsoleColumns;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionNames;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.BreachConfirmed;
@@ -124,7 +130,8 @@ public class ZeroTrustDecisionRecords {
     private static final Set<String> ACTIONS = Set.of("ALLOW", "CHALLENGE", "ESCALATE", "BLOCK",
             ZeroTrustConsoleService.NO_DECISION, STOPPED, FAILED);
     private static final Set<String> BASELINES = Set.of("ESTABLISHED", "PROVISIONAL", "NONE", BASELINE_NOT_ESTABLISHED);
-    private static final Set<String> REVIEW_REASONS = Set.of("SAMPLE", "RULE_BREACH", "SHADOW_BLOCK");
+    private static final String SHADOW_BLOCK = "SHADOW_BLOCK";
+    private static final Set<String> REVIEW_REASONS = Set.of("SAMPLE", "RULE_BREACH", SHADOW_BLOCK);
     private static final Set<String> SOURCES = Set.of("MODEL", "ENGINE_CHANGED", "MODEL_LESS");
     private static final Set<String> ACTORS = Set.of("HUMAN", "AGENT", "SERVICE");
     private static final Set<String> MODES = Set.of("SHADOW", "ENFORCE");
@@ -159,6 +166,8 @@ public class ZeroTrustDecisionRecords {
     private final Clock clock;
     /** Whether the decisions in force and the baselines are kept in this node's memory. */
     private volatile boolean standalone;
+    /** What SHADOW remembers of the users it decided on; null where there is none. */
+    private volatile ShadowDecisionMemory shadowMemory;
 
     public ZeroTrustDecisionRecords(Supplier<JdbcOperations> jdbc, ZeroTrustDecisionOutcomes outcomes,
                                     MessageSource messages, ObjectMapper objectMapper, Clock clock) {
@@ -171,6 +180,11 @@ public class ZeroTrustDecisionRecords {
 
     public void setStandalone(boolean standalone) {
         this.standalone = standalone;
+    }
+
+    /** The memory an evaluated block of SHADOW is lifted from, so its user is decided on again. */
+    public void setShadowMemory(ShadowDecisionMemory shadowMemory) {
+        this.shadowMemory = shadowMemory;
     }
 
     // ----- the list -----
@@ -368,21 +382,33 @@ public class ZeroTrustDecisionRecords {
                 if (entry instanceof Map<?, ?> map && map.get("code") != null) {
                     @SuppressWarnings("unchecked")
                     Map<String, Object> reason = (Map<String, Object>) map;
-                    cited.putIfAbsent(String.valueOf(reason.get("code")), reason);
+                    cited.putIfAbsent(citationKey(reason.get("code"), reason.get("fact")), reason);
                 }
             }
         }
         ZeroTrustFactWords factWords = new ZeroTrustFactWords(messages, locale);
+        // The package holds the prompt the model read; a row stored before the cited facts of every block were kept
+        // with it reads them from there.
+        String packageId = packageOf(operations, observationId, text(row.get("idempotency_key")));
+        PromptFactLines[] sealedLines = new PromptFactLines[1];
         operations.query("""
                 SELECT reason_rank, reason_code, reason_group, fact_id, fact_name
                   FROM ctxa_zt_decision_reason
                  WHERE observation_id = ?
                  ORDER BY reason_rank
                 """, rs -> {
-            Map<String, Object> reason = cited.getOrDefault(rs.getString(2), Map.of());
-            String factValue = reason.get("factValue") != null ? String.valueOf(reason.get("factValue")) : null;
-            reasons.add(new ReasonView(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                    rs.getString(5), factValue, factWords.words(rs.getString(5), factValue)));
+            String factId = rs.getString(4);
+            DecisionConsoleColumns.CitedFact fact = keptFact(rs.getString(5),
+                    cited.getOrDefault(citationKey(rs.getString(2), factId), Map.of()));
+            if (factId != null && fact.name() == null && fact.value() == null && !fact.notDrawn()) {
+                if (sealedLines[0] == null) {
+                    sealedLines[0] = PromptFactLines.read(sealedPrompt(operations, packageId));
+                }
+                fact = DecisionConsoleColumns.citedFact(sealedLines[0], factId);
+            }
+            String missing = factWords.missing(fact.unknown(), fact.value(), fact.notDrawn());
+            reasons.add(new ReasonView(rs.getInt(1), rs.getString(2), rs.getString(3), factId, fact.name(),
+                    fact.value(), missing != null ? missing : factWords.words(fact.name(), fact.value())));
         }, observationId);
         List<OutcomeView> outcomeViews = operations.query("""
                 SELECT outcome_kind, occurred_at, actor, note, evaluation_reason
@@ -394,7 +420,6 @@ public class ZeroTrustDecisionRecords {
         // A request judged again has a decision, an audit record and a sealed package per judgement; each
         // decision opens its own, by its event.
         Long auditId = auditOf(operations, requestId, text(row.get("event_id")));
-        String packageId = packageOf(operations, observationId, text(row.get("idempotency_key")));
         String reviewReason = first(operations.queryForList(
                 "SELECT review_reason FROM ctxa_zt_review_queue WHERE observation_id = ? AND review_status = 'PENDING'",
                 String.class, observationId));
@@ -463,6 +488,23 @@ public class ZeroTrustDecisionRecords {
      * The sealed package of the decision's own processing, by the processing identity the package and the decision
      * row both keep (the row's column for a final decision, else its metadata).
      */
+    /** A reason cites a fact by its ID: one code may stand for two facts. */
+    private static String citationKey(Object code, Object fact) {
+        return code + " " + (fact == null ? "" : fact);
+    }
+
+    /** The cited fact as the row keeps it: its name beside the reason and its value in the summary. */
+    private static DecisionConsoleColumns.CitedFact keptFact(String name, Map<String, Object> kept) {
+        return new DecisionConsoleColumns.CitedFact(name, text(kept.get("factValue")), text(kept.get("factUnknown")),
+                Boolean.TRUE.equals(kept.get("factNotDrawn")));
+    }
+
+    private static String sealedPrompt(JdbcOperations operations, String packageId) {
+        return packageId == null ? null : first(operations.queryForList(
+                "SELECT user_prompt_text FROM ctxa_sealed_evidence_package WHERE package_id = ?", String.class,
+                packageId));
+    }
+
     private String packageOf(JdbcOperations operations, String observationId, String identity) {
         String key = identity;
         if (key == null) {
@@ -578,12 +620,18 @@ public class ZeroTrustDecisionRecords {
         String why = allowed(reason, REVIEW_REASONS);
         List<Object> args = new ArrayList<>();
         StringBuilder where = new StringBuilder(" WHERE q.review_status = 'PENDING'");
-        if (why != null) {
+        if (SHADOW_BLOCK.equals(why)) {
+            // A block of SHADOW whose answer also broke a decision rule is queued for the rule: the queue keeps one
+            // reason a decision, so the blocks are found by the decision itself.
+            where.append(" AND o.decision_boundary_mode = 'SHADOW' AND o.final_action = 'BLOCK'"
+                    + " AND o.attempt_kind = 'FIRST'");
+        } else if (why != null) {
             where.append(" AND q.review_reason = ?");
             args.add(why);
         }
-        Long pending = operations.queryForObject("SELECT COUNT(*) FROM ctxa_zt_review_queue q" + where, Long.class,
-                args.toArray());
+        Long pending = operations.queryForObject("SELECT COUNT(*) FROM ctxa_zt_review_queue q"
+                + " JOIN ctxa_ai_security_decision_observation o ON o.observation_id = q.observation_id" + where,
+                Long.class, args.toArray());
         Object[] position = decodeReviewCursor(cursor);
         if (position != null) {
             where.append(" AND (q.sample_day < ? OR (q.sample_day = ? AND (o.created_at < ?"
@@ -661,8 +709,8 @@ public class ZeroTrustDecisionRecords {
             return null;
         }
         List<Map<String, Object>> found = operations.queryForList(
-                "SELECT request_id, user_id, tenant_id FROM ctxa_ai_security_decision_observation WHERE observation_id = ?",
-                observationId);
+                "SELECT request_id, user_id, tenant_id, decision_boundary_mode, final_action, metadata_json"
+                        + " FROM ctxa_ai_security_decision_observation WHERE observation_id = ?", observationId);
         if (found.isEmpty()) {
             return null;
         }
@@ -680,7 +728,48 @@ public class ZeroTrustDecisionRecords {
                 """, truncate(reviewer, 255), Timestamp.from(clock.instant()), observationId);
         log.info("[ZeroTrustConsole] Decision {} evaluated {} by {}", observationId,
                 evaluation.valid() ? "valid" : "invalid", reviewer);
-        return new EvaluationSaved(outcomeId, observationId, evaluation.valid() ? "EVALUATED_VALID" : "EVALUATED_INVALID");
+        return new EvaluationSaved(outcomeId, observationId, evaluation.valid() ? "EVALUATED_VALID" : "EVALUATED_INVALID",
+                observeAgain(row));
+    }
+
+    /**
+     * A user SHADOW would have blocked is not analysed again, as ENFORCE would not: the block stands until an
+     * administrator handles it. In ENFORCE that is the release or the block kept; in SHADOW, which stops nobody, it is
+     * the evaluation, whichever way it finds the decision. The block it evaluates is lifted from the memory of SHADOW,
+     * so the user's next request is decided on again; a block of another decision stays.
+     *
+     * @return whether the user is decided on again from now on
+     */
+    private boolean observeAgain(Map<String, Object> decision) {
+        ShadowDecisionMemory memory = shadowMemory;
+        if (memory == null || !"SHADOW".equals(text(decision.get("decision_boundary_mode")))
+                || !ZeroTrustAction.BLOCK.name().equals(text(decision.get("final_action")))) {
+            return false;
+        }
+        ZeroTrustSubject subject = ZeroTrustSubject.ofFacts(text(decision.get("user_id")),
+                summary(text(decision.get("metadata_json"))));
+        if (subject == null) {
+            return false;
+        }
+        ZeroTrustActionRepository remembered = memory.remembers();
+        String key = subject.storageKey();
+        try {
+            if (remembered.getCurrentAction(key) != ZeroTrustAction.BLOCK) {
+                return false;
+            }
+            ZeroTrustActionRepository.ZeroTrustAnalysisData standing = remembered.getAnalysisData(key);
+            String standingRequest = standing != null ? standing.requestId() : null;
+            if (standingRequest != null && !standingRequest.isBlank()
+                    && !standingRequest.equals(text(decision.get("request_id")))) {
+                return false;
+            }
+            remembered.removeAllUserData(key);
+            return true;
+        } catch (RuntimeException unavailable) {
+            // The evaluation is kept; the user stays out of the observation until the block is evaluated again.
+            log.error("[ZeroTrustConsole] The SHADOW block of an evaluated decision could not be lifted", unavailable);
+            return false;
+        }
     }
 
     /**

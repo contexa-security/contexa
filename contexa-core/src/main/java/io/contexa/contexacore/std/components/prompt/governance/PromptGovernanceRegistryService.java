@@ -17,8 +17,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -123,9 +125,11 @@ public class PromptGovernanceRegistryService {
     private boolean applyContentFields(PromptGovernanceRegistryRecord record, PromptGovernanceDescriptor descriptor) {
         String modelProfilesJson = writeJsonList(descriptor.supportedModelProfiles());
         String artifactHash = computeArtifactHash(descriptor);
+        String earlierHashes = earlierArtifactHashes(record, descriptor, artifactHash);
         boolean changed = !Objects.equals(record.getTemplateKey(), descriptor.templateKey())
                 || !Objects.equals(record.getContractVersion(), descriptor.contractVersion())
                 || !Objects.equals(record.getPromptArtifactHashSha256(), artifactHash)
+                || !Objects.equals(record.getEarlierArtifactHashes(), earlierHashes)
                 || !Objects.equals(record.getOwner(), descriptor.owner())
                 || !Objects.equals(record.getChangeSummary(), descriptor.changeSummary())
                 || !Objects.equals(record.getTemplateClassName(), descriptor.templateClassName())
@@ -133,11 +137,31 @@ public class PromptGovernanceRegistryService {
         record.setTemplateKey(descriptor.templateKey());
         record.setContractVersion(descriptor.contractVersion());
         record.setPromptArtifactHashSha256(artifactHash);
+        record.setEarlierArtifactHashes(earlierHashes);
         record.setOwner(descriptor.owner());
         record.setChangeSummary(descriptor.changeSummary());
         record.setTemplateClassName(descriptor.templateClassName());
         record.setSupportedModelProfilesJson(modelProfilesJson);
         return changed;
+    }
+
+    /**
+     * The hashes the version had before the one in effect: those the row keeps, the one this sync replaces, and those
+     * earlier product releases published the version with. The prompts sealed under them stay traceable to the version
+     * after its content changes. Null when there is none.
+     */
+    private static String earlierArtifactHashes(PromptGovernanceRegistryRecord record,
+                                                PromptGovernanceDescriptor descriptor, String artifactHash) {
+        Set<String> hashes = new LinkedHashSet<>(
+                SecurityDecisionPromptBundles.publishedArtifactHashes(descriptor.promptVersion()));
+        if (StringUtils.hasText(record.getEarlierArtifactHashes())) {
+            hashes.addAll(Arrays.asList(StringUtils.tokenizeToStringArray(record.getEarlierArtifactHashes(), ",")));
+        }
+        if (StringUtils.hasText(record.getPromptArtifactHashSha256())) {
+            hashes.add(record.getPromptArtifactHashSha256().trim());
+        }
+        hashes.remove(artifactHash);
+        return hashes.isEmpty() ? null : String.join(",", hashes);
     }
 
     public void syncPlatformRegistry() {
