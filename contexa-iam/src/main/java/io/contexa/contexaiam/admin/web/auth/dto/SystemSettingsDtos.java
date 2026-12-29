@@ -15,11 +15,13 @@
  */
 package io.contexa.contexaiam.admin.web.auth.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.contexa.contexacommon.entity.SystemSettings;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexaiam.admin.web.auth.service.SystemRuntimeSettingsService;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties.NoPolicyDecision;
 import lombok.Data;
+import org.springframework.lang.Nullable;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
@@ -38,6 +40,23 @@ import java.util.Map;
 public final class SystemSettingsDtos {
 
     private SystemSettingsDtos() {
+    }
+
+    /** The mode the adoption screen asks for and why. */
+    public record ModeRequest(String mode, String reason) {
+    }
+
+    /** What the change of the mode came to: the mode now in effect, or why the change was refused. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ModeAnswer(@Nullable String mode, @Nullable String message) {
+
+        public static ModeAnswer changedTo(String mode) {
+            return new ModeAnswer(mode, null);
+        }
+
+        public static ModeAnswer refused(String message) {
+            return new ModeAnswer(null, message);
+        }
     }
 
     @Data

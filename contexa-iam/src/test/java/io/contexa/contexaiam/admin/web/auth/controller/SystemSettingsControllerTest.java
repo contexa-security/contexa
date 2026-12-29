@@ -18,6 +18,8 @@ package io.contexa.contexaiam.admin.web.auth.controller;
 import io.contexa.contexacommon.entity.SystemSettings;
 import io.contexa.contexacore.infra.redis.PolicyReloadBroadcaster;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import io.contexa.contexaiam.admin.web.auth.dto.SystemSettingsDtos.ModeAnswer;
+import io.contexa.contexaiam.admin.web.auth.dto.SystemSettingsDtos.ModeRequest;
 import io.contexa.contexaiam.admin.web.auth.dto.SystemSettingsDtos.RoleOption;
 import io.contexa.contexaiam.admin.web.auth.dto.SystemSettingsDtos.SystemSettingsForm;
 import io.contexa.contexaiam.admin.web.auth.service.SystemSettingsRuntimeApplier;
@@ -43,10 +45,10 @@ import org.springframework.ui.ConcurrentModel;
 import org.springframework.ui.Model;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -261,15 +263,16 @@ class SystemSettingsControllerTest {
             when(systemSettingsService.changeMode("ENFORCE", "")).thenThrow(new SystemSettingsService.SettingRefusedException(
                     "admin.system.settings.refused.required", "admin.system.settings.llm.mode.reason"));
 
-            assertThat(controller.changeMode(new SystemSettingsController.ModeRequest("ENFORCE", "trial")).getBody())
-                    .containsEntry("mode", "ENFORCE");
+            ModeAnswer changed = controller.changeMode(new ModeRequest("ENFORCE", "trial")).getBody();
+            // The screen reads "mode" of a change and "message" of a refusal
+            assertThat(new ObjectMapper().writeValueAsString(changed)).isEqualTo("{\"mode\":\"ENFORCE\"}");
             verify(runtimeApplier).apply(change);
             verify(policyReloadBroadcaster).broadcastReload();
 
-            ResponseEntity<Map<String, String>> refused =
-                    controller.changeMode(new SystemSettingsController.ModeRequest("ENFORCE", ""));
+            ResponseEntity<ModeAnswer> refused = controller.changeMode(new ModeRequest("ENFORCE", ""));
             assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-            assertThat(refused.getBody()).containsEntry("message", "admin.system.settings.refused.required");
+            assertThat(new ObjectMapper().writeValueAsString(refused.getBody()))
+                    .isEqualTo("{\"message\":\"admin.system.settings.refused.required\"}");
             verify(runtimeApplier).apply(any());
             verify(policyReloadBroadcaster).broadcastReload();
         }

@@ -17,6 +17,8 @@ package io.contexa.contexaiam.admin.web.auth.controller;
 
 import io.contexa.contexacore.infra.redis.PolicyReloadBroadcaster;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import io.contexa.contexaiam.admin.web.auth.dto.SystemSettingsDtos.ModeAnswer;
+import io.contexa.contexaiam.admin.web.auth.dto.SystemSettingsDtos.ModeRequest;
 import io.contexa.contexaiam.admin.web.auth.dto.SystemSettingsDtos.SystemSettingsForm;
 import io.contexa.contexaiam.admin.web.auth.service.SystemRuntimeSettingsService;
 import io.contexa.contexaiam.admin.web.auth.service.SystemRuntimeSettingsService.PolicyDecisionSettings;
@@ -52,7 +54,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 @Slf4j
@@ -150,20 +151,16 @@ public class SystemSettingsController {
         return msg(refused.getMessageKey(), args.toArray());
     }
 
-    /** The mode the adoption screen asks for and why. */
-    public record ModeRequest(String mode, String reason) {
-    }
-
     /**
      * Moves between SHADOW and ENFORCE from the adoption screen, applied as a save of the settings is: at once here, and
      * by the other instances when they read the stored settings again. The answer says the mode now in effect, or why
      * the change was refused, in the administrator's language.
      */
     @PostMapping("/mode")
-    public ResponseEntity<Map<String, String>> changeMode(@RequestBody ModeRequest request) {
+    public ResponseEntity<ModeAnswer> changeMode(@RequestBody ModeRequest request) {
         if (runtimeApplier == null) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("message", msg("admin.system.settings.confirm.failed")));
+                    .body(ModeAnswer.refused(msg("admin.system.settings.confirm.failed")));
         }
         try {
             Optional<ModeChange> modeChange = systemSettingsService.changeMode(request.mode(), request.reason());
@@ -171,13 +168,13 @@ public class SystemSettingsController {
             if (policyReloadBroadcaster != null) {
                 policyReloadBroadcaster.broadcastReload();
             }
-            return ResponseEntity.ok(Map.of("mode", request.mode()));
+            return ResponseEntity.ok(ModeAnswer.changedTo(request.mode()));
         } catch (SystemSettingsService.SettingRefusedException refused) {
             log.warn("[SystemSettings] The change of the mode was refused: {}", refused.getMessage());
-            return ResponseEntity.badRequest().body(Map.of("message", refusalText(refused)));
+            return ResponseEntity.badRequest().body(ModeAnswer.refused(refusalText(refused)));
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
-                    .body(Map.of("message", ConsoleFault.textOf(e, log, "change the AI decision mode")));
+                    .body(ModeAnswer.refused(ConsoleFault.textOf(e, log, "change the AI decision mode")));
         }
     }
 
