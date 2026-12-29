@@ -17,6 +17,7 @@ package io.contexa.contexaiam.admin.web.bridge;
 
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
+import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacommon.security.bridge.identity.IdentityDiagnostics;
 import io.contexa.contexacommon.security.bridge.subject.ContexaSubject;
 import io.contexa.contexacommon.security.bridge.subject.SubjectProblem;
@@ -90,6 +91,22 @@ class BridgeStatusControllerTest {
         assertThat(result.getModelAndView().getModel().get("bridge")).isEqualTo(BridgeStatus.off());
     }
 
+    /** The diagnostics are there whatever the setting says, so their zeros alone would read as no requests. */
+    @Test
+    @DisplayName("A bridge the setting switched off is said to be off, a bridge that is on is not")
+    void aBridgeSwitchedOffBySettingSaysSo() throws Exception {
+        BridgeProperties settings = new BridgeProperties();
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new BridgeStatusController(provider(new IdentityDiagnostics()),
+                null, new StaticListableBeanFactory(Map.<String, Object>of("bridgeProperties", settings))
+                .getBeanProvider(BridgeProperties.class))).build();
+
+        mvc.perform(get(BridgeStatusController.PATH).principal(admin)).andExpect(model().attribute("switchedOff", false));
+        settings.setEnabled(false);
+        mvc.perform(get(BridgeStatusController.PATH).principal(admin)).andExpect(model().attribute("switchedOff", true));
+        mvc(provider(new IdentityDiagnostics())).perform(get(BridgeStatusController.PATH).principal(admin))
+                .andExpect(model().attribute("switchedOff", false));
+    }
+
     @Test
     @DisplayName("A user who is not an administrator or not signed in gets 403")
     void someoneWhoIsNoAdministratorIsRefused() throws Exception {
@@ -120,7 +137,7 @@ class BridgeStatusControllerTest {
         when(users.findSplitCopies(any())).thenReturn(rows);
 
         MvcResult result = MockMvcBuilders.standaloneSetup(new BridgeStatusController(provider(new IdentityDiagnostics()),
-                        usersProvider(users))).build()
+                        usersProvider(users), null)).build()
                 .perform(get(BridgeStatusController.PATH).principal(admin))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -137,7 +154,7 @@ class BridgeStatusControllerTest {
         when(users.findSplitCopies(any())).thenThrow(new IllegalStateException("database down"));
 
         MvcResult result = MockMvcBuilders.standaloneSetup(new BridgeStatusController(provider(new IdentityDiagnostics()),
-                        usersProvider(users))).build()
+                        usersProvider(users), null)).build()
                 .perform(get(BridgeStatusController.PATH).principal(admin))
                 .andExpect(status().isOk())
                 .andReturn();

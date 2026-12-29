@@ -686,6 +686,19 @@ public class ZeroTrustConsoleService {
         return reader.screen(() -> impactOf(period, from, to, tenant, locale));
     }
 
+    /** What the blocks in force stopped beside the decisions, or would have stopped in SHADOW; kept for every tenant together. */
+    private MetricValue stoppedByStandingBlocks(ZeroTrustConsoleRange range, String tenant, String mode,
+                                                ZeroTrustConsoleMetrics metrics) {
+        boolean shadow = SHADOW.equals(mode);
+        String metric = shadow ? "wouldFollow" : "standingBlocks";
+        if (tenant != null) {
+            return metrics.unavailable(metric, "COUNT", ZeroTrustConsoleMetrics.TENANT_FILTERED);
+        }
+        ZeroTrustCoverageCounter.Kind kind = shadow ? ZeroTrustCoverageCounter.Kind.WOULD_STOP
+                : ZeroTrustCoverageCounter.Kind.STOPPED_IN_FORCE;
+        return metrics.count(metric, reader.coverage(range).getOrDefault(kind.name() + ":BLOCK", 0L));
+    }
+
     private Impact impactOf(String period, String from, String to, String tenant, Locale locale) {
         ZeroTrustConsoleRange range = range(period, from, to);
         ZeroTrustConsoleMetrics metrics = new ZeroTrustConsoleMetrics(messages, locale);
@@ -735,7 +748,7 @@ public class ZeroTrustConsoleService {
         }
         BlockOutcome blockOutcome = new BlockOutcome(blocks, released, kept, metrics.bucket("releaseMedian",
                 ZeroTrustConsoleMetrics.bucketOf(releases, 0.5), releasedCounted, RELEASE_BUCKET,
-                ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR));
+                ZeroTrustConsoleMetrics.EMPTY_DENOMINATOR), stoppedByStandingBlocks(range, tenant, counted, metrics));
         LatencyRow wait = latency(range, tenant, counted).get("USER_WAIT");
         List<Double> burden = burden(range, tenant, counted);
         CostSide cost = new CostSide(funnel, userWait(metrics, "userWaitP50", wait, 0.5),
@@ -1226,10 +1239,7 @@ public class ZeroTrustConsoleService {
                 : unmet > 0 ? "CONDITIONS_UNMET" : "RECOMMENDED";
 
         long stopped = sum(rows, r -> STOPPED.contains(r.action()), StatsRow::decisions);
-        WouldHave wouldHave = new WouldHave(stopped,
-                tenant == null ? metrics.count("wouldFollow", reader.coverage(range).getOrDefault(
-                        ZeroTrustCoverageCounter.Kind.WOULD_STOP.name() + ":BLOCK", 0L))
-                        : metrics.unavailable("wouldFollow", "COUNT", ZeroTrustConsoleMetrics.TENANT_FILTERED),
+        WouldHave wouldHave = new WouldHave(stopped, stoppedByStandingBlocks(range, tenant, SHADOW, metrics),
                 reader.distinct(range, tenant, SHADOW, "USER", STOPPED),
                 reader.distinct(range, tenant, SHADOW, "USER", List.of("BLOCK")),
                 sum(rows, r -> "BLOCK".equals(r.action()), StatsRow::decisions),
@@ -1438,13 +1448,14 @@ public class ZeroTrustConsoleService {
         long outputTokens = sum(rows, StatsRow::decision, StatsRow::outputTokens);
         long calls = sum(rows, StatsRow::decision, StatsRow::modelCalls);
         SecurityZeroTrustProperties.Console console = properties.getConsole();
+        List<DayPoint> trend = trend(range, tenant, null);
         Double cost = null;
         if (console.getPromptTokenPricePerMillion() != null && console.getOutputTokenPricePerMillion() != null) {
             double cachedPrice = console.getCachedPromptTokenPricePerMillion() != null
                     ? console.getCachedPromptTokenPricePerMillion() : console.getPromptTokenPricePerMillion();
             cost = ((promptTokens - cachedTokens) * console.getPromptTokenPricePerMillion()
                     + cachedTokens * cachedPrice + outputTokens * console.getOutputTokenPricePerMillion())
-                    / 1_000_000.0 / range.days();
+                    / 1_000_000.0 / pricedDays(range, trend);
         }
         Cost costs = new Cost(
                 metrics.value("tokensPerDecision", decisions == 0 ? null : (promptTokens + outputTokens) / (double) decisions,
@@ -1459,10 +1470,16 @@ public class ZeroTrustConsoleService {
                 hourCounts[0], hourCounts[1] < 0 ? null : hourCounts[1])));
         return new Operations(header(range, tenant, rows, null),
                 components(range, tenant, rows, throughput, stages, planeAgent), throughput, hourly,
-                coverage.noDecisionReasons(), failureTrend, failedPaths, latency, histogram, trend(range, tenant, null),
+                coverage.noDecisionReasons(), failureTrend, failedPaths, latency, histogram, trend,
                 costs, bundleModels(rows), ranked(range, tenant, null, "PROVIDER", null), triggers(range, tenant, decisions),
                 new Storage(console.getDecisionRetentionDays(), console.getAggregateRetentionDays(), standalone,
                         reader.decisionRowsEstimate(), nextCleanup(console.getRetentionCron())));
+    }
+
+    /** The days a period's cost is divided by: those that used tokens, so days before the first decision do not thin it. */
+    private static long pricedDays(ZeroTrustConsoleRange range, List<DayPoint> trend) {
+        long used = trend.stream().filter(day -> day.tokens() > 0).count();
+        return Math.max(1, Math.min(range.days(), used));
     }
 
     /** The protected calls and the decisions of a minute in the period, and the analyses in the line now. */

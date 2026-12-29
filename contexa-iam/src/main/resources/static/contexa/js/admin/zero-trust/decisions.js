@@ -1,7 +1,8 @@
 /*
  * Zero Trust console, decision records (the list): "why was this decision made?". The decisions of
  * the period read by time with an opaque cursor, filtered by the address; the review queue and the unreviewed blocks as
- * tabs; the chosen decision previewed beside the list. The band and the tab counts come from the overview.
+ * tabs; the chosen decision previewed beside the list. The band and the tab counts come from the overview. The page of
+ * the list is kept with the entry of the browser's history, so going back from a decision returns to it.
  */
 (function (ZT) {
     'use strict';
@@ -42,6 +43,11 @@
      * administrator released, kept or evaluated, a request to be unblocked or not, as the overview counts them.
      */
     const UNREVIEWED = {action: 'BLOCK', outcome: 'UNREVIEWED'};
+
+    /** The filters always shown; the others open with a button, and stay open while one of them holds the list. */
+    const FIRST_FILTERS = ['action', 'outcome', 'mode'];
+    /** The rows of a page, as the server cuts them. */
+    const PAGE_ROWS = 20;
 
     /** A message, or the given text when the key has none (a value the server added later). */
     function known(key, fallback) {
@@ -130,15 +136,9 @@
         return row.action === 'BLOCK' ? t(P + 'outcome.unreviewed') : '—';
     }
 
-    /** A protected method by its class and its name, without the package every one of them starts with. */
-    function shortResource(resource) {
-        const method = resource ? resource.indexOf('#') : -1;
-        return method < 0 ? resource : resource.slice(resource.lastIndexOf('.', method) + 1);
-    }
-
     /** What the request asked for: its path, or the protected method where it named none. */
     function target(row) {
-        const path = [row.method, row.path || shortResource(row.resource)].filter(Boolean).join(' ') || '—';
+        const path = [row.method, row.path || ZT.shortResource(row.resource)].filter(Boolean).join(' ') || '—';
         return row.resourceClass ? t(P + 'row.target', path, known(P + 'resourceClass.' + row.resourceClass,
             row.resourceClass)) : path;
     }
@@ -172,8 +172,19 @@
 
     let screen = null;
 
+    /** The pages read up to the one shown, each by the cursor it starts from; a change of the address drops them. */
+    function pagesOf(entry) {
+        const pages = entry && Array.isArray(entry.pages) ? entry.pages : [];
+        return pages.length ? pages : [null];
+    }
+
+    function keepPages(state) {
+        window.history.replaceState({pages: state.stack}, '', window.location.href);
+    }
+
     function render(content, overview) {
-        const state = {stack: [null], next: null, token: 0, previewToken: 0, overview};
+        const state = {stack: pagesOf(window.history.state), next: null, token: 0, previewToken: 0, overview,
+            pending: null};
         screen = state;
         state.tabs = tabsRow(state);
         state.filters = filterBox(overview);
@@ -232,6 +243,7 @@
             linked.select.disabled = view === 'review';
             show(linked.field, Boolean(value));
         });
+        state.filters.fold();
         show(state.filters.reviewNote, view === 'review');
         searchBox.value = ZT.query().get('q') || '';
         // the slowest decisions' CSV keeps their order, the slowest first
@@ -250,13 +262,12 @@
             ['unreviewed', t(P + 'tab.unreviewed', '…')], ['slowest', t(P + 'tab.slowest')]].forEach(([key, text]) => {
             const button = el('button', {type: 'button', role: 'tab', 'aria-selected': 'false', text});
             button.addEventListener('click', () => {
-                const view = currentView();
-                if (key === 'review' || key === 'slowest') {
-                    rewrite({view: key});
-                } else if (key === 'unreviewed') {
+                // The filters of the unreviewed blocks are the tab's own: leaving it for any tab takes them along
+                const left = currentView() === 'unreviewed' ? {action: null, outcome: null} : {};
+                if (key === 'unreviewed') {
                     rewrite(Object.assign(clearedFilters(), UNREVIEWED, {view: null}));
                 } else {
-                    rewrite(view === 'unreviewed' ? {view: null, action: null, outcome: null} : {view: null});
+                    rewrite(Object.assign(left, {view: key === 'all' ? null : key}));
                 }
                 refresh();
             });
@@ -329,6 +340,7 @@
             grid.append(field);
             return {filter, select, field};
         });
+        const fold = foldButton(grid, selects);
         const searchButton = el('button', {type: 'submit', class: 'modern-btn-primary'},
             el('i', {class: 'fas fa-search', 'aria-hidden': 'true'}), t(P + 'filters.search'));
         const clearButton = el('button', {type: 'button', class: 'modern-btn-secondary'},
@@ -337,7 +349,7 @@
             rewrite(Object.assign(clearedFilters(), {q: null, view: null}));
             refresh();
         });
-        form.append(el('div', {class: 'zt-filter-search'}, searchBox, searchButton, clearButton, csvLink));
+        form.append(el('div', {class: 'zt-filter-search'}, searchBox, searchButton, fold.button, clearButton, csvLink));
         form.addEventListener('submit', event => {
             event.preventDefault();
             search();
@@ -351,7 +363,52 @@
         });
         const reviewNote = muted(t(P + 'filters.reviewNote'));
         const card = el('div', {class: 'filter-container zt-filter-box'}, form, reviewNote);
-        return {card, form, selects, linked, reviewNote};
+        return {card, form, selects, linked, reviewNote, fold: fold.draw};
+    }
+
+    /** The button that opens the filters used less; a filter that holds the list is never folded away. */
+    function foldButton(grid, selects) {
+        const more = selects.filter(select => !FIRST_FILTERS.includes(select.name));
+        more.forEach(select => select.closest('.zt-filter-field').setAttribute('data-more', 'true'));
+        const words = el('span');
+        const button = el('button', {type: 'button', class: 'modern-btn-secondary', 'data-zt': 'more-filters'},
+            el('i', {class: 'fas fa-sliders-h', 'aria-hidden': 'true'}), words);
+        let opened = false;
+        const draw = () => {
+            const held = more.some(select => filterValue(select.name));
+            const open = opened || held;
+            grid.classList.toggle('zt-folded', !open);
+            button.setAttribute('aria-expanded', String(open));
+            button.disabled = held;
+            words.textContent = open ? t(P + 'filter.less') : t(P + 'filter.more', ZT.count(more.length));
+        };
+        button.addEventListener('click', () => {
+            opened = !opened;
+            draw();
+        });
+        return {button, draw};
+    }
+
+    /** The rows the list holds under the filters, where the screen has counted them: null under any other filter. */
+    function listTotal(state) {
+        if (currentView() === 'review') {
+            return state.pending;
+        }
+        const listed = state.overview && state.overview.listed;
+        const others = ZT.query().get('q') || LINKED.some(filter => linkedValue(filter.key))
+            || FILTERS.some(filter => filter.key !== 'action' && filterValue(filter.key));
+        if (!listed || others) {
+            return null;
+        }
+        const action = filterValue('action');
+        return action ? listed.byAction[action] : listed.decisions;
+    }
+
+    function pageText(state, rows) {
+        const total = listTotal(state);
+        return total == null ? t(P + 'list.page', ZT.count(state.stack.length), ZT.count(rows))
+            : t(P + 'list.pageOf', ZT.count(state.stack.length),
+                ZT.count(Math.max(state.stack.length, Math.ceil(total / PAGE_ROWS))), ZT.count(total));
     }
 
     // ----- the list -----
@@ -367,12 +424,14 @@
         previous.addEventListener('click', () => {
             if (state.stack.length > 1) {
                 state.stack.pop();
+                keepPages(state);
                 loadList(state);
             }
         });
         next.addEventListener('click', () => {
             if (state.next) {
                 state.stack.push(state.next);
+                keepPages(state);
                 loadList(state);
             }
         });
@@ -403,11 +462,12 @@
                     return;
                 }
                 state.next = page.nextCursor || null;
+                state.pending = page.pending;
                 list.holder.replaceChildren(page.items.length ? reviewTable(state, page.items)
                     : muted(t(P + 'review.empty')));
                 list.previous.disabled = state.stack.length <= 1;
                 list.next.disabled = !state.next;
-                list.page.textContent = t(P + 'list.page', ZT.count(state.stack.length), ZT.count(page.items.length));
+                list.page.textContent = pageText(state, page.items.length);
                 return;
             }
             const page = await ZT.load('/decisions', {cursor: slowest ? null : state.stack[state.stack.length - 1],
@@ -420,7 +480,7 @@
                 : muted(t(P + 'list.empty')));
             list.previous.disabled = state.stack.length <= 1;
             list.next.disabled = !state.next;
-            list.page.textContent = t(P + 'list.page', ZT.count(state.stack.length), ZT.count(page.rows.length));
+            list.page.textContent = pageText(state, page.rows.length);
         } catch (error) {
             if (token === state.token) {
                 ZT.failed(list.holder, error);
@@ -462,9 +522,7 @@
         const text = t(P + 'row.who', ZT.time(createdAt), user || '—');
         // A phone reads it on two lines, the time on 24 hours and the user, in the narrow column it has.
         return el('td', {title: text}, el('a', {class: 'zt-link', href: detailUrl(observationId)},
-            el('span', {class: 'zt-long', text}),
-            el('span', {class: 'zt-short'}, el('span', {class: 'zt-line', text: ZT.shortTime(createdAt)}),
-                el('span', {class: 'zt-line', text: user || '—'}))));
+            el('span', {class: 'zt-line', text: ZT.shortTime(createdAt)}), el('span', {class: 'zt-line', text: user || '—'})));
     }
 
     function actionCell(row) {

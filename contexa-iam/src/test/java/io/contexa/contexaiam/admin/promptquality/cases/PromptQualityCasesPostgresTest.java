@@ -393,6 +393,12 @@ class PromptQualityCasesPostgresTest {
         assertThat(changed.confirmed()).isTrue();
         assertThat(single.answerChanges(SCOPE, PROMPT, kept.key())).hasSize(1);
         assertThat(single.publish(SCOPE, PROMPT, "admin-a").caseCount()).isEqualTo(4);
+
+        // A case that waited when the confirmation was turned off is not left waiting for a second administrator.
+        PromptQualityCases.Kept waiting = cases.copy(SCOPE, PROMPT, threat.key(), null, threat.expectation(),
+                threat.grade(), "admin-a");
+        assertThat(waiting.confirmed()).isFalse();
+        assertThat(single.confirm(SCOPE, PROMPT, waiting.key(), "admin-a").confirmed()).isTrue();
     }
 
     @Test
@@ -427,6 +433,7 @@ class PromptQualityCasesPostgresTest {
         // The published set keeps the key and the hash of the deleted case, and reads it as missing.
         PromptQualityCases.ReadSet read = cases.read(published);
         assertThat(read.missing()).containsExactly(alice.key());
+        assertThat(cases.deletedCases(List.of(published))).containsExactly(Map.entry(published.id(), 1));
         assertThat(jdbc.queryForObject("select count(*) from ctxa_prompt_version_case_set_member where case_key = ?"
                 + " and expectation is null and case_id is null", Integer.class, alice.key())).isEqualTo(1);
 

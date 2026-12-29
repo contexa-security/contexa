@@ -22,6 +22,7 @@ import io.contexa.contexacommon.repository.RoleRepository;
 import io.contexa.contexacommon.repository.SystemSettingsRepository;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import io.contexa.contexacore.properties.SecurityZeroTrustProperties.EnforcementMode;
 import io.contexa.contexaiam.admin.web.auth.dto.SystemSettingsDtos.RoleOption;
 import io.contexa.contexaiam.admin.web.auth.dto.SystemSettingsDtos.SystemSettingsForm;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties;
@@ -37,6 +38,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
@@ -161,17 +163,17 @@ public class SystemSettingsService {
     /**
      * Persists operator-supplied values onto the singleton row. Only fields carried by
      * {@link SystemSettingsForm} are written; entity identifiers and timestamps remain JPA-managed.
+     *
+     * @return the change of the mode the save made, empty when it changed none
      */
     @Transactional(transactionManager = "contexaTransactionManager")
-    public void updateSettings(SystemSettingsForm form) {
+    public Optional<ModeChange> updateSettings(SystemSettingsForm form) {
         validate(form);
-        SystemSettings existing = repository.findAll().stream()
-                .findFirst()
-                .orElseGet(() -> repository.save(SystemRuntimeSettingsService.defaultSettings()));
+        SystemSettings existing = existingSettings();
         // a console value out of its range is refused before any setting changes
         String consoleSettings = ZeroTrustConsoleSettings.merge(existing.getZeroTrustConsoleSettings(),
                 form.getZeroTrustConsole(), zeroTrustProperties);
-        requireReasonForModeChange(existing, form);
+        Optional<ModeChange> modeChange = modeChange(existing, form.getSecurityZeroTrustMode(), form.getModeChangeReason());
         NoPolicyDecision chosenUrlDecision = chosenNoMatchingUrlDecision(existing, form);
         Map<String, Object> before = values(existing);
         existing.setAuditLogRetentionDays(form.getAuditLogRetentionDays());
@@ -192,23 +194,67 @@ public class SystemSettingsService {
         existing.setZeroTrustConsoleSettings(consoleSettings);
         repository.save(existing);
         auditChange(before, values(existing));
+        return modeChange;
     }
 
     /**
-     * A change of the mode starts or ends the stopping of requests at once, so it is made on purpose: the form must say
-     * why, and the reason stays in the mode history. A form that sends back the mode in effect changes nothing.
+     * Moves between SHADOW and ENFORCE without the rest of the settings, as the adoption screen asks. Turning the
+     * decisions off is a choice of the system settings alone.
+     *
+     * @return the change, empty when the mode was already the one asked for
      */
-    private void requireReasonForModeChange(SystemSettings existing, SystemSettingsForm form) {
-        String inEffect = zeroTrustProperties != null && zeroTrustProperties.getMode() != null
-                ? zeroTrustProperties.getMode().name() : existing.getSecurityZeroTrustMode();
-        boolean changes = StringUtils.hasText(form.getSecurityZeroTrustMode())
-                && StringUtils.hasText(inEffect)
-                && SystemRuntimeSettingsService.normalizeSecurityZeroTrustMode(form.getSecurityZeroTrustMode())
-                != SystemRuntimeSettingsService.normalizeSecurityZeroTrustMode(inEffect);
-        if (changes && !StringUtils.hasText(form.getModeChangeReason())) {
+    @Transactional(transactionManager = "contexaTransactionManager")
+    public Optional<ModeChange> changeMode(String mode, String reason) {
+        String label = "admin.system.settings.llm.mode";
+        if (!StringUtils.hasText(mode)) {
+            throw new SettingRefusedException("admin.system.settings.refused.required", label);
+        }
+        choice(label, mode, () -> SystemRuntimeSettingsService.normalizeSecurityZeroTrustModeForStorage(mode));
+        if (SystemRuntimeSettingsService.normalizeSecurityZeroTrustMode(mode) == EnforcementMode.DISABLED) {
+            throw new SettingRefusedException("admin.system.settings.refused.choice", label, mode);
+        }
+        SystemSettings existing = existingSettings();
+        Optional<ModeChange> modeChange = modeChange(existing, mode, reason);
+        modeChange.ifPresent(change -> {
+            existing.setSecurityZeroTrustMode(change.to().name());
+            repository.save(existing);
+        });
+        return modeChange;
+    }
+
+    private SystemSettings existingSettings() {
+        return repository.findAll().stream()
+                .findFirst()
+                .orElseGet(() -> repository.save(SystemRuntimeSettingsService.defaultSettings()));
+    }
+
+    /** A change of the AI decision mode an operator made: what it was, what it is now, and why. */
+    public record ModeChange(EnforcementMode from, EnforcementMode to, String reason) {
+    }
+
+    /**
+     * A change of the mode starts or ends the stopping of requests at once, so it is made on purpose: it must say why,
+     * and the reason stays in the mode history. The mode is compared with the stored one, which the form shows; the mode
+     * in effect counts only while none is stored. An instance that has not read the stored mode yet would otherwise take
+     * a save of any other setting for a change of the mode.
+     */
+    private Optional<ModeChange> modeChange(SystemSettings existing, String asked, String reason) {
+        String current = StringUtils.hasText(existing.getSecurityZeroTrustMode()) ? existing.getSecurityZeroTrustMode()
+                : zeroTrustProperties != null && zeroTrustProperties.getMode() != null
+                ? zeroTrustProperties.getMode().name() : null;
+        if (!StringUtils.hasText(asked) || current == null) {
+            return Optional.empty();
+        }
+        EnforcementMode from = SystemRuntimeSettingsService.normalizeSecurityZeroTrustMode(current);
+        EnforcementMode to = SystemRuntimeSettingsService.normalizeSecurityZeroTrustMode(asked);
+        if (from == to) {
+            return Optional.empty();
+        }
+        if (!StringUtils.hasText(reason)) {
             throw new SettingRefusedException("admin.system.settings.refused.required",
                     "admin.system.settings.llm.mode.reason");
         }
+        return Optional.of(new ModeChange(from, to, reason.trim()));
     }
 
     /**
@@ -218,10 +264,14 @@ public class SystemSettingsService {
      * mode in effect on purpose looks the same; the setting keeps deciding then, which is what the operator sees.
      */
     private boolean operatorChoseMode(SystemSettings existing, SystemSettingsForm form) {
-        if (StringUtils.hasText(existing.getSecurityZeroTrustMode()) || zeroTrustProperties == null) {
+        boolean named = StringUtils.hasText(form.getSecurityZeroTrustMode());
+        if (StringUtils.hasText(existing.getSecurityZeroTrustMode())) {
+            return named;
+        }
+        if (zeroTrustProperties == null) {
             return true;
         }
-        return StringUtils.hasText(form.getSecurityZeroTrustMode())
+        return named
                 && SystemRuntimeSettingsService.normalizeSecurityZeroTrustMode(form.getSecurityZeroTrustMode())
                 != zeroTrustProperties.getMode();
     }

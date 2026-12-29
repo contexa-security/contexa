@@ -43,6 +43,7 @@
         return path + kept(extra);
     }
 
+    /** What the address holds; null when the server has nothing to show there yet (no content). */
     async function get(path, extra) {
         const response = await fetch(API + (path || '') + kept(extra), {headers: {Accept: 'application/json'},
             credentials: 'same-origin'});
@@ -51,7 +52,7 @@
             error.status = response.status;
             throw error;
         }
-        return response.json();
+        return response.status === 204 ? null : response.json();
     }
 
     /** A POST of the screen: {ok, status, body}; a body the server could not give is null. */
@@ -134,7 +135,7 @@
     }
 
     function failed() {
-        return emptyState(t('pv.ui.loadFailed'), 'fa-exclamation-triangle', 'alert');
+        return emptyState(t('pqa.ui.loadFailed'), 'fa-exclamation-triangle', 'alert');
     }
 
     /** A table of the console: its columns ({label, num, wide, keep}) and its body. */
@@ -251,7 +252,7 @@
         // A field of buttons takes a row of the form (the version screens' form grid), so its buttons stay on one line.
         const rows = fields.some(field => field.span);
         const choices = el('div', {class: 'zt-filter-grid' + (rows ? ' pv-form-grid' : '')}, fields.map(field =>
-            el(field.span ? 'div' : 'label', {class: 'zt-filter-field' + (field.span ? ' pv-span-all' : '')},
+            el(field.span ? 'div' : 'label', {class: 'zt-filter-field' + (field.span ? ' pv-span-all' : field.wide ? ' zt-filter-wide' : '')},
                 el('span', {class: 'zt-filter-name', text: field.name}), field.node)));
         return el('div', {class: 'filter-container zt-filter-box'}, el('form', {class: 'zt-filter-form'}, choices,
             last.filter(Boolean).length ? el('div', {class: 'zt-filter-search'}, ...last.filter(Boolean)) : null));

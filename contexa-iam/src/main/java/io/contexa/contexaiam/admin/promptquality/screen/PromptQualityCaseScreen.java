@@ -199,7 +199,7 @@ public class PromptQualityCaseScreen {
                 ? resourceClasses.coverage(scopeName, PROMPT, latest.map(PromptQualityCases.PublishedSet::id).orElse(null),
                 now.minus(OPERATION_PERIOD), now) : null;
         return new ListView(scopeName, cases.twoPersonConfirmation(), actorOf(actor),
-                latest.map(PromptQualityCaseScreen::bundle).orElse(null), addedSince,
+                latest.map(this::bundle).orElse(null), addedSince,
                 sufficiency(counted, used.missRate()), counts, used.version(),
                 used.measure() != null ? used.measure().id() : null, coverage, List.copyOf(rows));
     }
@@ -317,8 +317,9 @@ public class PromptQualityCaseScreen {
         return dot >= 0 && dot < name.length() - 1 ? name.substring(dot + 1) : name;
     }
 
-    private static Bundle bundle(PromptQualityCases.PublishedSet set) {
-        return new Bundle(set.id(), set.version(), set.name(), set.caseCount(), set.defaultCaseCount(),
+    private Bundle bundle(PromptQualityCases.PublishedSet set) {
+        int deleted = cases.deletedCases(List.of(set)).getOrDefault(set.id(), 0);
+        return new Bundle(set.id(), set.version(), set.name(), set.caseCount() - deleted, deleted, set.defaultCaseCount(),
                 set.publishedBy(), set.publishedAt());
     }
 
@@ -362,7 +363,8 @@ public class PromptQualityCaseScreen {
                 kept.map(PromptQualityCases.Kept::labelledAt).orElse(null),
                 kept.map(PromptQualityCases.Kept::confirmedBy).orElse(null),
                 kept.map(PromptQualityCases.Kept::confirmedAt).orElse(null),
-                kept.isPresent() && !kept.get().confirmed() && !who.equals(kept.get().labelledBy()),
+                kept.isPresent() && !kept.get().confirmed()
+                        && (!cases.twoPersonConfirmation() || !who.equals(kept.get().labelledBy())),
                 expectation.rationale().korean(), expectation.rationale().english(), expectation.decidingFacts(),
                 QualityCaseInputSummary.of(item.input()), List.copyOf(results),
                 changes(kept.orElse(null), answerChanges, locale),

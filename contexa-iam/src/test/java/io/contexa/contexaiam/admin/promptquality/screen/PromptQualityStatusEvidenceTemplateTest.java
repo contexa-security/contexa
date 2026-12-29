@@ -63,18 +63,18 @@ class PromptQualityStatusEvidenceTemplateTest {
     void theStateOfQualityDrawsItsFrameWithItsMenuLitInBothLanguages() {
         String korean = render("status", Locale.KOREAN, true, null);
         assertThat(korean).contains("id=\"pv-title\">품질 현황</h1>")
-                .contains("지금 판정에 쓰는 프롬프트가 얼마나 맞히는지, 무엇을 확인해야 하는지 봅니다.")
+                .contains("사용 중인 프롬프트의 정확도와 확인할 일을 보여 줍니다.")
                 .contains("data-api-base=\"/contexa/admin/api/prompt-quality/status\"")
                 .contains("id=\"zt-period\"", "id=\"zt-band\"", "id=\"pqa-notice\"", "id=\"pqa-confirm-overlay\"",
                         "id=\"zt-messages\"", "id=\"pqa-paths\"", "class=\"zt-toolbar\"");
         assertThat(tabs(korean)).containsExactly("status*", "cases", "measure", "versions", "evidence");
-        assertThat(scripts(korean)).containsExactly("/contexa/js/admin/zero-trust/console-common.js?v=20261229-m3",
-                "/contexa/js/admin/prompt-quality/pqa-parts.js?v=20261229-m2",
-                "/contexa/js/admin/prompt-quality/status.js?v=20261223-ev1");
+        assertThat(scripts(korean)).containsExactly("/contexa/js/admin/zero-trust/console-common.js?v=20261230-c1",
+                "/contexa/js/admin/prompt-quality/pqa-parts.js?v=20261230-c1",
+                "/contexa/js/admin/prompt-quality/status.js?v=20261230-c1");
 
         String english = render("status", Locale.ENGLISH, true, null);
         assertThat(english).contains("id=\"pv-title\">Quality</h1>")
-                .contains("How right the prompt in use is, and what there is to check.");
+                .contains("The accuracy of the prompt in use and what needs attention.");
         assertThat(tabs(english)).containsExactly("status*", "cases", "measure", "versions", "evidence");
     }
 
@@ -91,10 +91,10 @@ class PromptQualityStatusEvidenceTemplateTest {
                 .contains("id=\"zt-period\"", "id=\"zt-band\"", "id=\"pqa-notice\"", "id=\"pqa-confirm-overlay\"")
                 .doesNotContain("data-package-id=");
         assertThat(tabs(list)).containsExactly("status", "cases", "measure", "versions", "evidence*");
-        assertThat(scripts(list)).containsExactly("/contexa/js/admin/zero-trust/console-common.js?v=20261229-m3",
-                "/contexa/js/admin/prompt-quality/pqa-parts.js?v=20261229-m2",
+        assertThat(scripts(list)).containsExactly("/contexa/js/admin/zero-trust/console-common.js?v=20261230-c1",
+                "/contexa/js/admin/prompt-quality/pqa-parts.js?v=20261230-c1",
                 "/contexa/js/admin/prompt-quality/case-answer.js?v=20261229-m3",
-                "/contexa/js/admin/prompt-quality/evidence.js?v=20261229-m3");
+                "/contexa/js/admin/prompt-quality/evidence.js?v=20261230-c1");
 
         String decision = render("evidence", Locale.ENGLISH, true, "3f2b-91c0");
         assertThat(decision).contains("id=\"pv-title\">Sealed evidence</h1>")
@@ -151,8 +151,8 @@ class PromptQualityStatusEvidenceTemplateTest {
     @DisplayName("The findings of the evidence say the engine reason and the outcome in the reader's words")
     void theFindingsOfTheEvidenceSayTheEngineReasonAndTheOutcomeInTheReadersWords() throws IOException {
         String script = evidenceScript();
-        assertThat(script).contains("const EARLIER_VERSION = 'so it cannot be inspected again';")
-                .contains("m('finding.earlierVersion')").contains("m('finding.reason', reasonText(finding.reason))")
+        assertThat(script).contains("so it cannot be inspected again':").contains("'earlierVersion',")
+                .contains("m('finding.' + REASONS[reason])").contains("m('finding.reason', reasonText(finding.reason))")
                 .contains("m('finding.outcome.' + outcome)").contains("[outcomeWord(finding.outcome), checkName(");
         Properties english = properties("contexa/i18n/messages.properties");
         Properties korean = properties("contexa/i18n/messages_ko.properties");

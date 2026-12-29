@@ -27,6 +27,7 @@ import io.contexa.contexacore.autonomous.event.support.ZeroTrustSecurityEventCon
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
@@ -55,6 +56,7 @@ public class UnanalysedRequestRecorder {
     private final SessionRecordingLine recordingLine;
     private VerificationLearningService verificationLearningService;
     private ZeroTrustActionRepository actionRepository;
+    private ZeroTrustCoverageCounter coverageCounter;
 
     /** The records are made on the thread that asks for them. */
     public UnanalysedRequestRecorder(SessionNarrativeCollector sessionNarrativeCollector,
@@ -96,11 +98,19 @@ public class UnanalysedRequestRecorder {
         this.actionRepository = actionRepository;
     }
 
+    /** Counts the requests a web filter stops under the decision in force. */
+    public void setCoverageCounter(@Nullable ZeroTrustCoverageCounter coverageCounter) {
+        this.coverageCounter = coverageCounter;
+    }
+
     /**
      * Records the current request of an authenticated user that a web filter stopped under the action in force (a
      * stored CHALLENGE, BLOCK or ESCALATE): it reached no protected method and no analysis, yet the session made it.
      */
     public void recordRequest(Authentication authentication, ZeroTrustAction action) {
+        if (authentication != null && coverageCounter != null) {
+            coverageCounter.stoppedInForce(action);
+        }
         if (authentication == null || zeroTrustEventPublisher == null || action == null
                 || action == ZeroTrustAction.PENDING_ANALYSIS) {
             return;

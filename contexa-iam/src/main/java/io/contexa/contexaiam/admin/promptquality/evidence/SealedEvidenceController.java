@@ -73,7 +73,7 @@ public class SealedEvidenceController {
      * checks a stored result of an earlier inspector names.
      */
     static final String[] MESSAGE_PREFIXES = {"pqa.evidence.", "pqa.answer.", "pqa.cases.detail.privacy",
-            "zt.console.ui.period.", "zt.console.ui.status.",
+            "zt.console.ui.loadFailed", "zt.console.ui.period.", "zt.console.ui.status.",
             "zt.console.ui.unit.", "zt.console.ui.action.", "zt.console.ui.decisions.hypothesis.",
             "promptInspection.check.", "promptInspection.verdict.", "promptInspection.trigger."};
 

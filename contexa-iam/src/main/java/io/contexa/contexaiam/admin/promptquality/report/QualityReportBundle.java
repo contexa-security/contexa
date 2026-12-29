@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -54,6 +55,12 @@ final class QualityReportBundle {
 
     private static final List<String> OPERATION_KEYS = List.of("STOPPED", "CHALLENGE_PASS", "BLOCK_RELEASE",
             "REVIEW_VALID", "RETRY", "MODEL_LESS");
+    /** The figures of the gate's conditions that are rates, chances, and a yes (1) or no (0); the rest are counts. */
+    private static final Set<String> RATE_FIGURES = Set.of("currentRate", "candidateRate", "increase", "limit",
+            "modelLessRate", "modelLessLimit", "earlierRate", "laterRate");
+    private static final Set<String> CHANCE_FIGURES = Set.of("probability");
+    private static final Set<String> ANSWER_FIGURES = Set.of("sameCaseSetVersion", "sameModelSetting",
+            "comparedWithCurrent");
 
     private final MessageSource messages;
     private final ObjectMapper json;
@@ -570,8 +577,27 @@ final class QualityReportBundle {
                 out.m("pqa.report.column.figures"), out.m("pqa.report.column.cases")), findings.stream()
                 .map(finding -> List.of(out.m("pqa.report.condition." + finding.condition()),
                         out.m("pqa.report.status." + finding.status()), cell(finding.figures().entrySet().stream()
-                                .map(figure -> figure.getKey() + "=" + figure.getValue())
+                                .map(figure -> figure(out, figure.getKey(), figure.getValue()))
                                 .collect(Collectors.joining(", "))), codes(finding.caseKeys()))).toList());
+    }
+
+    /**
+     * A number behind a condition in the report's words. A figure of one metric is named METRIC.figure by the gate; a
+     * rate is written as a percentage, a chance to four places, and a yes or no in words.
+     */
+    private static String figure(Text out, String name, @Nullable Number value) {
+        int dot = name.indexOf('.');
+        String own = name.substring(dot + 1);
+        String label = out.m("pqa.report.figure." + own);
+        if (dot > 0) {
+            label = out.m("pqa.report.metric." + name.substring(0, dot)) + " " + label;
+        }
+        String words = value == null ? "-"
+                : RATE_FIGURES.contains(own) ? percent(value.doubleValue())
+                : CHANCE_FIGURES.contains(own) ? probability(value.doubleValue())
+                : ANSWER_FIGURES.contains(own) ? out.m(value.intValue() == 1 ? "pqa.report.yes" : "pqa.report.no")
+                : String.valueOf(value);
+        return label + " " + words;
     }
 
     /** A rate of a measurement: numerator, denominator, value and its 95% interval over the roots; or none. */

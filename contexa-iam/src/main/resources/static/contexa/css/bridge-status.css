@@ -15,7 +15,6 @@
     --bs-track: rgba(71, 85, 105, 0.35);
     --bs-band: linear-gradient(90deg, rgba(99, 102, 241, 0.7), rgba(129, 140, 248, 0.35), rgba(129, 140, 248, 0));
 
-    max-width: 72rem;
     color: var(--bs-text);
     font-size: 0.95rem;
     line-height: 1.6;
@@ -25,43 +24,13 @@
     box-sizing: border-box;
 }
 
-/* ----- the title, its question and the notes on the counts ----- */
-
-.bs-head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 1rem 1.5rem;
-}
-
-.bs-head-text {
-    min-width: 0;
-}
-
-.bs-title {
-    margin: 0;
-    font-size: 1.9rem;
-    font-weight: 800;
-    line-height: 1.25;
-}
-
-.bs-question {
-    margin: 0.8rem 0 0;
-    color: var(--bs-soft);
-    font-size: 1rem;
-    font-weight: 600;
-}
-
-.bs-refresh {
-    font-weight: 700;
-}
+/* ----- the notes on the counts ----- */
 
 .bs-notes {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    margin: 1.4rem 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
 }

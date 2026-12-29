@@ -142,7 +142,7 @@
             return;
         }
         const custom = current === 'custom';
-        const today = new Date().toISOString().slice(0, 10);
+        const today = ZT.localDay(Date.now());
         const day = value => value ? String(value).slice(0, 10) : '';
         const from = el('input', {type: 'date', class: 'modern-input', max: today, required: true,
             'aria-label': ZT.t('zt.console.ui.period.from'), value: custom ? day(ZT.query().get('from')) : ''});
@@ -158,8 +158,7 @@
             from.focus();
         });
         apply.addEventListener('click', () => {
-            if (!from.value || (to.value && to.value < from.value)) {
-                from.reportValidity();
+            if (!ZT.daysHold(from, to)) {
                 return;
             }
             pick(choose, params => {

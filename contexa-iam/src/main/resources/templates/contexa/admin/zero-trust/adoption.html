@@ -3,10 +3,12 @@
 <head>
     <th:block th:replace="~{contexa/fragments/common-head :: head-elements(pageTitle=#{zt.console.ui.title.adoption})}"></th:block>
     <link rel="stylesheet" th:href="@{/contexa/css/policy-center.css}" />
-    <link rel="stylesheet" th:href="@{/contexa/css/zero-trust-console.css?v=20261229-m3}" />
+    <link rel="stylesheet" th:href="@{/contexa/css/zero-trust-console.css?v=20261230-c1}" />
+    <link rel="stylesheet" th:href="@{/contexa/css/system-settings.css?v=20261230-c1}" />
 </head>
 <body class="flex flex-col min-h-screen font-sans">
 <div th:insert="~{contexa/fragments/header :: header}"></div>
+<div id="toast-container" class="fixed top-5 right-5 z-50 w-full max-w-xs sm:max-w-sm"></div>
 <div class="flex flex-1 overflow-hidden">
     <aside th:insert="~{contexa/fragments/admin-menu :: menu}"></aside>
     <main class="flex-1 p-6 lg:p-8 overflow-y-auto">
@@ -14,8 +16,11 @@
     </main>
 </div>
 <div th:insert="~{contexa/fragments/footer :: footer}" class="mt-auto"></div>
+<div th:replace="~{contexa/fragments/mode-confirm :: mode-confirm}"></div>
+<script th:src="@{/contexa/js/toast.js}"></script>
+<script th:src="@{/contexa/js/mode-confirm.js?v=20261230-c1}"></script>
 <script th:src="@{/contexa/js/vendor/chart.umd.min.js}"></script>
-<script th:src="@{/contexa/js/admin/zero-trust/console-common.js?v=20261229-m3}"></script>
-<script th:src="@{/contexa/js/admin/zero-trust/adoption.js?v=20261229-m3}"></script>
+<script th:src="@{/contexa/js/admin/zero-trust/console-common.js?v=20261230-c1}"></script>
+<script th:src="@{/contexa/js/admin/zero-trust/adoption.js?v=20261230-c1}"></script>
 </body>
 </html>

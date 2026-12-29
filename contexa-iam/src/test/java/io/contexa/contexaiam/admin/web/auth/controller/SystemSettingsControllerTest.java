@@ -37,6 +37,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.context.MessageSource;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.ui.ConcurrentModel;
 import org.springframework.ui.Model;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -44,6 +46,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -229,7 +233,10 @@ class SystemSettingsControllerTest {
             form.setPolicyCombiningAlgorithm("DENY_OVERRIDES");
             form.setNoMatchingUrlPolicyDecision("DENY");
             form.setMissingMethodPolicyDecision("DENY");
-            form.setModeChangeReason("trial");
+            SystemSettingsService.ModeChange change = new SystemSettingsService.ModeChange(
+                    SecurityZeroTrustProperties.EnforcementMode.SHADOW,
+                    SecurityZeroTrustProperties.EnforcementMode.ENFORCE, "trial");
+            when(systemSettingsService.updateSettings(form)).thenReturn(Optional.of(change));
 
             String view = controller.updateSettings(form, ra);
 
@@ -238,10 +245,33 @@ class SystemSettingsControllerTest {
 
             InOrder order = inOrder(systemSettingsService, runtimeApplier, authorizationManager, policyReloadBroadcaster);
             order.verify(systemSettingsService).updateSettings(form);
-            // The reason the operator gave goes with the settings it applies
-            order.verify(runtimeApplier).apply("trial");
+            // The change of the mode and its reason go with the settings it applies
+            order.verify(runtimeApplier).apply(change);
             order.verify(authorizationManager).reload();
             order.verify(policyReloadBroadcaster).broadcastReload();
+        }
+
+        @Test
+        @DisplayName("the mode asked for on the adoption screen is applied at once and broadcast; a refusal says why")
+        void changesTheModeFromTheAdoptionScreen() {
+            SystemSettingsService.ModeChange change = new SystemSettingsService.ModeChange(
+                    SecurityZeroTrustProperties.EnforcementMode.SHADOW,
+                    SecurityZeroTrustProperties.EnforcementMode.ENFORCE, "trial");
+            when(systemSettingsService.changeMode("ENFORCE", "trial")).thenReturn(Optional.of(change));
+            when(systemSettingsService.changeMode("ENFORCE", "")).thenThrow(new SystemSettingsService.SettingRefusedException(
+                    "admin.system.settings.refused.required", "admin.system.settings.llm.mode.reason"));
+
+            assertThat(controller.changeMode(new SystemSettingsController.ModeRequest("ENFORCE", "trial")).getBody())
+                    .containsEntry("mode", "ENFORCE");
+            verify(runtimeApplier).apply(change);
+            verify(policyReloadBroadcaster).broadcastReload();
+
+            ResponseEntity<Map<String, String>> refused =
+                    controller.changeMode(new SystemSettingsController.ModeRequest("ENFORCE", ""));
+            assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(refused.getBody()).containsEntry("message", "admin.system.settings.refused.required");
+            verify(runtimeApplier).apply(any());
+            verify(policyReloadBroadcaster).broadcastReload();
         }
 
         @Test

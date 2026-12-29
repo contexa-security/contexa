@@ -94,7 +94,12 @@ public class ZeroTrustCoverageCounter {
          * It is counted beside its {@link #REUSED}, so it adds no call to the coverage. A CHALLENGE is not counted:
          * whether it would have been passed is not known.
          */
-        WOULD_STOP
+        WOULD_STOP,
+        /**
+         * A request a web filter stopped under the decision in force, before it reached a protected call; the reason
+         * names the action. It is no protected call, so it adds nothing to the coverage.
+         */
+        STOPPED_IN_FORCE
     }
 
     private record Key(Instant hour, Kind kind, String reason) {
@@ -167,6 +172,13 @@ public class ZeroTrustCoverageCounter {
         settled(outcome);
         if (REUSED_OUTCOME.equals(outcome) && action == ZeroTrustAction.BLOCK && observing.getAsBoolean()) {
             count(Kind.WOULD_STOP, action.name());
+        }
+    }
+
+    /** Counts a request a web filter stopped under the decision in force: the ENFORCE side of {@link Kind#WOULD_STOP}. */
+    public void stoppedInForce(ZeroTrustAction action) {
+        if (action != null && action.isAccessRestricted()) {
+            count(Kind.STOPPED_IN_FORCE, action.name());
         }
     }
 

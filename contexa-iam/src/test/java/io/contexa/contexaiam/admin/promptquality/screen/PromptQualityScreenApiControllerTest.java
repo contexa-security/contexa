@@ -205,6 +205,8 @@ class PromptQualityScreenApiControllerTest {
                 .principal(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.minutes").value(34));
         when(measure.run(null, 9L)).thenReturn(Optional.empty());
         mvc.perform(get(MEASURE + "/9").principal(admin)).andExpect(status().isNotFound());
+        when(measure.run(null, null)).thenReturn(Optional.empty());
+        mvc.perform(get(MEASURE + "/run").principal(admin)).andExpect(status().isNoContent());
         when(cases.detail(any(), eq("A9"), eq("admin"), any(Locale.class))).thenReturn(Optional.empty());
         mvc.perform(get(CASES + "/A9").principal(admin)).andExpect(status().isNotFound());
         when(measure.caseAnswers(null, 3, 1, null, null, "A1")).thenReturn(Optional.empty());

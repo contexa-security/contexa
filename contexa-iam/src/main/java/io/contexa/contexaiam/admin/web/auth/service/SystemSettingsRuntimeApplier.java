@@ -20,6 +20,7 @@ import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexaiam.admin.web.auth.service.SystemRuntimeSettingsService.PolicyDecisionSettings;
+import io.contexa.contexaiam.admin.web.auth.service.SystemSettingsService.ModeChange;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties;
 import io.contexa.contexaiam.security.xacml.pep.CustomDynamicAuthorizationManager;
 import lombok.extern.slf4j.Slf4j;
@@ -97,14 +98,13 @@ public class SystemSettingsRuntimeApplier
         apply(null);
     }
 
-    /** Applies all stored settings; a mode the operator changed is audited with the reason given. */
-    public void apply(String modeChangeReason) {
+    /** Applies all stored settings; the change of the mode an operator just saved (null when none) is audited. */
+    public void apply(ModeChange modeChange) {
         SecurityZeroTrustProperties zeroTrustProperties = zeroTrustPropertiesProvider.getIfAvailable();
         if (zeroTrustProperties != null) {
-            SecurityZeroTrustProperties.EnforcementMode before = zeroTrustProperties.getMode();
             runtimeSettingsService.findSecurityZeroTrustMode()
                     .ifPresent(mode -> applyZeroTrustSettings(zeroTrustProperties, mode));
-            auditModeChange(before, zeroTrustProperties.getMode(), modeChangeReason);
+            auditModeChange(modeChange);
             ZeroTrustConsoleSettings.apply(runtimeSettingsService.getSettings().getZeroTrustConsoleSettings(),
                     zeroTrustProperties);
         }
@@ -117,12 +117,11 @@ public class SystemSettingsRuntimeApplier
 
     /**
      * A mode an operator changed in the console is an audit event, so the adoption screen can tell
-     * since when a mode has been in effect. Only the operator's own save is recorded: the other nodes and a start apply
-     * the same stored mode again without a person, and recording them would repeat the change.
+     * since when a mode has been in effect. Only the operator's own change is recorded: the other nodes, a start and a
+     * save that kept the mode apply the same stored mode again, and recording them would repeat the change.
      */
-    private void auditModeChange(SecurityZeroTrustProperties.EnforcementMode before,
-                                 SecurityZeroTrustProperties.EnforcementMode after, String reason) {
-        if (centralAuditFacade == null || after == null || after == before) {
+    private void auditModeChange(ModeChange change) {
+        if (centralAuditFacade == null || change == null) {
             return;
         }
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -132,25 +131,23 @@ public class SystemSettingsRuntimeApplier
         }
         try {
             Map<String, Object> details = new LinkedHashMap<>();
-            details.put("previousMode", before != null ? before.name() : null);
-            details.put("mode", after.name());
-            if (reason != null && !reason.isBlank()) {
-                String given = reason.trim();
-                details.put("reason", given.length() > 255 ? given.substring(0, 255) : given);
-            }
+            details.put("previousMode", change.from().name());
+            details.put("mode", change.to().name());
+            String given = change.reason();
+            details.put("reason", given.length() > 255 ? given.substring(0, 255) : given);
             centralAuditFacade.recordAsync(AuditRecord.builder()
                     .eventCategory(AuditEventCategory.ZERO_TRUST_MODE_CHANGED)
                     .principalName(authentication.getName())
                     .eventSource("IAM")
                     .resourceIdentifier("contexa.security.zerotrust.mode")
                     .action("CHANGE")
-                    .decision(after.name())
+                    .decision(change.to().name())
                     .outcome("APPLIED")
                     .details(details)
                     .build());
         }
         catch (RuntimeException exception) {
-            log.error("Failed to audit the zero trust mode change from {} to {}", before, after, exception);
+            log.error("Failed to audit the zero trust mode change from {} to {}", change.from(), change.to(), exception);
         }
     }
 

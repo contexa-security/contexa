@@ -47,6 +47,7 @@
         const bundle = view.bundle;
         PQA.band(el('span', {title: bundle ? bundle.version : null, text: bundle
             ? m('band.bundle', shortVersion(bundle.version), ZT.shortTime(bundle.publishedAt), ZT.count(bundle.cases))
+                + (bundle.deleted ? ' ' + m('band.deleted', ZT.count(bundle.deleted)) : '')
             : m('band.noBundle')}),
         bundle ? el('span', {text: m('band.added', ZT.count(view.addedSince))}) : null,
         PQA.button(m('publish'), 'fa-stamp', 'refresh', {disabled: bundle && !view.addedSince ? true : null,
@@ -182,7 +183,8 @@
             }));
         const pending = state.tab === 'pending';
         const rows = view.rows.filter(row => matches(row, state));
-        const list = ZT.card(m(pending ? 'tab.pending' : 'list.title'), m(pending ? 'list.pendingAside' : 'list.aside'));
+        const list = ZT.card(m(pending ? 'tab.pending' : 'list.title'), m(!pending ? 'list.aside'
+            : view.twoPerson ? 'list.pendingAside' : 'list.pendingAsideOff'));
         if (rows.length) {
             const {body, foot} = PV.paged(rows, row => caseRow(row, view));
             list.querySelector('.zt-card-body').append(PQA.form('case-table', PQA.table([
@@ -284,7 +286,10 @@
             el('span', {text: m('origin.' + row.origin) + (d.submittedBy ? ' · ' + d.submittedBy : '')}),
             el('span', {text: row.root ? m('rootOf', row.root) : m('rootSelf')}),
             row.pending ? ZT.statusChip('WARN', m('now.PENDING')) : null,
-            el('span', {text: row.at ? ZT.time(row.at) : m('origin.CONTEXA')}));
+            el('span', {text: row.at ? ZT.time(row.at) : m('origin.CONTEXA')}),
+            d.sealedPackageId ? el('a', {class: 'zt-link', href: PQA.page('/contexa/admin/prompt-quality/evidence/'
+                + encodeURIComponent(d.sealedPackageId)), title: m('detail.evidenceTip'), text: m('detail.evidence')})
+                : null);
         const privacy = d.privacy ? global.PQA_CASE_ANSWER.privacyNotice() : null;
         const lang = document.documentElement.lang || 'en';
         const why = lang === 'ko' ? (d.rationaleKo || d.rationaleEn) : (d.rationaleEn || d.rationaleKo);
@@ -484,7 +489,7 @@
         try {
             source = await PQA.get('/' + encodeURIComponent(first));
         } catch (error) {
-            PV.notice('bad', m('create.failed'), [ZT.t('pv.ui.loadFailed')]);
+            PV.notice('bad', m('create.failed'), [ZT.t('pqa.ui.loadFailed')]);
             return;
         }
         const keys = view ? view.rows.map(row => [row.key, row.name]) : [[first, source.row.name]];
@@ -541,7 +546,7 @@
                 el('label', {class: 'zt-filter-field'}, el('span', {class: 'zt-filter-name', text: m('create.source')}),
                     pick), PQA.muted(m('foot')), fields.node, fold)]}, () => {
             if (loadedFor !== pick.value) {
-                return ZT.t('pv.ui.loadFailed');
+                return ZT.t('pqa.ui.loadFailed');
             }
             if (!fields.check()) {
                 return null;

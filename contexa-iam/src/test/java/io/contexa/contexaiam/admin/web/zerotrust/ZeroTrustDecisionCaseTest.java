@@ -145,7 +145,7 @@ class ZeroTrustDecisionCaseTest {
         Map<String, String> words = ContexaJsonMappers.mapper().readValue((String) detailPage.getModelAndView().getModel()
                 .get("scriptMessagesJson"), Map.class);
         assertThat(words).containsEntry("pqa.answer.allowed", "정답(허용되는 조치)")
-                .containsEntry("zt.console.ui.decision.case.choice", "이 판정을 정답 사례로도 올리기")
+                .containsEntry("zt.console.ui.decision.case.choice", "이 판정을 정답 사례로도 등록")
                 .containsEntry("zt.console.ui.decision.laterBreach.button", "허용 뒤 침해로 확인")
                 .containsEntry("pqa.cases.detail.privacy", "개인 정보")
                 .containsKey("pqa.cases.detail.privacyLine");
@@ -157,9 +157,9 @@ class ZeroTrustDecisionCaseTest {
         String template = new ClassPathResource("templates/contexa/admin/zero-trust/decision.html")
                 .getContentAsString(StandardCharsets.UTF_8);
         assertThat(template).contains("id=\"pqa-confirm-overlay\"")
-                .contains("/contexa/js/admin/prompt-quality/pqa-parts.js?v=20261229-m2")
+                .contains("/contexa/js/admin/prompt-quality/pqa-parts.js?v=20261230-c1")
                 .contains("/contexa/js/admin/prompt-quality/case-answer.js?v=20261229-m3")
-                .contains("/contexa/js/admin/zero-trust/decision.js?v=20261229-m3");
+                .contains("/contexa/js/admin/zero-trust/decision.js?v=20261230-c1");
         assertThat(template.indexOf("case-answer.js")).isLessThan(template.indexOf("decision.js"));
     }
 

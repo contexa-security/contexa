@@ -99,6 +99,10 @@ class PromptQualityCauseApiControllerTest {
         when(screen.causes(any(), eq(99L), anyBoolean())).thenReturn(Optional.empty());
         mvc.perform(get(PromptQualityCauseApiController.API + "/99/causes").principal(admin))
                 .andExpect(status().isNotFound());
+
+        when(screen.causes(any(), isNull(), anyBoolean())).thenReturn(Optional.empty());
+        mvc.perform(get(PromptQualityCauseApiController.API + "/run/causes").principal(admin))
+                .andExpect(status().isNoContent());
     }
 
     @Test
@@ -146,8 +150,8 @@ class PromptQualityCauseApiControllerTest {
                 (view, scope, measureId) -> "causes".equals(view) ? (measureId != null ? 12L : 3L) : null);
 
         List<Tab> onRun = counted.tabs("causes", null, Locale.KOREAN, 41L);
-        assertThat(onRun).extracting(Tab::text).containsExactly("측정 목록", "한 판의 결과", "두 판의 비교",
-                "틀린 사례와 원인 12");
+        assertThat(onRun).extracting(Tab::text).containsExactly("측정 목록", "한 버전의 결과", "두 버전의 비교",
+                "오판 사례와 원인 12");
         assertThat(onRun).extracting(Tab::selected).containsExactly(false, false, false, true);
         assertThat(onRun.get(3).href()).isEqualTo("/contexa/admin/prompt-quality/measure/41?view=causes");
         assertThat(counted.tabs("runs", null, Locale.ENGLISH, null).get(3).text()).isEqualTo("Wrong cases and causes 3");
@@ -161,7 +165,7 @@ class PromptQualityCauseApiControllerTest {
         MvcResult latest = pages.perform(get("/contexa/admin/prompt-quality/measure/run").param("view", "causes")
                 .principal(admin)).andExpect(status().isOk()).andExpect(model().attribute("view", "causes")).andReturn();
         assertThat(String.valueOf(latest.getModelAndView().getModel().get("viewScripts")))
-                .contains("/contexa/js/admin/prompt-quality/measure-causes.js?v=20261122-s3b");
+                .contains("/contexa/js/admin/prompt-quality/measure-causes.js?v=20261230-c1");
         pages.perform(get("/contexa/admin/prompt-quality/measure/41").param("view", "causes").principal(admin))
                 .andExpect(model().attribute("view", "causes")).andExpect(model().attribute("measureId", 41L));
     }

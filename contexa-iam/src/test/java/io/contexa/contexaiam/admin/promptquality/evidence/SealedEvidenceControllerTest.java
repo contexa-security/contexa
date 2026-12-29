@@ -133,8 +133,9 @@ class SealedEvidenceControllerTest {
     void theListReadsThePeriodAskedForWithTheFilterOrTheLastSevenDays() throws Exception {
         when(queries.evidence(any(), anyInt(), anyInt())).thenReturn(new JdbcPromptInspectionQueries.EvidencePage(1, 2,
                 20, List.of(new JdbcPromptInspectionQueries.EvidenceRow("p-1", NOW, "alice", "GET", "/a", "BLOCK",
-                "v1.0", "MISMATCH", "OK", "UNCHECKED", "FAIL", 1, 2, "prompt-inspector/31", NOW)),
-                new JdbcPromptInspectionQueries.EvidenceTotals(1, 1, 0, 1, 0, 0, 1, 1), List.of("v1.0"),
+                "v1.0", "MISMATCH", "OK", "UNCHECKED", "FAIL", 1, 2, "prompt-inspector/31", NOW, "DECISION")),
+                new JdbcPromptInspectionQueries.EvidenceTotals(1, 1, 0, 0, 1, 0, 0, 1, 1), List.of("v1.0"),
+                List.of("alice"),
                 "prompt-inspector/32"));
 
         mvc.perform(get(SealedEvidenceController.API).param("from", "2026-11-01T00:00:00Z")

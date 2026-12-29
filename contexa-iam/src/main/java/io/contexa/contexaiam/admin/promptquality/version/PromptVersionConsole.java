@@ -890,7 +890,7 @@ public class PromptVersionConsole {
         return new UseCheck(name, used != null ? used.version() : null, ready,
                 blockers.stream().filter(blocker -> !productPolicy(blocker)).toList(),
                 trial != null ? trial.latestDone(scopeName, key, number).orElse(null) : null, gaps, quality,
-                outsideGate(scopeName, key, used));
+                outsideGate(scopeName, key, used), runs(scopeName, key, name, PromptBundleState.SHADOW));
     }
 
     /**
@@ -933,11 +933,15 @@ public class PromptVersionConsole {
         PromptVersionRecord record = shown(scopeName, key, number);
         String previous = Optional.ofNullable(used(scopeName, key, versions.list(scopeName, key, true)))
                 .map(Used::version).orElse(null);
+        boolean shadow = runs(scopeName, key, record.name(), PromptBundleState.SHADOW);
         Receipt receipt = move(scopeName, key, record.name(), PromptBundleState.ACTIVE, actor, reason, previous,
                 overrideReason);
         if (receipt.applied()) {
             audit.record(PromptVersionAudit.USED_FOR_DECISIONS, scopeName, key, record.name(), actor,
                     previous != null ? previous + " -> " + record.name() + blankOrReason(reason) : blankAsNull(reason));
+            if (shadow) {
+                shadowEnded(scopeName, key, record.name(), actor, reason);
+            }
             auditOverride(receipt, scopeName, key, record.name(), actor, overrideReason);
         }
         return receipt;
@@ -983,6 +987,7 @@ public class PromptVersionConsole {
                 .isPresent()) {
             throw new RefusedException("CANARY_RUNNING");
         }
+        boolean shadow = runs(scopeName, key, record.name(), PromptBundleState.SHADOW);
         Object[] before = columns(scopeName, key, record.name(), CANARY_COLUMNS);
         jdbc.get().update("update ctxa_prompt_governance_registry set canary_percent = ?, canary_tenants = ?,"
                 + " canary_resource_families = ?, updated_at = ? where registry_scope = ? and prompt_key = ? and"
@@ -993,6 +998,9 @@ public class PromptVersionConsole {
         if (receipt.applied()) {
             audit.record(PromptVersionAudit.CANARY_STARTED, scopeName, key, record.name(), actor,
                     percent + "%" + blankOrReason(reason));
+            if (shadow) {
+                shadowEnded(scopeName, key, record.name(), actor, reason);
+            }
             auditOverride(receipt, scopeName, key, record.name(), actor, overrideReason);
         }
         else {
@@ -1009,12 +1017,30 @@ public class PromptVersionConsole {
                 .orElseThrow(() -> new RefusedException("NO_CANARY"));
         Receipt receipt = move(scopeName, key, version, PromptBundleState.AVAILABLE, actor, reason, null);
         if (receipt.applied()) {
-            jdbc.get().update("update ctxa_prompt_governance_registry set canary_percent = null, canary_tenants = null,"
-                    + " canary_resource_families = null where registry_scope = ? and prompt_key = ? and prompt_version = ?",
-                    scopeName, key, version);
-            audit.record(PromptVersionAudit.CANARY_STOPPED, scopeName, key, version, actor, blankAsNull(reason));
+            canaryEnded(scopeName, key, version, actor, reason);
         }
         return receipt;
+    }
+
+    /** Whether the version runs in the state now. */
+    private boolean runs(String scope, String prompt, String version, PromptBundleState state) {
+        return labelled(scope, prompt, state).filter(version::equals).isPresent();
+    }
+
+    /** A canary over: its share and targets cleared, and the end on record, whatever move ended it. */
+    private void canaryEnded(String scope, String prompt, String version, String actor, String reason) {
+        jdbc.get().update("update ctxa_prompt_governance_registry set canary_percent = null, canary_tenants = null,"
+                + " canary_resource_families = null where registry_scope = ? and prompt_key = ? and prompt_version = ?",
+                scope, prompt, version);
+        audit.record(PromptVersionAudit.CANARY_STOPPED, scope, prompt, version, actor, blankAsNull(reason));
+    }
+
+    /** A run alongside the decisions over: its share and limit cleared, and the end on record, whatever ended it. */
+    private void shadowEnded(String scope, String prompt, String version, String actor, String reason) {
+        jdbc.get().update("update ctxa_prompt_governance_registry set shadow_sample_percent = null,"
+                + " shadow_daily_limit = null where registry_scope = ? and prompt_key = ? and prompt_version = ?",
+                scope, prompt, version);
+        audit.record(PromptVersionAudit.SHADOW_STOPPED, scope, prompt, version, actor, blankAsNull(reason));
     }
 
     /** Runs the version alongside the decisions: a share of requests, within a number of runs a day. */
@@ -1033,6 +1059,7 @@ public class PromptVersionConsole {
                 .isPresent()) {
             throw new RefusedException("SHADOW_RUNNING");
         }
+        boolean canary = runs(scopeName, key, record.name(), PromptBundleState.CANARY);
         Object[] before = columns(scopeName, key, record.name(), SHADOW_COLUMNS);
         jdbc.get().update("update ctxa_prompt_governance_registry set shadow_sample_percent = ?, shadow_daily_limit = ?,"
                 + " updated_at = ? where registry_scope = ? and prompt_key = ? and prompt_version = ?", samplePercent,
@@ -1041,6 +1068,9 @@ public class PromptVersionConsole {
         if (receipt.applied()) {
             audit.record(PromptVersionAudit.SHADOW_STARTED, scopeName, key, record.name(), actor,
                     samplePercent + "% " + dailyLimit + "/day" + blankOrReason(reason));
+            if (canary) {
+                canaryEnded(scopeName, key, record.name(), actor, reason);
+            }
         }
         else {
             // A shadow the gate refused leaves the share and limit the row had.
@@ -1081,10 +1111,7 @@ public class PromptVersionConsole {
                 .orElseThrow(() -> new RefusedException("NO_SHADOW"));
         Receipt receipt = move(scopeName, key, version, PromptBundleState.AVAILABLE, actor, reason, null);
         if (receipt.applied()) {
-            jdbc.get().update("update ctxa_prompt_governance_registry set shadow_sample_percent = null,"
-                    + " shadow_daily_limit = null where registry_scope = ? and prompt_key = ? and prompt_version = ?",
-                    scopeName, key, version);
-            audit.record(PromptVersionAudit.SHADOW_STOPPED, scopeName, key, version, actor, blankAsNull(reason));
+            shadowEnded(scopeName, key, version, actor, reason);
         }
         return receipt;
     }
@@ -1292,7 +1319,7 @@ public class PromptVersionConsole {
                 + " errors from ctxa_prompt_version_folder_scan order by scanned_at desc, id desc limit 10",
                 (rs, row) -> new ScanRow(rs.getString(1), rs.getString(2),
                         rs.getTimestamp(3) != null ? rs.getTimestamp(3).toInstant() : null, rs.getInt(4), rs.getInt(5),
-                        errors(rs.getString(6))));
+                        PromptVersionFolderScanner.recorded(rs.getString(6))));
         Map<String, ScanRow> latestPerNode = new LinkedHashMap<>();
         scans.forEach(scan -> latestPerNode.putIfAbsent(scan.node(), scan));
         Optional<PromptVersionRecord> last = versions.list(scope, prompt, true).stream()
@@ -1662,13 +1689,6 @@ public class PromptVersionConsole {
         }
         int at = resource.lastIndexOf('@');
         return at >= 0 ? resource.substring(at + 1) : resource;
-    }
-
-    private static List<String> errors(String stored) {
-        if (stored == null || stored.isBlank()) {
-            return List.of();
-        }
-        return Arrays.stream(stored.split("\n")).map(String::trim).filter(line -> !line.isEmpty()).toList();
     }
 
     /** A list the operator typed, one value per comma or line, as the registry keeps it (comma separated). */

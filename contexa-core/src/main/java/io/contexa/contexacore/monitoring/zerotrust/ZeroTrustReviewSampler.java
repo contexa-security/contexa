@@ -20,6 +20,7 @@ import io.contexa.contexacore.monitoring.ai.DecisionRiskSignals;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -29,6 +30,8 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -60,6 +63,12 @@ public class ZeroTrustReviewSampler {
 
     /** The days looked back from a block for the allowed decisions of its user, by default. */
     public static final int DEFAULT_BLOCKED_LOOKBACK_DAYS = 7;
+
+    /** How many days before today are looked at for a day the daily run missed, as no server ran at its time. */
+    static final int CATCH_UP_DAYS = 7;
+
+    /** The cron that turns the daily run off, and with it the runs that make up for it. */
+    private static final String OFF = "-";
 
     /** The unknown decision facts from which an allowed decision is risky when nothing else is set. */
     private static final int DEFAULT_UNKNOWN_FACT_THRESHOLD = 3;
@@ -98,6 +107,9 @@ public class ZeroTrustReviewSampler {
     private final int unknownFactThreshold;
     private final BooleanSupplier sealedOnly;
 
+    @Value("${contexa.security.zerotrust.console.review-cron:}")
+    private String cron;
+
     /** A sampler that does not know whether the decisions are sealed: it draws them as they are. */
     public ZeroTrustReviewSampler(Supplier<JdbcOperations> jdbcOperationsSupplier,
                                   SecurityZeroTrustProperties properties, Clock clock) {
@@ -124,6 +136,35 @@ public class ZeroTrustReviewSampler {
     @SchedulerLock(name = "zeroTrustReviewSampler", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
     public void sampleYesterday() {
         sample(LocalDate.now(clock.withZone(ZoneOffset.UTC)).minusDays(1));
+    }
+
+    /**
+     * Draws the samples of the last {@value #CATCH_UP_DAYS} days that have none, soon after the start and a few times a
+     * day: a server that is off at the time of the daily run would otherwise never sample the day before. It shares the
+     * lock of the daily run, so that the two never draw the same day at once.
+     */
+    @Scheduled(scheduler = "contexaTaskScheduler", initialDelayString = "PT3M", fixedDelayString = "PT6H")
+    @SchedulerLock(name = "zeroTrustReviewSampler", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
+    public void sampleMissedDays() {
+        JdbcOperations jdbc = jdbcOperationsSupplier.get();
+        if (jdbc == null || cron != null && OFF.equals(cron.trim())) {
+            return;
+        }
+        LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
+        try {
+            Set<LocalDate> sampled = new HashSet<>(jdbc.query("SELECT DISTINCT sample_day FROM ctxa_zt_review_queue"
+                    + " WHERE sample_day >= ? AND review_reason = '" + SAMPLE + "'",
+                    (row, index) -> row.getDate(1).toLocalDate(), Date.valueOf(today.minusDays(CATCH_UP_DAYS))));
+            for (int back = CATCH_UP_DAYS; back >= 1; back--) {
+                LocalDate day = today.minusDays(back);
+                if (!sampled.contains(day)) {
+                    sample(day);
+                }
+            }
+        }
+        catch (DataAccessException exception) {
+            log.error("[ZeroTrustReviewSampler] The days without a sample could not be read", exception);
+        }
     }
 
     /** Draws the sample of one UTC day; returns how many decisions joined the queue. */

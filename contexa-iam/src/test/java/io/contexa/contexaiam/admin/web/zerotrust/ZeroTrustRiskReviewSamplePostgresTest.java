@@ -26,12 +26,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -197,6 +199,27 @@ class ZeroTrustRiskReviewSamplePostgresTest {
             decision("ordinary-" + i, "ALLOW", ordinary(), NOON, false);
         }
         assertThat(sampler(false, 20, 10, 10).sample(DAY)).isEqualTo(6);
+    }
+
+    /** A server that was off at the time of the daily run draws the days it missed later, each once. */
+    @Test
+    void theDaysTheDailyRunMissedAreDrawnLaterAndADayWithItsSampleIsLeftAsItIs() {
+        decision("four-days-ago", "BLOCK", Map.of(), NOON.minus(Duration.ofDays(3)), false);
+        decision("too-long-ago", "BLOCK", Map.of(), NOON.minus(Duration.ofDays(8)), false);
+        decision("yesterday", "BLOCK", Map.of(), NOON, false);
+        ZeroTrustReviewSampler sampler = sampler(false, 20, 0, 0);
+        assertThat(sampler.sample(DAY)).isEqualTo(1);
+        decision("yesterday-too", "BLOCK", Map.of(), NOON.plusSeconds(60), false);
+
+        sampler.sampleMissedDays();
+
+        assertThat(queued()).containsOnlyKeys("four-days-ago", "yesterday");
+        assertThat(jdbc.queryForObject("SELECT sample_day FROM ctxa_zt_review_queue WHERE observation_id ="
+                + " 'four-days-ago'", LocalDate.class)).isEqualTo(DAY.minusDays(3));
+        noQueue();
+        ReflectionTestUtils.setField(sampler, "cron", "-");
+        sampler.sampleMissedDays();
+        assertThat(queued()).as("the daily sample is turned off").isEmpty();
     }
 
     /**

@@ -20,7 +20,8 @@
         <div class="zt-toolbar"></div>
     </div>
 
-    <nav class="pc-tab-nav zt-tab-nav mb-6" th:attr="aria-label=#{zt.console.ui.eyebrow}">
+    <!--/* The user bridge status draws its own page under the same tabs. */-->
+    <nav th:fragment="tabs" class="pc-tab-nav zt-tab-nav mb-6" th:attr="aria-label=#{zt.console.ui.eyebrow}">
         <a th:href="@{/contexa/admin/zero-trust}" class="pc-tab-btn" data-zt-tab
            th:classappend="${activePage == 'zero-trust-overview'} ? ' active' : ''"
            th:attr="aria-current=${activePage == 'zero-trust-overview'} ? 'page' : null">
@@ -50,6 +51,11 @@
            th:classappend="${activePage == 'zero-trust-operations'} ? ' active' : ''"
            th:attr="aria-current=${activePage == 'zero-trust-operations'} ? 'page' : null">
             <i class="fas fa-server" aria-hidden="true"></i><span th:text="#{zt.console.ui.title.operations}">Operations</span>
+        </a>
+        <a th:href="@{/contexa/admin/zero-trust/bridge}" class="pc-tab-btn" data-zt-tab
+           th:classappend="${activePage == 'zero-trust-bridge'} ? ' active' : ''"
+           th:attr="aria-current=${activePage == 'zero-trust-bridge'} ? 'page' : null">
+            <i class="fas fa-link" aria-hidden="true"></i><span th:text="#{admin.bridge.status.title}">User bridge status</span>
         </a>
     </nav>
 

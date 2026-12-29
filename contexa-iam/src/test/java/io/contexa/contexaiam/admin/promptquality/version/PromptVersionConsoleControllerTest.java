@@ -214,7 +214,7 @@ class PromptVersionConsoleControllerTest {
     void theUseCheckOfACanaryIsTheCanarysAndNoOtherMoveIsChecked() throws Exception {
         when(console.useCheck(any(), any(), eq(2), eq(PromptBundleState.CANARY))).thenReturn(
                 new PromptVersionConsoleDtos.UseCheck("v2.0", "v1.0", false, List.of("QUALITY_GATE_BLOCKED"), null,
-                        List.of(), null, null));
+                        List.of(), null, null, false));
         mvc.perform(get(API + "/2/use-check").param("target", "CANARY").principal(admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value("v2.0"))

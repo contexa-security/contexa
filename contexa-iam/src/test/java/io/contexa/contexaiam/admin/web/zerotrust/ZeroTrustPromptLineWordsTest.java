@@ -68,7 +68,12 @@ class ZeroTrustPromptLineWordsTest {
     @DisplayName("The baseline, the session, the request and the records read in words")
     void theLinesOfRealDecisionsReadInWords() {
         reads("BaselineStatus", "NONE (no learned requests, no observations, personal baseline NO_DATA)",
-                "기준선 없음 · 학습한 요청 없음", "No baseline · no learned request");
+                "기준선 없음 · 학습한 요청 없음 · 관찰 없음",
+                "No baseline · no learned request · no observations");
+        reads("BaselineStatus", "PROVISIONAL (3 learned requests, 5 observations, account flagged new)",
+                "기준선 임시 · 학습한 요청 3건 · 관찰 5건 · 신규 계정으로 표시됨", null);
+        reads("PastDeniedDecision", "11-20 Fri 14:05 EXPORT /api/projects -> BLOCK (not verified)",
+                "11-20(금) 14:05 내보내기 → 차단(본인 확인 안 됨)", null);
         reads("RequestsInSession", "this is the first", "세션의 첫 요청", "First request of the session");
         reads("ChallengeVerified", "none", "이 세션에서 통과한 추가 인증 없음",
                 "No additional verification passed in this session");

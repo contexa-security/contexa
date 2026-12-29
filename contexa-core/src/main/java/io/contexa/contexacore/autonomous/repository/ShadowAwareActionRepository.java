@@ -76,6 +76,12 @@ public final class ShadowAwareActionRepository implements ZeroTrustActionReposit
     }
 
     @Override
+    @Nullable
+    public ZeroTrustAction readStoredActionOrThrow(String userId) {
+        return repository.readStoredActionOrThrow(key(userId));
+    }
+
+    @Override
     public ZeroTrustAnalysisData getAnalysisData(String userId) {
         return repository.getAnalysisData(key(userId));
     }

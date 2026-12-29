@@ -59,7 +59,7 @@
     align-items: center;
 }
 
-/* Six screens share the bar; on a narrower screen the tabs take a second row instead of a scroll. */
+/* Seven screens share the bar; on a narrower screen the tabs take a second row instead of a scroll. */
 .zt-tab-nav {
     flex-wrap: wrap;
 }
@@ -156,8 +156,15 @@
 .zt-mode[data-mode="SHADOW"] { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border-color: rgba(56, 189, 248, 0.3); }
 .zt-mode[data-mode="DISABLED"], .zt-mode[data-mode=""] { background: rgba(100, 116, 139, 0.2); color: #94a3b8; border-color: rgba(100, 116, 139, 0.3); }
 
-/* A field that cannot be sent as it is. */
-.zt-page [aria-invalid="true"] {
+/* The value of a confirmation breaks where it has to: a path or a hash has no space to break at. */
+.ai-confirm-overlay .ai-confirm-value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* A field that cannot be sent as it is, on the page or in a confirmation over it. */
+.zt-page [aria-invalid="true"],
+.ai-confirm-overlay [aria-invalid="true"] {
     outline: 1px solid #f87171;
     outline-offset: 1px;
     border-radius: 0.375rem;
@@ -267,6 +274,15 @@
     font-weight: 700;
     color: #ffffff;
     font-variant-numeric: tabular-nums;
+}
+
+/* How the number moved stands beside it, on a line of its own where the card has no room for both. */
+.zt-kpi-change {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.75);
+    white-space: nowrap;
 }
 
 /* The line under a key number wraps rather than cut a long number (12,480 / 1,272,300) short. */
@@ -526,10 +542,12 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    /* A long aside yields the head's room before the title does: it is cut first, its words in its tooltip, and
-       the title is cut only once the aside has no room left. */
-    flex-shrink: 1000;
+    /* The aside takes the room the title leaves and is cut there, its words in its tooltip; the title gives up no
+       part of its own width to it, since a fraction of a pixel is enough to cut a title's last letters. */
+    flex: 1 1 0;
     min-width: 0;
+    /* Beside its definition mark at the end of the head, not halfway to it. */
+    text-align: right;
 }
 
 .zt-card-body {
@@ -878,6 +896,11 @@
     align-items: center;
     gap: 0.625rem;
     min-width: 0;
+}
+
+/* A choice of long names takes the room of two. */
+.zt-filter-wide {
+    grid-column: span 2;
 }
 
 .zt-filter-name {
@@ -1336,6 +1359,11 @@ input[type="file"].modern-input::file-selector-button {
     min-height: 1.125rem;
 }
 
+/* A list has no way back to say: its title starts where the other screens' titles do. */
+.pv-crumbs:empty {
+    display: none;
+}
+
 .pv-notice:empty {
     display: none;
 }
@@ -1608,6 +1636,21 @@ input[type="file"].modern-input::file-selector-button {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
 }
 
+/* The answer of a case names each field above it: in a window the fields start on one line, two to a row. */
+.pv-form-grid[data-form='case-answer'] {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+}
+
+.pv-confirm-modal .pv-form-grid[data-form='case-answer'] {
+    margin: 1rem 0 0.75rem;
+}
+
+.pv-form-grid[data-form='case-answer'] .zt-filter-field {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0.375rem;
+}
+
 .pv-add-bar {
     display: flex;
     flex-wrap: wrap;
@@ -1743,6 +1786,10 @@ input[type="file"].modern-input::file-selector-button {
  * of 28, the title on its own and the aside, a state or a definition mark under it.
  */
 @media (max-width: 480px) {
+    .zt-filter-wide {
+        grid-column: auto;
+    }
+
     .zt-page.modern-card {
         padding: 1rem;
     }
@@ -1764,7 +1811,7 @@ input[type="file"].modern-input::file-selector-button {
      * the room left and is cut there, its whole words in its tooltip, rather than move to a third line.
      */
     .zt-page .zt-card-head .zt-aside {
-        flex: 1 1 0;
+        text-align: left;
     }
 
     .zt-page .zt-card-head > .zt-band-info, .zt-page .zt-card-head > .zt-chip {
@@ -1848,9 +1895,15 @@ input[type="file"].modern-input::file-selector-button {
     }
 }
 
+/*
+ * A row's name gives the room its value lacks, down to its longest word; only then does the value wrap. A number
+ * is never broken between its digits: 16 on two lines reads as 1 and 6. The shrink is that large because a value
+ * giving up even a fraction of a pixel already wraps.
+ */
 .zt-page .zt-result-name {
-    min-width: 0;
-    overflow-wrap: anywhere;
+    flex-shrink: 100000;
+    max-width: 100%;
+    overflow-wrap: break-word;
 }
 
 .zt-page .zt-result-value {
@@ -2064,4 +2117,57 @@ input[type="file"].modern-input::file-selector-button {
     .zt-page .pv-parts:has(> li > .pv-editor) {
         grid-template-columns: minmax(0, 1fr) auto;
     }
+}
+
+/* ----- a column inside a card, a card as a view of a tabbed card, and the verdict with its action ----- */
+
+.zt-column {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.zt-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.zt-pane-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.zt-verdict-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+}
+
+.zt-verdict-line-text {
+    display: flex;
+    flex: 1 1 24rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    min-width: 0;
+}
+
+.zt-verdict-line-text p {
+    min-width: 0;
+    margin: 0;
+    color: var(--zt-text-strong);
+    font-size: 1.0625rem;
+    font-weight: 600;
+}
+
+/* The filters used less are folded until their button opens them. */
+.zt-folded [data-more] {
+    display: none;
 }

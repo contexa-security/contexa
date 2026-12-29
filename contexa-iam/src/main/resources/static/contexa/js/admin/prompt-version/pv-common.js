@@ -152,8 +152,25 @@
         return row ? row.name + (row.title && row.title !== row.name ? ' · ' + row.title : '') : '—';
     }
 
+    /** The details the reader of the documents writes in its own words, by the key of the screen's words for them. */
+    const PROBLEM_DETAILS = {'a product document': 'productDocument', "an organization's document": 'organizationDocument',
+        'not a list': 'notAList', 'not a mapping': 'notAMapping', 'not a text': 'notAText',
+        'true or false': 'trueOrFalse', 'one of add-after, delete and include': 'oneWay',
+        'a deleted or included part has no title or text': 'noText'};
+
+    /** A problem of a document as a sentence, its detail (a value, or a rule in words) in parentheses when it has one. */
     function problemText(problem) {
-        return word('pv.problem.' + problem.code, t('pv.problem.other'), problem.where || '', problem.detail || '');
+        const known = PROBLEM_DETAILS[problem.detail];
+        const detail = known ? t('pv.problem.detail.' + known) : problem.detail || '';
+        return word('pv.problem.' + problem.code, t('pv.problem.other'), problem.where || '', problem.detail || '',
+            detail ? '(' + detail + ')' : '');
+    }
+
+    /** The documents of the folder that are not registered, each with why as sentences. */
+    function unregisteredText(entry) {
+        const why = entry.failure ? word('pv.folder.failure.' + entry.failure, t('pv.folder.failure.FAILED'),
+            entry.detail || '') : (entry.problems || []).map(problemText).join(' ');
+        return entry.document ? entry.document + ': ' + why : why;
     }
 
     /** A code of the release gate or of a rollback, before any detail it carries. */
@@ -338,7 +355,8 @@
      * The confirmation of the admin console (the policy center's): a title, rows of label and value (a third value is
      * the row's tooltip), more content, an optional box to tick before confirming (options.check: its label and what
      * to say when it is not ticked), an optional reason (required when options.reasonRequired, with what to say when it
-     * is left blank), and the confirm and cancel buttons. options.valid is asked last, and may send what the window
+     * is left blank), and the confirm and cancel buttons (options.cancelLabel names the second one where confirming is
+     * itself a cancellation). options.valid is asked last, and may send what the window
      * holds: true closes the window, anything else keeps it with what was written in it, a text being said in it.
      * Resolves to {reason} on confirm, null on cancel.
      */
@@ -428,7 +446,8 @@
                     text: options.reasonRequired ? t('pv.confirm.reason') : t('pv.confirm.reasonLabel')}), reason) : null,
                 problem,
                 el('div', {class: 'ai-confirm-actions'}, confirmButton,
-                    button(t('pv.confirm.cancel'), null, () => close(null), {name: 'cancel'}))].filter(Boolean));
+                    button(options.cancelLabel || t('pv.confirm.cancel'), null, () => close(null),
+                        {name: 'cancel'}))].filter(Boolean));
             modal.querySelector('.modal-close-x').addEventListener('click', () => close(null));
             overlay.setAttribute('aria-labelledby', 'pv-confirm-title');
             overlay.classList.remove('hidden');
@@ -514,6 +533,16 @@
         return details.caseSetVersion ? t('pv.gate.ev.caseSet', String(details.caseSetVersion).slice(0, 8)) : null;
     }
 
+    /** What a missing measurement is said to be: being taken now, when one waits or runs, else not there. */
+    function missingText(quality, check) {
+        if (quality.measurementDetail !== 'MEASURING') {
+            return sidesText('pv.gate.line.missing.', quality, check);
+        }
+        const measuring = gateDetails(quality).measuring;
+        return measuring ? t('pv.gate.line.measuringProgress', measuring.version, ZT.count(measuring.answered),
+            ZT.count(measuring.planned)) : t('pv.gate.line.measuring');
+    }
+
     /** The measurement of the version in use that waits or runs, when the details have it. */
     function baselineProgress(details, check) {
         const measuring = details.measuring;
@@ -566,7 +595,7 @@
         switch (row.condition) {
             case 'COMPARABLE_MEASUREMENTS': {
                 if (state === 'missing' && status === 'BLOCKED') {
-                    return sidesText('pv.gate.line.missing.', quality, check);
+                    return missingText(quality, check);
                 }
                 const details = gateDetails(quality);
                 if (state === 'stale' && status === 'BLOCKED') {
@@ -710,7 +739,7 @@
         } else if (state === 'block') {
             sentences.push(t('pv.gate.line.block', ZT.count(blocking.length)));
         } else if (state === 'missing') {
-            sentences.push(sidesText('pv.gate.line.missing.', quality, check));
+            sentences.push(missingText(quality, check));
         } else if (state === 'pending') {
             const progress = baselineProgress(gateDetails(quality), check);
             sentences.push(progress ? t('pv.gate.line.pendingProgress', check.current || '—',
@@ -723,8 +752,9 @@
         } else {
             sentences.push(t('pv.gate.line.' + state, ZT.count((quality.rows || []).length)));
         }
-        // The sentence of the waiting baseline says already that it is being measured.
-        if (quality.measurementDetail && !(state === 'pending' && quality.measurementDetail === 'MEASURING')) {
+        // The sentences of a waiting baseline and of a missing measurement say already that it is being measured.
+        if (quality.measurementDetail && !(['pending', 'missing'].includes(state)
+            && quality.measurementDetail === 'MEASURING')) {
             const detail = word('pv.gate.detail.' + quality.measurementDetail, '');
             if (detail) {
                 sentences.push(detail);
@@ -846,7 +876,8 @@
      * reason when there is one) or null.
      *
      * @param options the confirmation's title, rows, the label and icon of its confirm button, the move ("use" or
-     *                "canary"), and the content to show where there is no quality gate
+     *                "canary"), the content to show where there is no quality gate, and what the move brings about
+     *                (options.notes, a sentence each)
      */
     async function gateConfirm(check, options) {
         const plan = gatePlan(check, options.kind);
@@ -858,6 +889,8 @@
                 ...blockers.map(blocker => el('span', {text: blockerText(blocker)})))));
         }
         content.push(...(plan ? [gateNode(plan)] : options.withoutGate || []));
+        const notes = [...(options.notes || []), check.endsShadow ? t('pv.use.endsShadow') : null].filter(Boolean);
+        content.push(...notes.map(note => el('p', {class: 'zt-muted mb-3', text: note})));
         const answer = await confirm({
             title: options.title, rows: options.rows, content, reason: true,
             reasonRequired: plan != null && plan.override,
@@ -904,14 +937,15 @@
             // The words of how a move applies stand in the tooltip of the version it moves to.
             rows: [[t('pv.use.now'), check.current || '—'], [t('pv.use.next'), check.version,
                 t('pv.use.reflect') + ': ' + t('pv.use.reflectValue')]],
-            withoutGate, confirmLabel: useLabel(decision), icon: 'fa-check-circle'
+            withoutGate, notes: decision ? [t('pv.use.blocksStay')] : [], confirmLabel: useLabel(decision),
+            icon: 'fa-check-circle'
         });
         if (!body) {
             return;
         }
         const result = await send('/' + number + '/use', body);
         if (result.ok) {
-            notice('good', t('pv.use.done', check.version), [t('pv.use.reflectValue')]);
+            notice('good', t(decision ? 'pv.use.done' : 'pv.use.done.other', check.version), [t('pv.use.reflectValue')]);
         } else {
             notice('bad', t('pv.use.failed'), refusedLines(result));
         }
@@ -969,7 +1003,8 @@
 
     global.PV = {
         API, PAGES, MEASURE, ACTIONS, params, page, measurePage, numberOf, api, get, send, word, promptName, stateText,
-        stateChip, useLabel, actionName, origin, maker, partName, versionLabel, problemText, blockerText, refusalText,
+        stateChip, useLabel, actionName, origin, maker, partName, versionLabel, problemText, unregisteredText,
+        blockerText, refusalText,
         refusedLines, band, tabs, toolbar, button, notice, clearNotice, confirm, gatePlan, gateNode, gateConfirm,
         useVersion, fill, fold, actionBar, textBox, tokens, signed, paged
     };

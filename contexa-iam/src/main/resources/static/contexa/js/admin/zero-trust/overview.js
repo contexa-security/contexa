@@ -69,15 +69,6 @@
 
     // ----- the days of the trend -----
 
-    function localDay(time) {
-        const date = new Date(time);
-        if (Number.isNaN(date.getTime())) {
-            return null;
-        }
-        const pad = number => String(number).padStart(2, '0');
-        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
-    }
-
     function utc(day) {
         return Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
     }
@@ -91,8 +82,8 @@
         const named = trend.map(point => point.day).sort();
         let first = named[0] || null;
         let last = named[named.length - 1] || null;
-        const from = period && period.from ? localDay(period.from) : null;
-        const to = period && period.to ? localDay(new Date(period.to).getTime() - 1) : null;
+        const from = period && period.from ? ZT.localDay(period.from) : null;
+        const to = period && period.to ? ZT.localDay(new Date(period.to).getTime() - 1) : null;
         if (from && (!first || from < first)) {
             first = from;
         }
@@ -196,9 +187,8 @@
     /** A key card of a metric: it opens the screen that explains the number and draws the number's daily trend. */
     function keyCard(tone, icon, value, sub, trendValues, href, before) {
         const metric = value || {};
-        const delta = change(metric.value, before);
-        sub = delta ? (sub ? sub + ' · ' + delta : delta) : sub;
-        return ZT.kpiMetric(metric, {tone, icon, sub, href, trend: trendValues,
+        // the change is the number's own, so it stands beside it and not after the other value under it
+        return ZT.kpiMetric(metric, {tone, icon, sub, href, change: change(metric.value, before), trend: trendValues,
             trendLabel: m('kpi.trend', metric.label || '')});
     }
 

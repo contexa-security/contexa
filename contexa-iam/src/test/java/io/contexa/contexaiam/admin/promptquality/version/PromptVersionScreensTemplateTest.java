@@ -83,10 +83,9 @@ class PromptVersionScreensTemplateTest {
 
         assertThat(korean).contains("class=\"modern-btn-secondary\"", "data-pv-action=\"advanced\"",
                 "href=\"/contexa/admin/prompt-quality/versions/advanced\"",
-                "title=\"먼저 적용, 함께 시험, 급히 되돌리기, 문서 폴더와 가져오기, 기록\"",
+                "title=\"먼저 적용, 병행 시험, 긴급 되돌리기, 문서 폴더와 가져오기, 기록\"",
                 "<i class=\"fas fa-sliders-h\" aria-hidden=\"true\"></i>", "<span>고급</span>");
-        assertThat(english).contains("title=\"Canary, running alongside, emergency rollback, the document folder and"
-                + " import, the history\"", "<span>Advanced</span>");
+        assertThat(english).contains("title=\"Canary, parallel test, emergency rollback, document folder and import, history\"", "<span>Advanced</span>");
         for (String screen : List.of("version", "new", "advanced")) {
             assertThat(render(screen, Locale.KOREAN)).as(screen).doesNotContain("id=\"pv-advanced\"");
         }

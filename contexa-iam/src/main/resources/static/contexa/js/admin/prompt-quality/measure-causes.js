@@ -32,7 +32,7 @@
         const [, view] = await Promise.all([MEASURE.band(), PQA.get((id ? '/' + id : '/run') + '/causes',
             {decisions: withDecisions ? null : 'false'}).catch(error => error)]);
         if (!view || view instanceof Error) {
-            content.replaceChildren(view && view.status === 404 ? PQA.emptyState(MEASURE.m('run.empty'),
+            content.replaceChildren(!view || view.status === 404 ? PQA.emptyState(MEASURE.m('run.empty'),
                 'fa-balance-scale') : PQA.failed());
             return;
         }
@@ -81,7 +81,7 @@
         const toggle = el('label', {class: 'pv-toggle', title: c('withDecisionsTip', ZT.day(view.decisionsFrom),
             ZT.day(view.decisionsTo))}, box, el('span', {text: withDecisions ? c('withDecisions', ZT.count(view.decisions))
             : c('withDecisionsOff')}));
-        return PQA.filterBox([{name: MEASURE.m('run.pick'), node}], toggle,
+        return PQA.filterBox([{name: MEASURE.m('run.pick'), node, wide: true}], toggle,
             view.decisionsWithoutRecord ? PQA.muted(c('withoutRecord', ZT.count(view.decisionsWithoutRecord))) : null);
     }
 
@@ -101,7 +101,8 @@
     function tilesCard(view, current, onPick) {
         const total = view.rows.length;
         const tiles = view.tiles.map(tile => {
-            const notComputed = tile.count === 0 && tile.notComputed > 0;
+            // Not computed only when no answer listed could be: the answers it could not be are named on a line.
+            const notComputed = tile.count === 0 && tile.notComputed > 0 && tile.notComputed >= total;
             const chip = notComputed ? ZT.statusChip(null, c('notComputed'))
                 : ZT.statusChip(tile.count > 0 ? 'WARN' : 'GOOD', c('count', ZT.shortCount(tile.count)));
             const on = tile.cause === current();
@@ -118,7 +119,8 @@
             }
             return node;
         });
-        return ZT.card(c('classes'), c('classesAside', ZT.count(total)), PQA.form('cause-tiles',
+        return ZT.card(c('classes'), view.decisions ? c('classesAside.withDecisions', ZT.count(total),
+            ZT.count(view.answers), ZT.count(view.decisions)) : c('classesAside', ZT.count(total)), PQA.form('cause-tiles',
             el('div', {class: 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3'}, tiles)));
     }
 
@@ -150,14 +152,16 @@
         return card;
     }
 
-    /** A case by its name and run, or a decision of the operation with the way to its detail. */
+    /** A case by its name and run, or a decision of the operation, each with the way to its detail. */
     function nameNode(row) {
         if (row.source === 'DECISION') {
             return el('div', {class: 'zt-item'}, row.observationId ? el('a', {class: 'zt-link pv-cut',
                 href: '/contexa/admin/zero-trust/decisions/' + encodeURIComponent(row.observationId), text: row.name})
                 : el('span', {class: 'pv-cut', text: row.name}), PQA.muted(c('fromDecision')));
         }
-        return el('span', {class: 'pv-cut', text: row.run && row.run > 1 ? c('caseRun', row.name, row.run) : row.name});
+        const name = row.run && row.run > 1 ? c('caseRun', row.name, row.run) : row.name;
+        return row.caseKey ? el('a', {class: 'zt-link pv-cut', href: PQA.page('/contexa/admin/prompt-quality/cases/'
+            + encodeURIComponent(row.caseKey)), text: name}) : el('span', {class: 'pv-cut', text: name});
     }
 
     /** An administrator puts the answer down to another cause; the rules never overwrite it. */

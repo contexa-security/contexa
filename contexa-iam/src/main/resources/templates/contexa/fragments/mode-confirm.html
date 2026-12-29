@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* The confirmation of a change of the AI decision mode, opened by mode-confirm.js: the system settings and the adoption
+       screen ask with the same words. The figures of the SHADOW trial come from the console. */-->
+<div th:fragment="mode-confirm" class="system-settings-confirm" id="mode-confirm" role="dialog" aria-modal="true"
+     aria-labelledby="mode-confirm-title" tabindex="-1" hidden>
+    <form class="system-settings-confirm-box" id="mode-confirm-form">
+        <h2 id="mode-confirm-title" th:text="#{admin.system.settings.confirm.title}">Change the AI decision mode</h2>
+        <p class="system-settings-confirm-change"><span id="mode-confirm-from"></span>
+            <i class="fas fa-arrow-right" aria-hidden="true"></i><strong id="mode-confirm-to"></strong></p>
+        <p data-for="ENFORCE" th:text="#{admin.system.settings.confirm.effect.enforce}">Enforced at once.</p>
+        <p data-for="SHADOW" th:text="#{admin.system.settings.confirm.effect.shadow}">Nothing is stopped.</p>
+        <p data-for="DISABLED" th:text="#{admin.system.settings.confirm.effect.disabled}">Nothing is decided.</p>
+        <dl class="system-settings-confirm-facts" data-for="ENFORCE" id="mode-confirm-facts">
+            <div><dt th:text="#{admin.system.settings.confirm.verdict}">Trial</dt><dd id="mode-confirm-verdict">—</dd></div>
+            <div><dt th:text="#{admin.system.settings.confirm.unmet}">Not met</dt><dd id="mode-confirm-unmet">—</dd></div>
+            <div><dt th:text="#{admin.system.settings.confirm.insufficient}">Not enough data</dt><dd id="mode-confirm-insufficient">—</dd></div>
+            <div><dt th:text="#{admin.system.settings.confirm.users}">Users affected</dt><dd id="mode-confirm-users">—</dd></div>
+            <div><dt th:text="#{admin.system.settings.confirm.blocked}">Accounts blocked</dt><dd id="mode-confirm-blocked">—</dd></div>
+        </dl>
+        <p data-for="ENFORCE" id="mode-confirm-adoption"><a th:href="@{/contexa/admin/zero-trust/adoption}" th:text="#{admin.system.settings.confirm.adoption}">Open the adoption screen</a></p>
+        <p data-for="ENFORCE" class="system-settings-confirm-back" th:text="#{admin.system.settings.confirm.back}">How to go back.</p>
+        <label for="mode-confirm-reason" th:text="#{admin.system.settings.llm.mode.reason}">Why the mode changes</label>
+        <textarea id="mode-confirm-reason" class="system-settings-input system-settings-textarea" rows="2" maxlength="255" required></textarea>
+        <p id="mode-confirm-problem" class="system-settings-confirm-problem" role="alert" hidden></p>
+        <div class="system-settings-confirm-actions">
+            <button type="button" class="system-settings-confirm-cancel" id="mode-confirm-cancel" th:text="#{admin.system.settings.confirm.cancel}">Cancel</button>
+            <button type="submit" class="system-settings-save" id="mode-confirm-submit" th:text="#{admin.system.settings.confirm.submit}">Change the mode</button>
+        </div>
+    </form>
+    <div hidden id="mode-confirm-words">
+        <span th:each="mode : ${ {'DISABLED', 'SHADOW', 'ENFORCE'} }" th:data-mode="${mode}"
+              th:text="#{${'admin.system.settings.mode.' + #strings.toLowerCase(mode)}}"></span>
+        <span th:each="verdict : ${ {'RECOMMENDED', 'CONDITIONS_UNMET', 'DATA_INSUFFICIENT', 'ENFORCING'} }" th:data-verdict="${verdict}"
+              th:text="#{${'zt.console.ui.status.' + verdict}}"></span>
+        <span th:each="criterion : ${ {'observed', 'modelDecided', 'modelLess', 'baselineEstablished', 'reviewValid', 'burdenP95', 'userWaitP95'} }"
+              th:data-criterion="${criterion}" th:text="#{${'zt.console.ui.adoption.criterion.' + criterion}}"></span>
+        <span data-word="none" th:text="#{admin.system.settings.confirm.unmet.none}">None</span>
+        <span data-word="unread" th:text="#{admin.system.settings.confirm.unread}">Not available</span>
+        <span data-word="failed" th:text="#{admin.system.settings.confirm.failed}">Could not be saved</span>
+    </div>
+</div>
+</body>
+</html>

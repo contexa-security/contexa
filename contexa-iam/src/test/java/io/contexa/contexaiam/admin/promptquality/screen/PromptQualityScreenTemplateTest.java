@@ -98,8 +98,8 @@ class PromptQualityScreenTemplateTest {
         HashMap<String, Object> runs = variables("measure", "runs", Locale.KOREAN, null);
         List<Drawn> korean = tabs(render("measure", Locale.KOREAN, runs));
         assertThat(korean).extracting(Drawn::view).containsExactly("runs", "run", "compare", "causes");
-        assertThat(korean).extracting(Drawn::text).containsExactly("측정 목록 6", "한 판의 결과", "두 판의 비교",
-                "틀린 사례와 원인");
+        assertThat(korean).extracting(Drawn::text).containsExactly("측정 목록 6", "한 버전의 결과", "두 버전의 비교",
+                "오판 사례와 원인");
         assertThat(korean).extracting(Drawn::selected).containsExactly("true", "false", "false", "false");
         assertThat(korean).extracting(Drawn::href).containsExactly("/contexa/admin/prompt-quality/measure",
                 "/contexa/admin/prompt-quality/measure/run", "/contexa/admin/prompt-quality/measure/compare",
@@ -159,7 +159,7 @@ class PromptQualityScreenTemplateTest {
         // The script of the cases changed its words of a case's input and raised its mark; it also draws the
         // answer fields with the shared script, which raised its mark too, and draws the notice of the person's
         // data with the shared script in every window that makes a case.
-        Map<String, String> marks = Map.of("cases", "20261229-m3", "measure", "20261229-m3");
+        Map<String, String> marks = Map.of("cases", "20261230-c1", "measure", "20261230-c1");
         for (String screen : List.of("cases", "measure")) {
             String template = read("templates/contexa/admin/prompt-quality/" + screen + ".html");
             Matcher assets = Pattern.compile("@\\{(/contexa/[^}]*\\.(?:js|css)[^}]*)}").matcher(template);
@@ -168,12 +168,12 @@ class PromptQualityScreenTemplateTest {
                 found.add(assets.group(1));
             }
             assertThat(found).hasSizeGreaterThanOrEqualTo(5).allSatisfy(asset -> assertThat(asset).contains("?v="));
-            assertThat(found).contains("/contexa/js/admin/prompt-version/pv-common.js?v=20261229-m3",
-                    "/contexa/js/admin/prompt-quality/pqa-common.js?v=20261122-s1",
+            assertThat(found).contains("/contexa/js/admin/prompt-version/pv-common.js?v=20261230-c1",
+                    "/contexa/js/admin/prompt-quality/pqa-common.js?v=20261230-c1",
                     "/contexa/js/admin/prompt-quality/" + screen + ".js?v=" + marks.get(screen));
         }
         assertThat(read("templates/contexa/admin/prompt-quality/measure.html"))
-                .contains("/contexa/js/admin/prompt-quality/measure-trials.js?v=20261229-m3")
+                .contains("/contexa/js/admin/prompt-quality/measure-trials.js?v=20261230-c1")
                 .contains("/contexa/js/admin/prompt-quality/case-answer.js?v=20261229-m3")
                 .contains("th:each=\"extra : ${viewScripts}\"");
         String cases = read("templates/contexa/admin/prompt-quality/cases.html");

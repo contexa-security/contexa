@@ -130,6 +130,8 @@
     z-index: 2;
     display: grid;
     gap: 0.5rem;
+    /* Beside a taller field the label, the input and the note keep their own places. */
+    align-content: start;
     min-width: 0;
     padding: 0.95rem;
     border-radius: 0.55rem;
@@ -436,4 +438,9 @@ select.system-settings-input {
     .system-settings-confirm-facts dt {
         flex-basis: auto;
     }
+}
+
+.system-settings-confirm-box .system-settings-confirm-problem {
+    color: #fca5a5;
+    font-weight: 700;
 }

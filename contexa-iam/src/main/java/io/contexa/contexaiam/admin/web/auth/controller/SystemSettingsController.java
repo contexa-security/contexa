@@ -22,6 +22,7 @@ import io.contexa.contexaiam.admin.web.auth.service.SystemRuntimeSettingsService
 import io.contexa.contexaiam.admin.web.auth.service.SystemRuntimeSettingsService.PolicyDecisionSettings;
 import io.contexa.contexaiam.admin.web.auth.service.SystemSettingsRuntimeApplier;
 import io.contexa.contexaiam.admin.web.auth.service.SystemSettingsService;
+import io.contexa.contexaiam.admin.web.auth.service.SystemSettingsService.ModeChange;
 import io.contexa.contexaiam.admin.web.auth.service.ZeroTrustConsoleSettings;
 import io.contexa.contexaiam.common.ConsoleFault;
 import io.contexa.contexaiam.security.xacml.pdp.combining.CombiningAlgorithm;
@@ -33,6 +34,8 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
@@ -42,12 +45,15 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 @Slf4j
 @Controller
@@ -121,18 +127,12 @@ public class SystemSettingsController {
             return "redirect:/contexa/admin/system-settings";
         }
         try {
-            systemSettingsService.updateSettings(form);
-            applyRuntimeSettings(form);
+            Optional<ModeChange> modeChange = systemSettingsService.updateSettings(form);
+            applyRuntimeSettings(form, modeChange.orElse(null));
             ra.addFlashAttribute("message", msg("admin.system.settings.saved"));
         } catch (SystemSettingsService.SettingRefusedException refused) {
             log.warn("[SystemSettings] Settings were refused: {}", refused.getMessage());
-            List<Object> args = new ArrayList<>();
-            if (refused.getLabelKey() != null) {
-                args.add(msg(refused.getLabelKey()));
-            }
-            args.addAll(Arrays.asList(refused.getMessageArgs()));
-            ra.addFlashAttribute("errorMessage", msg("admin.system.settings.save.failed") + ": "
-                    + msg(refused.getMessageKey(), args.toArray()));
+            ra.addFlashAttribute("errorMessage", msg("admin.system.settings.save.failed") + ": " + refusalText(refused));
         } catch (Exception e) {
             ra.addFlashAttribute("errorMessage",
                     msg("admin.system.settings.save.failed") + ": "
@@ -141,14 +141,54 @@ public class SystemSettingsController {
         return "redirect:/contexa/admin/system-settings";
     }
 
+    private String refusalText(SystemSettingsService.SettingRefusedException refused) {
+        List<Object> args = new ArrayList<>();
+        if (refused.getLabelKey() != null) {
+            args.add(msg(refused.getLabelKey()));
+        }
+        args.addAll(Arrays.asList(refused.getMessageArgs()));
+        return msg(refused.getMessageKey(), args.toArray());
+    }
+
+    /** The mode the adoption screen asks for and why. */
+    public record ModeRequest(String mode, String reason) {
+    }
+
+    /**
+     * Moves between SHADOW and ENFORCE from the adoption screen, applied as a save of the settings is: at once here, and
+     * by the other instances when they read the stored settings again. The answer says the mode now in effect, or why
+     * the change was refused, in the administrator's language.
+     */
+    @PostMapping("/mode")
+    public ResponseEntity<Map<String, String>> changeMode(@RequestBody ModeRequest request) {
+        if (runtimeApplier == null) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("message", msg("admin.system.settings.confirm.failed")));
+        }
+        try {
+            Optional<ModeChange> modeChange = systemSettingsService.changeMode(request.mode(), request.reason());
+            runtimeApplier.apply(modeChange.orElse(null));
+            if (policyReloadBroadcaster != null) {
+                policyReloadBroadcaster.broadcastReload();
+            }
+            return ResponseEntity.ok(Map.of("mode", request.mode()));
+        } catch (SystemSettingsService.SettingRefusedException refused) {
+            log.warn("[SystemSettings] The change of the mode was refused: {}", refused.getMessage());
+            return ResponseEntity.badRequest().body(Map.of("message", refusalText(refused)));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", ConsoleFault.textOf(e, log, "change the AI decision mode")));
+        }
+    }
+
     /**
      * Applies the saved settings to this JVM, rebuilds the URL policy mappings and asks the other
      * instances to re-read the stored settings and reload.
      */
-    private void applyRuntimeSettings(SystemSettingsForm form) {
+    private void applyRuntimeSettings(SystemSettingsForm form, @Nullable ModeChange modeChange) {
         if (runtimeApplier != null) {
-            // The reason the operator gave goes with a mode change into its audit record.
-            runtimeApplier.apply(form.getModeChangeReason());
+            // The change of the mode goes with the reason the operator gave into its audit record.
+            runtimeApplier.apply(modeChange);
         } else {
             SystemSettingsRuntimeApplier.applyPolicyDecisionSettings(policyCombiningProperties, authorizationManager,
                     new PolicyDecisionSettings(

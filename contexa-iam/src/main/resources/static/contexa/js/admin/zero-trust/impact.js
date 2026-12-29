@@ -132,7 +132,9 @@
             ZT.kpiMetric(cost.userWaitP50, {tone: 'indigo', icon: 'fa-hourglass-half',
                 sub: m('kpi.wait.sub', ZT.metricText(cost.userWaitP95))}),
             ZT.kpi({tone: 'red', icon: 'fa-ban', label: t('zt.console.ui.action.BLOCK'), value: ZT.count(blocks.blocks || 0),
-                sub: m('kpi.blocks.sub', ZT.count(blocks.released || 0), ZT.count(blocks.kept || 0)),
+                sub: blocks.releaseMedian && blocks.releaseMedian.value != null
+                    ? m('kpi.blocks.release', ZT.metricText(blocks.releaseMedian))
+                    : m('kpi.blocks.sub', ZT.count(blocks.released || 0), ZT.count(blocks.kept || 0)),
                 title: blocks.releaseMedian ? blocks.releaseMedian.label + ' ' + ZT.metricText(blocks.releaseMedian)
                     + '. ' + blocks.releaseMedian.description : null,
                 href: decisions({action: 'BLOCK'})}));
@@ -175,9 +177,16 @@
                 href: decisions({action: 'CHALLENGE', outcome: 'CHALLENGE_EXPIRED'})}])), tip);
     }
 
+    /** What the blocks in force stopped beside the decisions: a block goes on stopping its user until it is released. */
+    function standingRow(blocks) {
+        const standing = blocks.standing || {};
+        return standing.value ? ZT.valueRows([{label: standing.label, title: standing.description,
+            value: ZT.metricText(standing)}]) : null;
+    }
+
     function stoppedCard(side, cost) {
         if (!side.stopped) {
-            return ZT.card(heading('stopped.byAction'), null, none(s('stopped.none')));
+            return ZT.card(heading('stopped.byAction'), null, none(s('stopped.none')), standingRow(cost.blocks || {}));
         }
         const timing = TIMINGS.concat((side.timing || []).map(share => share.key).filter(key => !TIMINGS.includes(key)))
             .map(key => find(side.timing, key));
@@ -193,15 +202,10 @@
                     href: decisions({action: 'BLOCK', outcome: 'ADMIN_RELEASED'})},
                 {label: m('blocks.kept'), value: countShare(blocks.kept, blocks.blocks),
                     href: decisions({action: 'BLOCK', outcome: 'BLOCK_KEPT'})},
-                {label: blocks.releaseMedian ? blocks.releaseMedian.label : '',
-                    value: blocks.releaseMedian && blocks.releaseMedian.value == null
-                        ? ZT.metricText(blocks.releaseMedian) + ' · ' + ZT.reason(blocks.releaseMedian.noDataReason)
-                        : ZT.metricText(blocks.releaseMedian),
-                    // the definition: the buckets it is counted in and what it counts
-                    title: blocks.releaseMedian ? blocks.releaseMedian.description : null}]));
+                // the rest of the same total, so the rows add up to it
+                {label: m('blocks.open'), value: countShare(blocks.blocks - (blocks.released || 0) - (blocks.kept || 0), blocks.blocks)}]));
         }
-        body.push(ZT.valueRows([{label: s('cost.escalations'), value: m('count', ZT.count(cost.escalations || 0)),
-            href: decisions({action: 'ESCALATE'})}]));
+        body.push(standingRow(blocks));
         return ZT.card(heading('stopped.byAction'), s('stopped.aside', ZT.count(side.stopped)), ...body);
     }
 
@@ -282,7 +286,7 @@
             {label: median.label || '', value: ZT.metricText(median), title: median.description || null},
             {label: top.label || '', value: ZT.metricText(top), title: top.description || null},
             // The users challenged four times or more, their challenges in the decision list
-            {label: m('burden.many'), value: m('count', ZT.count(many)),
+            {label: m('burden.many'), value: m('burden.users', ZT.count(many)),
                 href: many > 0 ? decisions({action: 'CHALLENGE', challengedAtLeast: 4}) : null}]));
     }
 

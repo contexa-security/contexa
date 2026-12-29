@@ -31,6 +31,7 @@ import io.contexa.contexaiam.admin.promptquality.inspection.JdbcPromptInspection
 import io.contexa.contexaiam.admin.promptquality.inspection.JdbcPromptInspectionResultStore;
 import io.contexa.contexaiam.admin.promptquality.inspection.PromptInspectionConsole;
 import io.contexa.contexaiam.testsupport.PostgresTestDatabase;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -135,7 +136,7 @@ class SealedEvidencePostgresTest {
         assertThat(first.version()).isEqualTo("v1.0");
         assertThat(first.capturedAt()).isEqualTo(T0);
         assertThat(page.rows().get(1).version()).as("the bundle of the governance descriptor").isEqualTo("v0.9");
-        assertThat(page.totals()).isEqualTo(new JdbcPromptInspectionQueries.EvidenceTotals(5, 3, 2, 1, 0, 1, 0, 0));
+        assertThat(page.totals()).isEqualTo(new JdbcPromptInspectionQueries.EvidenceTotals(5, 3, 2, 0, 1, 0, 1, 0, 0));
         assertThat(page.inspectorVersion()).isEqualTo(PromptInspector.INSPECTOR_VERSION);
         // As the sealed prompt list showed them: the latest result's verdict, its counts, its inspector and time.
         assertThat(page.rows()).extracting(EvidenceRow::verdict).containsExactly("ERROR",
@@ -149,6 +150,24 @@ class SealedEvidencePostgresTest {
         assertThat(page.versions()).containsExactly("v0.9", "v1.0", "v2.0");
     }
 
+    /** A shadow run seals its answer beside the decision that was applied, and its answer stopped or allowed nobody. */
+    @Test
+    @DisplayName("The seal of a shadow run is marked and counted apart, and the users of the period are offered by name")
+    void theSealOfAShadowRunIsMarkedAndCountedApart() {
+        seal("s1", T0.plusSeconds(60), "alice", "GET", "/s", "BLOCK", "v2.0", null);
+        jdbc.update("update ctxa_sealed_evidence_package"
+                + " set decision_json = '{\"action\":\"BLOCK\",\"decisionAppliedStage\":\"SHADOW\"}' where package_id = 's1'");
+
+        EvidencePage page = queries.evidence(filter(null, null, null, null, null), 0, 20);
+
+        assertThat(page.totals()).as("stopped and allowed count the applied decisions only")
+                .isEqualTo(new JdbcPromptInspectionQueries.EvidenceTotals(6, 3, 2, 1, 1, 0, 1, 0, 0));
+        assertThat(page.rows()).filteredOn(row -> !"DECISION".equals(row.stage()))
+                .extracting(EvidenceRow::packageId, EvidenceRow::stage)
+                .containsExactly(Tuple.tuple("s1", "SHADOW"));
+        assertThat(page.users()).containsExactly("alice", "bob", "carol", "dave");
+    }
+
     /** Results of an earlier inspector say nothing of this one's: they are counted, the mismatched of them apart. */
     @Test
     @DisplayName("The results of an earlier inspector are counted apart until this one inspects again")
@@ -158,7 +177,7 @@ class SealedEvidencePostgresTest {
 
         EvidencePage page = queries.evidence(filter(null, null, null, null, null), 0, 20);
 
-        assertThat(page.totals()).isEqualTo(new JdbcPromptInspectionQueries.EvidenceTotals(5, 3, 2, 1, 0, 1, 2, 1));
+        assertThat(page.totals()).isEqualTo(new JdbcPromptInspectionQueries.EvidenceTotals(5, 3, 2, 0, 1, 0, 1, 2, 1));
         assertThat(page.rows()).filteredOn(row -> !page.inspectorVersion().equals(row.inspectorVersion()))
                 .extracting(EvidenceRow::packageId).containsExactly("e4", "e2", "e1");
 
@@ -167,7 +186,7 @@ class SealedEvidencePostgresTest {
 
         assertThat(queries.evidence(filter(null, null, null, null, null), 0, 20).totals())
                 .as("inspected again: the latest result is this inspector's")
-                .isEqualTo(new JdbcPromptInspectionQueries.EvidenceTotals(5, 3, 2, 0, 0, 0, 0, 0));
+                .isEqualTo(new JdbcPromptInspectionQueries.EvidenceTotals(5, 3, 2, 0, 0, 0, 0, 0, 0));
     }
 
     @Test

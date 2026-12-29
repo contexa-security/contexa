@@ -63,7 +63,7 @@ class ZeroTrustTitleShortFormsTest {
         }
 
         assertThat(wrong).isEmpty();
-        assertThat(shortForms).isEqualTo(20);
+        assertThat(shortForms).isEqualTo(18);
     }
 
     @Test

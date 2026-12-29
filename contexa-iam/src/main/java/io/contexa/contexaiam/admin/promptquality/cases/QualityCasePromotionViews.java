@@ -34,14 +34,16 @@ public final class QualityCasePromotionViews {
      * @param status         whether it waits for another administrator's confirmation
      * @param secondAnalysis whether the decision was decided by the second analysis, so the case is counted apart
      * @param evaluation     the kind of the evaluation kept with it, or null when none was
+     * @param liftFailed     whether the evaluation found a block of SHADOW wrong that could not be lifted
      */
     public record Promotion(String caseKey, String status, String sealedPackageId, @Nullable String observationId,
-                            boolean secondAnalysis, @Nullable String evaluation) {
+                            boolean secondAnalysis, @Nullable String evaluation, boolean liftFailed) {
 
         public static Promotion of(QualityCasePromotions.Promoted promoted) {
             return new Promotion(promoted.kept().key(), promoted.kept().status(), promoted.sealedPackageId(),
                     promoted.observationId(), promoted.kept().secondAnalysis(),
-                    promoted.evaluation() != null ? promoted.evaluation().kind() : null);
+                    promoted.evaluation() != null ? promoted.evaluation().kind() : null,
+                    promoted.evaluation() != null && promoted.evaluation().liftFailed());
         }
     }
 
