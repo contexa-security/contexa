@@ -443,7 +443,7 @@ final class ZeroTrustFactWords {
                     names.add(name.trim());
                 }
             }
-            return names.isEmpty() ? value : String.join(", ", names);
+            return names.isEmpty() ? value : values.current(dimension, String.join(", ", names));
         }
         return values.current(dimension, value);
     }

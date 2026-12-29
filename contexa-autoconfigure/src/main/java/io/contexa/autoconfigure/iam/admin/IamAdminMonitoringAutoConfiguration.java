@@ -46,6 +46,7 @@ import io.contexa.contexaiam.admin.web.center.service.AccessCenterService;
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterCommandService;
 import io.contexa.contexacore.autonomous.agent.AgentConfirmationStore;
 import io.contexa.contexacore.autonomous.agent.AgentRegistry;
+import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacommon.security.bridge.identity.IdentityDiagnostics;
 import io.contexa.contexaiam.admin.web.bridge.BridgeStatusController;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleController;
@@ -198,8 +199,9 @@ public class IamAdminMonitoringAutoConfiguration {
     @Bean(name = "contexaBridgeStatusController")
     @ConditionalOnMissingBean
     public BridgeStatusController bridgeStatusController(ObjectProvider<IdentityDiagnostics> contexaIdentityDiagnostics,
-                                                         ObjectProvider<UserRepository> userRepository) {
-        return new BridgeStatusController(contexaIdentityDiagnostics, userRepository);
+                                                         ObjectProvider<UserRepository> userRepository,
+                                                         ObjectProvider<BridgeProperties> bridgeProperties) {
+        return new BridgeStatusController(contexaIdentityDiagnostics, userRepository, bridgeProperties);
     }
 
     @Bean(name = "contexaCsvExportService")

@@ -164,8 +164,11 @@ public final class ZeroTrustConsoleDtos {
     /**
      * The blocks with what came of them; the release median is the release time bucket it falls in (unit
      * {@code RELEASE_BUCKET}, the value its index, the numerator the releases it was read from).
+     *
+     * @param standing the requests a block in force stopped without a decision of their own; for the decisions of
+     *                 SHADOW, the protected calls it would have stopped
      */
-    public record BlockOutcome(long blocks, long released, long kept, MetricValue releaseMedian) {
+    public record BlockOutcome(long blocks, long released, long kept, MetricValue releaseMedian, MetricValue standing) {
     }
 
     public record ChallengedUser(String user, long challenges, long passed, String mainReason, String baseline) {
@@ -286,8 +289,9 @@ public final class ZeroTrustConsoleDtos {
     /**
      * One decision.
      *
+     * @param source             who set the action; null for a request that got no decision
      * @param sameRequest        the other judgements of the request
-     * @param shadowBlockStands  whether SHADOW still remembers this block, so its user is not decided on again
+     * @param shadowBlockStands  whether SHADOW is on and still remembers this block, so its user is not decided on again
      * @param learningReversedAt when what the request taught was taken back; null when it was not
      * @param breachStillLearned whether the request was confirmed a breach and what it or its session taught still stands
      */
@@ -343,9 +347,10 @@ public final class ZeroTrustConsoleDtos {
     /**
      * @param observedAgain whether the block SHADOW remembered was lifted, so its user is decided on again
      * @param blockStands   whether the block SHADOW remembered stands on
+     * @param liftFailed    whether the block was found wrong and the store of SHADOW did not let it be lifted
      */
     public record EvaluationSaved(String outcomeId, String observationId, String kind, boolean observedAgain,
-                                  boolean blockStands) {
+                                  boolean blockStands, boolean liftFailed) {
     }
 
     /** A block SHADOW remembered, ended by an administrator, kept as an outcome of its decision. */

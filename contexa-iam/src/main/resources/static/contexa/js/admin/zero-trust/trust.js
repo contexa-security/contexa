@@ -121,7 +121,7 @@
             value: countShare(share.count, whole)})));
     }
 
-    function sourceCard(source) {
+    function sourceCard(source, days) {
         const whole = source.model ? source.model.denominator : null;
         if (!whole) {
             return ZT.card(m('source.title'), null, ZT.empty(source.model ? source.model.noDataReason : 'NO_DECISIONS'));
@@ -131,13 +131,15 @@
             {metric: source.modelLess, color: C.BAD, href: decisions({source: 'MODEL_LESS'})}]
             .map(part => ({label: part.metric.label, count: part.metric.numerator || 0, color: part.color,
                 text: ZT.metricText(part.metric), href: part.href, title: part.metric.description}));
-        return ZT.card(m('source.title'), m('source.aside', ZT.count(whole)), ZT.stacked(parts),
-            ZT.valueRows(parts.map(part => ({label: part.label, color: part.color, value: part.text, href: part.href,
-                title: part.title}))),
-            ZT.subhead(m('source.engineCauses')), causeRows(source.engineCauses, source.engineChanged.numerator),
-            ZT.subhead(m('source.modelLessCauses')), causeRows(source.modelLessCauses, source.modelLess.numerator),
-            el('div', {class: 'zt-card-foot'}, link(decisions({source: 'MODEL_LESS', action: 'BLOCK'}),
-                s('source.modelLessBlocks', ZT.count(source.modelLessBlocks)))));
+        return ZT.card(m('source.title'), m('source.aside', ZT.count(whole)), el('div', {class: 'zt-grid'},
+            el('div', {class: 'zt-span-6 zt-column'},
+                ZT.valueRows(parts.map(part => ({label: part.label, color: part.color, value: part.text, href: part.href,
+                    title: part.title}))), ZT.subhead(m('sourceTrend.title')), sourceTrend(days)),
+            el('div', {class: 'zt-span-6 zt-column'},
+                ZT.subhead(m('source.engineCauses')), causeRows(source.engineCauses, source.engineChanged.numerator),
+                ZT.subhead(m('source.modelLessCauses')), causeRows(source.modelLessCauses, source.modelLess.numerator),
+                el('div', {class: 'zt-card-foot'}, link(decisions({source: 'MODEL_LESS', action: 'BLOCK'}),
+                    s('source.modelLessBlocks', ZT.count(source.modelLessBlocks)))))));
     }
 
     // ----- how the decisions turned out -----
@@ -150,11 +152,7 @@
             return {label: metric.label || '', value: ZT.metricText(metric), href,
                 title: [metric.description, rangeText(range)].filter(Boolean).join(' · ') || null};
         };
-        const body = [ZT.valueRows([metricRow(outcomes.challengePass,
-            decisions({action: 'CHALLENGE', outcome: 'CHALLENGE_PASSED'})),
-        metricRow(outcomes.blockRelease, decisions({action: 'BLOCK', outcome: 'ADMIN_RELEASED'})),
-        metricRow(outcomes.reviewValid, ZT.consoleLink('/decisions', {view: 'review'})),
-        metricRow(outcomes.stoppedReviewValid, decisions({action: 'STOPPED'})),
+        const body = [ZT.valueRows([metricRow(outcomes.stoppedReviewValid, decisions({action: 'STOPPED'})),
         metricRow({metric: outcomes.allowedMissed},
             decisions({action: 'ALLOW', outcome: 'ALLOWED_BREACH_CONFIRMED'}))])];
         const range = outcomes.stoppedReviewValid;
@@ -168,7 +166,7 @@
                 value: m('countShareRatio', ZT.count(share.count), ZT.percent(share.ratio))})))
             : ZT.emptyNote(m('outcomes.invalidNone')));
         return ZT.withTip(ZT.card(ZT.title(P + 'outcomes.title'), m('outcomes.pending', ZT.count(outcomes.reviewPending)), ...body),
-            [m('outcomes.challengeNote'), m('review.how')].join(' '));
+            m('review.how'));
     }
 
     // ----- was the evidence enough -----
@@ -178,11 +176,14 @@
             count: find(evidence.baseline, key).count, color: BASELINE_COLORS[key]}))
             .filter(part => part.count > 0 || part.key !== 'UNKNOWN');
         if (!decided) {
-            return ZT.card(m('baseline.title'), null, ZT.empty('NO_DECISIONS'));
+            return ZT.card(m('baseline.card'), null, ZT.empty('NO_DECISIONS'));
         }
-        return ZT.card(m('baseline.title'), m('kpi.baseline.sub', ZT.count(evidence.usersEstablished), ZT.count(evidence.users)),
-            ZT.stacked(parts), ZT.valueRows(parts.map(part => ({label: part.label, color: part.color,
-                value: countShare(part.count, decided)}))));
+        const users = usersTable(evidence);
+        return ZT.withTip(ZT.card(m('baseline.card'), m('kpi.baseline.sub', ZT.count(evidence.usersEstablished),
+            ZT.count(evidence.users)), el('div', {class: 'zt-grid'},
+            el('div', {class: 'zt-span-4 zt-column'}, ZT.subhead(m('baseline.title')), ZT.stacked(parts),
+                ZT.valueRows(parts.map(part => ({label: part.label, color: part.color, value: countShare(part.count, decided)})))),
+            el('div', {class: 'zt-span-8 zt-column'}, ZT.subhead(m('users.title')), ...users))), m('users.note'));
     }
 
     function contextCard(evidence) {
@@ -232,10 +233,10 @@
         return parts.join(' · ') || null;
     }
 
-    function usersCard(evidence) {
+    function usersTable(evidence) {
         const users = evidence.userBaselines || [];
         if (!users.length) {
-            return ZT.card(m('users.title'), null, none(m('users.none')));
+            return [none(m('users.none'))];
         }
         const columns = [['user'], ['status'], ['decisions', 'zt-num'], ['requests', 'zt-num zt-wide'],
             ['dates', 'zt-num zt-wide'], ['lacks', 'zt-wide']];
@@ -254,10 +255,9 @@
         }));
         const more = evidence.users > users.length ? m('users.more', ZT.count(users.length), ZT.count(evidence.users))
             : null;
-        return ZT.withTip(ZT.card(m('users.title'), m('kpi.baseline.sub', ZT.count(evidence.usersEstablished),
-            ZT.count(evidence.users)), el('div', {class: 'modern-table zt-table-wrap'},
+        return [el('div', {class: 'modern-table zt-table-wrap'},
             el('table', {class: 'zt-table', 'data-zt': 'user-baselines'}, el('thead', {}, head), body)),
-        more ? el('div', {class: 'zt-muted', text: more}) : null), m('users.note'));
+        more ? el('div', {class: 'zt-muted', text: more}) : null].filter(Boolean);
     }
 
     /** What to do about a fact the model lacked: connect it, look at what could not fetch it, or nothing. */
@@ -338,7 +338,7 @@
      * The decisions of each day by who set their action (the model, the engine over the model, no model),
      * stacked so a day of more decisions set without the model shows.
      */
-    function sourceTrendCard(days) {
+    function sourceTrend(days) {
         const series = [['model', C.GOOD], ['engineChanged', C.WARN], ['modelLess', C.BAD]];
         const total = days.reduce((sum, day) => sum + day.model + day.engineChanged + day.modelLess, 0);
         const box = el('div');
@@ -347,9 +347,7 @@
         charts.push(() => ZT.chart(box, 'm', {type: 'bar', label: m('sourceTrend.label', ZT.count(total)),
             data: {labels: days.map(day => ZT.day(day.day)), datasets},
             axes: {x: {stacked: true}, y: {stacked: true}}}, total > 0, 'NO_DECISIONS'));
-        return ZT.card(m('sourceTrend.title'), m('sourceTrend.aside'),
-            total > 0 ? ZT.legend(datasets.map(dataset => ({label: dataset.label, color: dataset.backgroundColor}))) : null,
-            box);
+        return box;
     }
 
     function render(content, value) {
@@ -365,10 +363,9 @@
         const outcomes = value.outcomes || {};
         content.append(
             keyCards(source, evidence, outcomes),
-            grid(span(sourceCard(source), 6), span(outcomesCard(outcomes), 6)),
-            grid(span(sourceTrendCard(value.trend || []), 12)),
-            grid(span(baselineCard(evidence), 4), span(contextCard(evidence), 8)),
-            usersCard(evidence),
+            sourceCard(source, value.trend || []),
+            grid(span(outcomesCard(outcomes), 6), span(contextCard(evidence), 6)),
+            baselineCard(evidence),
             unknownCard(evidence),
             grid(span(qualityCard(value.quality || {}), 4), span(changesCard(value.changes || []), 8)));
         // Chart.js sizes a chart from its box, so the charts are drawn once their boxes are on the page.

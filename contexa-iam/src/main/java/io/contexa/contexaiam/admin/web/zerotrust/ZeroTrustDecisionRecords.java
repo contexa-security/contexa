@@ -371,7 +371,8 @@ public class ZeroTrustDecisionRecords {
         long total = rs.getLong(11);
         Long totalMs = rs.wasNull() ? null : total;
         return new DecisionRow(rs.getString(1), instant(rs, 2), rs.getString(3), rs.getString(4), rs.getString(5),
-                rs.getString(6), noDecision ? ZeroTrustConsoleService.NO_DECISION : rs.getString(7), rs.getString(8),
+                rs.getString(6), noDecision ? ZeroTrustConsoleService.NO_DECISION : rs.getString(7),
+                noDecision ? null : rs.getString(8),
                 rs.getString(9), reason, reason == null ? null : ZeroTrustConsoleService.groupOf(reason),
                 rs.getString(15), totalMs, rs.getString(12), rs.getString(13), rs.getString(16));
     }
@@ -493,7 +494,7 @@ public class ZeroTrustDecisionRecords {
         String bundle = text(row.get("prompt_bundle_version"));
         return new DecisionDetail(observationId, requestId, instantText(row.get("created_at")),
                 text(row.get("decision_boundary_mode")), text(row.get("actor_kind")), action,
-                text(row.get("proposed_action")), source,
+                text(row.get("proposed_action")), undecided(attempt) ? null : source,
                 text(row.get("decision_change_cause")), text(row.get("enforcement_timing")),
                 number(row.get("total_analysis_ms")), text(row.get("prompt_bundle_version")), text(row.get("model_id")),
                 !reasons.isEmpty() || summary.containsKey("hypotheses"),
@@ -512,8 +513,8 @@ public class ZeroTrustDecisionRecords {
                 outcomeViews.stream().anyMatch(outcome -> "CHALLENGE_PASSED".equals(outcome.kind())
                         || "ADMIN_RELEASED".equals(outcome.kind())),
                 bundle == null ? null : PromptVersionNames.number(bundle).stream().boxed().findFirst().orElse(null),
-                attempt, sameRequest(operations, requestId, observationId), standingShadowBlock(operations, observationId,
-                text(row.get("decision_boundary_mode")), action) != null, instantText(row.get("learning_reversed_at")),
+                attempt, sameRequest(operations, requestId, observationId), shadowBlockStands(operations, observationId,
+                text(row.get("decision_boundary_mode")), action), instantText(row.get("learning_reversed_at")),
                 breachStillLearned(operations, observationId, outcomeViews));
     }
 
@@ -527,7 +528,8 @@ public class ZeroTrustDecisionRecords {
 
     /**
      * The other judgements of the decision's request, the earliest first: a request whose analysis failed is asked
-     * about again, and the answer is a decision of its own that applies from then on.
+     * about again, and the answer is a decision of its own that applies from then on. An asking that failed too is
+     * among them, though no count of decisions has it.
      */
     private List<RequestDecision> sameRequest(JdbcOperations operations, String requestId, String observationId) {
         if (requestId == null || requestId.isBlank()) {
@@ -537,12 +539,14 @@ public class ZeroTrustDecisionRecords {
                 SELECT o.observation_id, o.created_at, o.final_action, o.decision_source, o.attempt_kind
                   FROM ctxa_ai_security_decision_observation o
                  WHERE o.request_id = ? AND o.observation_id <> ? AND o.test_run_id IS NULL
-                   AND (%s OR o.attempt_kind IN ('TIMEOUT', 'REJECTED'))
+                   AND (%s OR %s OR o.attempt_kind IN ('TIMEOUT', 'REJECTED'))
                  ORDER BY o.created_at
                  LIMIT ?
-                """.formatted(DecisionConsoleColumns.decisionRows("o")), (rs, n) -> new RequestDecision(rs.getString(1),
+                """.formatted(DecisionConsoleColumns.decisionRows("o"),
+                        DecisionConsoleColumns.askedAgainInVain("o")), (rs, n) -> new RequestDecision(rs.getString(1),
                 instant(rs, 2), undecided(rs.getString(5)) ? ZeroTrustConsoleService.NO_DECISION : rs.getString(3),
-                rs.getString(4), rs.getString(5)), requestId, observationId, SAME_REQUEST));
+                undecided(rs.getString(5)) ? null : rs.getString(4), rs.getString(5)), requestId, observationId,
+                SAME_REQUEST));
     }
 
     /**
@@ -811,14 +815,23 @@ public class ZeroTrustDecisionRecords {
         log.info("[ZeroTrustConsole] Decision {} evaluated {} by {}", observationId,
                 evaluation.valid() ? "valid" : "invalid", reviewer);
         // A block found wrong is lifted, as ENFORCE's release of it; a block found right is kept, as ENFORCE keeps it.
-        String standing = standingShadowBlock(operations, observationId, text(row.get("decision_boundary_mode")),
-                text(row.get("final_action")));
+        String standing = null;
+        boolean unread = false;
+        try {
+            standing = standingShadowBlock(operations, observationId, text(row.get("decision_boundary_mode")),
+                    text(row.get("final_action")));
+        } catch (RuntimeException unavailable) {
+            // The evaluation is kept all the same; the administrator is told that the block may stand.
+            unread = true;
+            logUnreadBlock(observationId, unavailable);
+        }
         boolean lifted = standing != null && !evaluation.valid() && liftShadowBlock(standing);
         if (lifted) {
             learnReleased(operations, observationId);
         }
+        boolean stands = standing != null && !lifted;
         return new EvaluationSaved(outcomeId, observationId, evaluation.valid() ? "EVALUATED_VALID" : "EVALUATED_INVALID",
-                lifted, standing != null && !lifted);
+                lifted, stands, !evaluation.valid() && (unread || stands));
     }
 
     /**
@@ -858,6 +871,8 @@ public class ZeroTrustDecisionRecords {
     /**
      * The key SHADOW remembers the block of this decision under while it stands; null when the decision is no block of
      * SHADOW, or another decision or none stands for its user.
+     *
+     * @throws RuntimeException when what SHADOW remembers cannot be read
      */
     private String standingShadowBlock(JdbcOperations operations, String observationId, String mode, String action) {
         ShadowDecisionMemory memory = shadowMemory;
@@ -878,19 +893,38 @@ public class ZeroTrustDecisionRecords {
         }
         ZeroTrustActionRepository remembered = memory.remembers();
         String key = subject.storageKey();
-        try {
-            if (remembered.getCurrentAction(key) != ZeroTrustAction.BLOCK) {
-                return null;
-            }
-            ZeroTrustActionRepository.ZeroTrustAnalysisData standing = remembered.getAnalysisData(key);
-            String standingRequest = standing != null ? standing.requestId() : null;
-            return standingRequest == null || standingRequest.isBlank()
-                    || standingRequest.equals(text(decision.get("request_id"))) ? key : null;
-        } catch (RuntimeException unavailable) {
-            log.error("[ZeroTrustConsole] Whether the SHADOW block of decision {} stands could not be read",
-                    observationId, unavailable);
+        if (!blockStored(remembered, key)) {
             return null;
         }
+        ZeroTrustActionRepository.ZeroTrustAnalysisData standing = remembered.getAnalysisData(key);
+        String standingRequest = standing != null ? standing.requestId() : null;
+        return standingRequest == null || standingRequest.isBlank()
+                || standingRequest.equals(text(decision.get("request_id"))) ? key : null;
+    }
+
+    /** Whether the store holds a block under the key: its own answer, or an exception while it does not answer. */
+    private static boolean blockStored(ZeroTrustActionRepository remembered, String key) {
+        ZeroTrustAction stored = remembered.readStoredActionOrThrow(key);
+        return (stored != null ? stored : remembered.getCurrentAction(key)) == ZeroTrustAction.BLOCK;
+    }
+
+    /** Whether the block of the decision keeps its user from being decided on now: only while SHADOW is on. */
+    private boolean shadowBlockStands(JdbcOperations operations, String observationId, String mode, String action) {
+        ShadowDecisionMemory memory = shadowMemory;
+        if (memory == null || !memory.observing()) {
+            return false;
+        }
+        try {
+            return standingShadowBlock(operations, observationId, mode, action) != null;
+        } catch (RuntimeException unavailable) {
+            logUnreadBlock(observationId, unavailable);
+            return false;
+        }
+    }
+
+    private static void logUnreadBlock(String observationId, RuntimeException unavailable) {
+        log.error("[ZeroTrustConsole] Whether the SHADOW block of decision {} stands could not be read", observationId,
+                unavailable);
     }
 
     /** A block of SHADOW found wrong is learned as ENFORCE learns the request of a block an administrator releases. */
@@ -915,11 +949,15 @@ public class ZeroTrustDecisionRecords {
                 createdAt == null ? null : createdAt.toInstant(), summary(row.getString("metadata_json")));
     }
 
-    /** Lifts a block from the memory of SHADOW; false when the memory did not answer and the block stays. */
+    /**
+     * Lifts a block from the memory of SHADOW; false when the memory did not answer and the block stays. A store
+     * reports no failure of a removal, so it is asked whether the block is gone.
+     */
     private boolean liftShadowBlock(String key) {
         try {
-            shadowMemory.remembers().removeAllUserData(key);
-            return true;
+            ZeroTrustActionRepository remembered = shadowMemory.remembers();
+            remembered.removeAllUserData(key);
+            return !blockStored(remembered, key);
         } catch (RuntimeException unavailable) {
             log.error("[ZeroTrustConsole] The SHADOW block of an evaluated decision could not be lifted", unavailable);
             return false;

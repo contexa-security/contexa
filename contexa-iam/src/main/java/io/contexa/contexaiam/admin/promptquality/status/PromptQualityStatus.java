@@ -314,11 +314,9 @@ public class PromptQualityStatus {
                 marked.stream().map(QualityCase::key).toList(), markedScore, result.missingCases());
     }
 
-    private static List<ToCheck> toCheck(QualityMeasurementState state, boolean measuring,
-                                         @Nullable Measurement measurement,
-                                         @Nullable QualityScheduledMeasurement.Kept latest,
-                                         PromptQualityCases.Counts counts, long pendingReviews,
-                                         @Nullable String version, SealMisses missed) {
+    private List<ToCheck> toCheck(QualityMeasurementState state, boolean measuring, @Nullable Measurement measurement,
+                                  @Nullable QualityScheduledMeasurement.Kept latest, PromptQualityCases.Counts counts,
+                                  long pendingReviews, @Nullable String version, SealMisses missed) {
         List<ToCheck> found = new ArrayList<>();
         Map<String, Object> versionFigure = new LinkedHashMap<>();
         versionFigure.put("version", version);
@@ -343,7 +341,7 @@ public class PromptQualityStatus {
         }
         if (counts.pending() > 0) {
             found.add(new ToCheck("CASES_PENDING", "WARN", counts.pending(),
-                    Map.<String, Object>of("pending", counts.pending())));
+                    Map.<String, Object>of("pending", counts.pending(), "twoPerson", cases.twoPersonConfirmation())));
         }
         if (pendingReviews > 0) {
             found.add(new ToCheck("REVIEW_PENDING", "INFO", pendingReviews,

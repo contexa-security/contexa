@@ -3,26 +3,31 @@
 <head>
     <th:block th:replace="~{contexa/fragments/common-head :: head-elements(pageTitle=#{admin.bridge.status.title})}"></th:block>
     <link rel="stylesheet" th:href="@{/contexa/css/policy-center.css}" />
-    <link rel="stylesheet" th:href="@{/contexa/css/bridge-status.css?v=20261126-b4}" />
+    <link rel="stylesheet" th:href="@{/contexa/css/zero-trust-console.css?v=20261230-c1}" />
+    <link rel="stylesheet" th:href="@{/contexa/css/bridge-status.css?v=20261230-c1}" />
 </head>
 <body class="flex flex-col min-h-screen font-sans">
 <div th:insert="~{contexa/fragments/header :: header}"></div>
 <div class="flex flex-1 overflow-hidden">
     <aside th:insert="~{contexa/fragments/admin-menu :: menu}"></aside>
     <main class="flex-1 p-6 lg:p-8 overflow-y-auto">
-        <!--/* The user bridge status: the counts of this node since the application started, read only. */-->
-        <div class="bs-page" th:with="b=${bridge}">
-            <div class="bs-head">
-                <div class="bs-head-text">
-                    <h1 class="bs-title pc-header-gradient" th:text="#{admin.bridge.status.title}">User bridge status</h1>
-                    <p class="bs-question" th:text="#{admin.bridge.status.question}">How Contexa resolved the users.</p>
-                </div>
-                <a class="modern-btn-secondary bs-refresh" th:href="@{/contexa/admin/zero-trust/bridge}">
+        <!--/* The user bridge status: the counts of this node since the application started, read only, in the frame of
+               the console's other screens. */-->
+        <div class="zt-page modern-card">
+        <div class="zt-title-row mb-6">
+            <div class="min-w-0">
+                <h1 class="text-3xl font-bold pc-header-gradient" th:text="#{admin.bridge.status.title}">User bridge status</h1>
+                <p class="text-dark-muted mt-1" th:text="#{admin.bridge.status.question}">How Contexa resolved the users.</p>
+            </div>
+            <div class="zt-toolbar">
+                <a class="modern-btn-secondary" th:href="@{/contexa/admin/zero-trust/bridge}" data-zt-tab>
                     <i class="fas fa-rotate-right" aria-hidden="true"></i>
                     <span th:text="#{admin.bridge.status.refresh}">Refresh</span>
                 </a>
             </div>
-
+        </div>
+        <nav th:replace="~{contexa/admin/zero-trust/fragments :: tabs}"></nav>
+        <div class="bs-page" th:with="b=${bridge}">
             <ul class="bs-notes">
                 <li>
                     <i class="fas fa-server" aria-hidden="true"></i>
@@ -40,7 +45,14 @@
                 <p th:text="#{admin.bridge.status.off.body}">This application has no bridge diagnostics.</p>
             </section>
 
-            <th:block th:if="${b.available()}">
+            <section class="bs-off" th:if="${b.available() and switchedOff}" role="status">
+                <i class="fas fa-plug-circle-xmark" aria-hidden="true"></i>
+                <h2 th:text="#{admin.bridge.status.switchedOff.title}">The user bridge is switched off</h2>
+                <p th:text="#{admin.bridge.status.switchedOff.body}">contexa.bridge.enabled is false.</p>
+            </section>
+
+            <!--/* What was counted before the bridge stopped resolving, or by a protected method, still shows. */-->
+            <th:block th:if="${b.available() and (!switchedOff or b.counted())}">
                 <p class="bs-attention" th:if="${b.attention()}" role="alert">
                     <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
                     <strong th:text="#{admin.bridge.status.attention(${b.invalid()}, ${b.failed()})}">Rule breaks and failures.</strong>
@@ -208,9 +220,10 @@
                 </section>
             </th:block>
         </div>
+        </div>
     </main>
 </div>
 <div th:insert="~{contexa/fragments/footer :: footer}" class="mt-auto"></div>
-<script th:src="@{/contexa/js/admin/zero-trust/bridge-status.js?v=20261126-b4}"></script>
+<script th:src="@{/contexa/js/admin/zero-trust/bridge-status.js?v=20261230-c1}"></script>
 </body>
 </html>

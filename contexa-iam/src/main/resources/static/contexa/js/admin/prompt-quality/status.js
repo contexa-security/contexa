@@ -2,9 +2,9 @@
  * Prompt quality assurance: the state of quality. How right the prompt in use is and what there
  * is to check, from PromptQualityStatus: the band (the period of operation, the version in use and since when, the
  * conditions of the last measurement), one sentence, the four key numbers of the last measurement, what there is to
- * check as a work queue, the version in use as a state board, the other metrics as range bars and the operation as
- * paired bars before and after the version changed. Each area has a visual form of its own (data-form). The quality
- * report is exported from the head. Load after console-common.js and pqa-parts.js.
+ * check as a work queue, the version in use as a state board with the way to every metric of its measurement, and the
+ * operation as paired bars before and after the version changed. Each area has a visual form of its own (data-form). The
+ * quality report is exported from the head. Load after console-common.js and pqa-parts.js.
  */
 (function (global) {
     'use strict';
@@ -23,10 +23,9 @@
     const content = document.getElementById('zt-content');
     const band = document.getElementById('zt-band');
 
-    /** The four key numbers, their tone and icon, and the seven others of the last measurement. */
+    /** The four key numbers of the last measurement, their tone and icon. */
     const HEADLINE = [['MISS', 'red', 'fa-eye-slash'], ['FALSE_STOP', 'amber', 'fa-ban'],
         ['ACTION_HIT', 'indigo', 'fa-bullseye'], ['CITATION_ACCURACY', 'teal', 'fa-quote-right']];
-    const MORE = ['FRICTION', 'OVER_BLOCK', 'DEFERRAL', 'CONSISTENCY', 'REASK', 'MODEL_LESS'];
     /** The rates the scheduled measurement compares, in the order a worse one is named (the gate's). */
     const GATED = ['MISS', 'FALSE_STOP', 'OVER_BLOCK', 'FRICTION', 'DEFERRAL', 'CITATION_ACCURACY'];
     const ICONS = {MEASUREMENT_STALE: 'fa-history', MEASUREMENT_MISSING: 'fa-ruler', BASELINE_PENDING: 'fa-hourglass-half',
@@ -48,15 +47,10 @@
             ? m('range', ZT.percent(rate.lower, 1), ZT.percent(rate.upper, 1)) : '—';
     }
 
-    /** Why a rate has no value: a consistency needs two runs or more, another rate a case of its kind. */
-    function noneOf(key, measurement) {
-        return key === 'CONSISTENCY' && measurement.repeats < 2 ? m('metric.none.ONE_RUN') : m('metric.none.NO_CASES');
-    }
-
     /** The line under a key number: its counts and its 95% range (only the upper bound when nothing was counted). */
-    function ratioSub(key, rate, measurement) {
+    function ratioSub(rate) {
         if (!rate || !rate.trials) {
-            return noneOf(key, measurement);
+            return m('metric.none.NO_CASES');
         }
         return rate.events === 0 && rate.upper != null ? m('kpi.upperSub', countsOf(rate), ZT.percent(rate.upper, 1))
             : m('kpi.rangeSub', countsOf(rate), rangeOf(rate));
@@ -69,6 +63,10 @@
 
     // ----- the band, the sentence and the key numbers -----
 
+    /** A bundle by the first letters of its version and a setting by its model; the whole of each is a tooltip. */
+    const shortBundle = version => version == null ? null : String(version).slice(0, 8);
+    const modelsOf = setting => (/models=([^;]*)/.exec(setting || '') || [])[1] || setting;
+
     function drawBand(status) {
         const operation = status.operation;
         const since = operation ? operation.changedAt || operation.firstSeen : null;
@@ -77,9 +75,10 @@
             el('span', {class: 'status-badge zt-mode', 'data-mode': status.version ? 'ENFORCE' : 'DISABLED',
                 text: status.version ? (since ? m('band.used', status.version, ZT.day(since))
                     : m('band.usedNoSince', status.version)) : m('band.noVersion')}),
-            el('span', {text: measurement ? m('band.measure', ZT.shortTime(measurement.finishedAt),
-                measurement.caseSetVersion, measurement.modelSetting, ZT.count(measurement.repeats))
-                : m('band.noMeasure')}),
+            el('span', {title: measurement ? measurement.caseSetVersion + ' · ' + measurement.modelSetting : null,
+                text: measurement ? m('band.measure', ZT.shortTime(measurement.finishedAt),
+                    shortBundle(measurement.caseSetVersion), modelsOf(measurement.modelSetting),
+                    ZT.count(measurement.repeats)) : m('band.noMeasure')}),
             ZT.info(m('band.note')));
     }
 
@@ -108,7 +107,7 @@
     function keyNumbers(measurement) {
         const rates = measurement.firstAnswer.rates;
         return P.grid(...HEADLINE.map(([key, tone, icon]) => P.span(ZT.kpi({tone, icon, label: m('metric.' + key),
-            value: percentOf(rates[key]), sub: ratioSub(key, rates[key], measurement),
+            value: percentOf(rates[key]), sub: ratioSub(rates[key]),
             title: definitionOf(key, rates[key])}), 3)));
     }
 
@@ -155,6 +154,9 @@
         }
         if (item.kind === 'MEASUREMENT_STALE' && figures.measuring) {
             return m('todo.MEASUREMENT_STALE.measuring', version);
+        }
+        if (item.kind === 'CASES_PENDING' && figures.twoPerson === false) {
+            return m('todo.CASES_PENDING.rule.single');
         }
         return m('todo.' + item.kind + '.rule', version);
     }
@@ -232,50 +234,16 @@
             chipRow(m('board.version'), status.version ? 'GOOD' : null, status.version || m('board.none')),
             chipRow(m('board.measured'), !measurement ? null : measurement.fresh ? 'GOOD' : 'WARN',
                 !measurement ? m('board.none') : measurement.fresh ? m('board.fresh') : m('board.stale'), stale),
-            valueRow(m('board.bundle'), measurement ? measurement.caseSetVersion : null),
-            valueRow(m('board.model'), measurement ? measurement.modelSetting : null, stale),
+            valueRow(m('board.bundle'), measurement ? shortBundle(measurement.caseSetVersion) : null,
+                measurement ? measurement.caseSetVersion : null),
+            valueRow(m('board.model'), measurement ? modelsOf(measurement.modelSetting) : null,
+                [stale, measurement ? measurement.modelSetting : null].filter(Boolean).join(' · ')),
             valueRow(m('board.repeats'), measurement ? m('board.times', ZT.count(measurement.repeats)) : null,
                 m('board.repeatsTip')),
             valueRow(m('board.next'), status.nextScheduled ? ZT.time(status.nextScheduled) : m('board.off')))));
-        return P.foot(card, measurement ? P.link(P.scoped(paths.measure + '/' + measurement.id), m('link.run')) : null,
+        return P.foot(card, measurement ? P.link(P.scoped(paths.measure + '/' + measurement.id), m('link.metrics')) : null,
+            measurement ? P.link(P.scoped(paths.measure + '/' + measurement.id, {view: 'causes'}), m('link.causes')) : null,
             P.link(P.scoped(paths.versions), m('link.versions')));
-    }
-
-    // ----- the other metrics of the last measurement: range bars -----
-
-    function meterRow(key, rate, measurement) {
-        const name = m('metric.' + key);
-        return el('div', {class: 'zt-reason-row', title: definitionOf(key, rate), 'data-metric': key},
-            el('div', {class: 'zt-reason-head'}, el('span', {class: 'zt-reason-name', text: name}),
-                el('span', {class: 'zt-reason-value', text: rate && rate.trials ? m('meter', percentOf(rate),
-                    countsOf(rate)) : noneOf(key, measurement)})),
-            ZT.bar(rate && rate.trials ? rate.events / rate.trials : null, 1, {lower: rate ? rate.lower : null,
-                upper: rate ? rate.upper : null, label: name}),
-            el('span', {class: 'zt-muted', text: rate && rate.trials ? m('kpi.range', rangeOf(rate)) : '—'}));
-    }
-
-    function timeRow(score) {
-        const time = score.decisionMillis || {};
-        const tokens = score.answerTokens || {};
-        const name = m('metric.TIME');
-        return el('div', {class: 'zt-reason-row', title: m('metric.TIME.def'), 'data-metric': 'TIME'},
-            el('div', {class: 'zt-reason-head'}, el('span', {class: 'zt-reason-name', text: name}),
-                el('span', {class: 'zt-reason-value', text: time.median != null
-                    ? m('metric.timeBoth', ZT.seconds(time.median), ZT.seconds(time.ninetyFifth))
-                    : m('metric.none.NO_CASES')})),
-            ZT.bar(time.median, time.ninetyFifth || null, {color: C.MUTED, label: name}),
-            el('span', {class: 'zt-muted', text: time.median != null ? m('metric.timeP95', ZT.seconds(time.ninetyFifth),
-                ZT.count(tokens.ninetyFifth != null ? Math.round(tokens.ninetyFifth) : null)) : '—'}));
-    }
-
-    function measuredCard(measurement) {
-        const score = measurement.firstAnswer;
-        const card = ZT.card(m('measured.title'), m('measured.aside', ZT.count(score.answers)),
-            P.form('range-meters', el('div', {class: 'zt-reason-rows'},
-                ...MORE.map(key => meterRow(key, score.rates[key], measurement)), timeRow(score))));
-        P.foot(card, P.link(P.scoped(paths.measure + '/' + measurement.id), m('link.run')),
-            P.link(P.scoped(paths.measure + '/' + measurement.id, {view: 'causes'}), m('link.causes')));
-        return P.tipped(card, m('measured.tip'));
     }
 
     // ----- the operation before and after the version changed: paired bars -----
@@ -284,6 +252,12 @@
         const operation = status.operation;
         const period = ZT.t('zt.console.ui.period.' + (['day', 'week', 'month', 'quarter'].includes(ZT.query()
             .get('period')) ? ZT.query().get('period') : 'week'));
+        // The two periods are as long as the time since the change until that is as long as the period asked.
+        const minutes = operation ? Math.max(1, Math.round((new Date(operation.afterTo) - new Date(operation.afterFrom))
+            / 60000)) : 0;
+        const length = minutes < 60 ? m('ops.minutes', ZT.count(minutes))
+            : minutes < 2880 ? m('ops.hours', ZT.count(Math.floor(minutes / 60)))
+                : m('ops.days', ZT.count(Math.floor(minutes / 1440)));
         const rates = operation ? operation.rates || [] : [];
         const seen = rates.some(rate => rate.beforeTrials > 0 || rate.afterTrials > 0);
         const before = operation && operation.previousVersion ? operation.previousVersion : m('ops.noPrevious');
@@ -298,7 +272,7 @@
         el('span', {class: 'zt-reason-name', text: m('ops.' + rate.key)}),
         el('div', {class: 'zt-split'}, side(rate.beforeEvents, rate.beforeTrials, before, C.MUTED),
             side(rate.afterEvents, rate.afterTrials, after, C.ACCENT)));
-        const card = ZT.card(m('ops.title'), seen ? (operation.previousVersion ? m('ops.aside', before, after, period)
+        const card = ZT.card(m('ops.title'), seen ? (operation.previousVersion ? m('ops.aside', before, after, length)
             : m('ops.asideOne', after, period)) : null,
         seen ? P.form('paired-bars', el('div', {class: 'flex flex-col gap-4'}, rates.map(pair)))
             : P.form('empty-state', P.emptyState(m('ops.empty'), 'fa-chart-bar')));
@@ -319,7 +293,7 @@
         }
         content.replaceChildren(summary(status), keyNumbers(status.measurement),
             P.grid(P.span(todoCard(status), 8), P.span(boardCard(status), 4)),
-            P.grid(P.span(measuredCard(status.measurement), 6), P.span(opsCard(status), 6)));
+            P.grid(P.span(opsCard(status), 12)));
     }
 
     async function draw() {

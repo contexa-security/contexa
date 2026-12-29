@@ -83,8 +83,14 @@ final class ZeroTrustDeviationWords {
             case "RESOURCE_CLASS" -> word("zt.console.ui.decisions.resourceClass.", value);
             case "SIZE" -> items(value);
             case "RATE" -> rate(value);
+            case "TARGET" -> target(value);
             default -> value;
         };
+    }
+
+    /** A target the comparison names by the path variables that hold it ({@code projectKey}), never by their values. */
+    private String target(String value) {
+        return value.isBlank() || value.indexOf('=') >= 0 ? value : message(V + "target", value);
     }
 
     /**

@@ -68,12 +68,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -768,6 +774,84 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
+     * The store of SHADOW that does not answer neither keeps the evaluation from being saved nor lets the screen say the
+     * block is gone, and once decisions are enforced what SHADOW remembers holds nobody back.
+     */
+    @Test
+    @DisplayName("An evaluation says when the block it found wrong could not be lifted")
+    void anEvaluationSaysWhenTheBlockItFoundWrongCouldNotBeLifted() {
+        InMemoryZeroTrustActionRepository store = spy(new InMemoryZeroTrustActionRepository());
+        AtomicBoolean enforcing = new AtomicBoolean();
+        ShadowDecisionMemory memory = new ShadowDecisionMemory(store, enforcing::get);
+        records.setShadowMemory(memory);
+        decision(Map.of("observation_id", "shadow-s1", "user_id", "s1", "final_action", "BLOCK",
+                "decision_boundary_mode", "SHADOW"), now.minus(Duration.ofHours(1)));
+        memory.remembers().writeFinalAction("s1", ZeroTrustAction.BLOCK, Map.of("requestId", "request-shadow-s1",
+                "observationId", "shadow-s1", "processingGeneration", "1"));
+        Evaluation wrong = new Evaluation(false, "OVERREACTION", null);
+
+        doNothing().when(store).removeAllUserData(anyString());
+        assertThat(records.evaluate("shadow-s1", wrong, "admin")).satisfies(saved -> {
+            assertThat(saved.blockStands()).as("the store kept the block").isTrue();
+            assertThat(saved.liftFailed()).isTrue();
+        });
+        doThrow(new IllegalStateException("the store does not answer")).when(store).readStoredActionOrThrow(anyString());
+        assertThat(records.evaluate("shadow-s1", wrong, "admin")).satisfies(saved -> {
+            assertThat(saved.liftFailed()).as("whether it stands is not known").isTrue();
+            assertThat(saved.kind()).isEqualTo("EVALUATED_INVALID");
+        });
+        assertThat(records.evaluate("shadow-s1", new Evaluation(true, null, null), "admin").liftFailed()).isFalse();
+        doCallRealMethod().when(store).readStoredActionOrThrow(anyString());
+
+        assertThat(records.detail("shadow-s1", Locale.ENGLISH).shadowBlockStands()).isTrue();
+        enforcing.set(true);
+        assertThat(records.detail("shadow-s1", Locale.ENGLISH).shadowBlockStands()).as("ENFORCE does not ask SHADOW")
+                .isFalse();
+    }
+
+    /** What nobody decided names no one who decided it, and the days without a decision do not thin the cost of a day. */
+    @Test
+    @DisplayName("An undecided request names no source, and a day's cost is of the days that used tokens")
+    void anUndecidedRequestNamesNoSourceAndADaysCostIsOfTheDaysThatUsedTokens() {
+        properties.getConsole().setPromptTokenPricePerMillion(1.0);
+        properties.getConsole().setOutputTokenPricePerMillion(2.0);
+
+        assertThat(records.detail("timeout-1", Locale.ENGLISH).source()).isNull();
+        assertThat(records.detail("block-1", Locale.ENGLISH).source()).isEqualTo("MODEL_LESS");
+        Double week = service.operations("week", null, null, null, Locale.ENGLISH).cost().costPerDay().value();
+        assertThat(week).isPositive();
+        assertThat(service.operations("month", null, null, null, Locale.ENGLISH).cost().costPerDay().value())
+                .as("the same one day of decisions").isEqualTo(week);
+    }
+
+    /** A block goes on stopping its user's requests with no decision of their own: they are told beside the blocks. */
+    @Test
+    @DisplayName("The impact tells the requests a block in force went on stopping")
+    void theImpactTellsTheRequestsABlockInForceWentOnStopping() {
+        Overview before = service.overview("week", null, null, null, Locale.ENGLISH);
+        ZeroTrustCoverageCounter counter = new ZeroTrustCoverageCounter(() -> jdbc, "node-2", Clock.fixed(
+                now.minus(Duration.ofHours(1)), ZoneId.systemDefault()));
+        for (int i = 0; i < 4; i++) {
+            counter.stoppedInForce(ZeroTrustAction.BLOCK);
+        }
+        counter.stoppedInForce(ZeroTrustAction.CHALLENGE);
+        counter.stoppedInForce(ZeroTrustAction.ALLOW);
+        counter.stoppedInForce(null);
+        counter.flush();
+
+        Impact impact = service.impact("week", null, null, null, Locale.ENGLISH);
+        Overview after = service.overview("week", null, null, null, Locale.ENGLISH);
+
+        assertThat(impact.cost().blocks().standing().value()).isEqualTo(4.0);
+        assertThat(impact.stopped().stopped()).as("no decision is added").isEqualTo(4);
+        assertThat(after.coverage().coverage().denominator()).as("no protected call either")
+                .isEqualTo(before.coverage().coverage().denominator());
+        assertThat(after.coverage().noDecision().value()).isEqualTo(before.coverage().noDecision().value());
+        assertThat(service.impact("week", null, null, "tenant-a", Locale.ENGLISH).cost().blocks().standing()
+                .noDataReason()).isEqualTo(ZeroTrustConsoleMetrics.TENANT_FILTERED);
+    }
+
+    /**
      * A breach is not the user's usual behaviour, nor is what the same session was allowed: each of them is taken back
      * once, a store that fails leaves them to be taken back again, and the allowance they left standing ends.
      */
@@ -848,7 +932,8 @@ class ZeroTrustConsolePostgresTest {
         assertThat(records.observationOfRequest("request-outage")).as("what applies now").isEqualTo("again-block");
         assertThat(again.action()).isEqualTo("BLOCK");
         assertThat(again.attempt()).isEqualTo("AGAIN");
-        assertThat(again.sameRequest()).extracting(other -> other.observationId()).containsExactly("failed-first");
+        assertThat(again.sameRequest()).as("every judgement of the request, the asking that failed too")
+                .extracting(other -> other.observationId()).containsExactly("failed-first", "again-in-vain");
     }
 
     /** SHADOW stops nothing: its decisions are never added to those that did stop a request, and are said beside them. */

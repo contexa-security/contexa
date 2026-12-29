@@ -3,8 +3,8 @@
  * dashboard draws: four key cards (the verdict of the SHADOW trial, the criteria met, what enforcing would have
  * stopped and the accounts it would have blocked), then the verdict in words beside the criteria's ring, each criterion
  * against its recommended bound, the days of the trial beside the burden it would have put on the users, and the mode
- * history. The bounds are recommendations, not guarantees; the mode is changed in the system settings, not here. A
- * caption is a tooltip.
+ * history. The bounds are recommendations, not guarantees; the operator who read them changes the mode here, asked first
+ * as the system settings ask (mode-confirm.js). A caption is a tooltip.
  */
 (function (ZT) {
     'use strict';
@@ -26,10 +26,6 @@
     function known(key, fallback) {
         const text = t(key);
         return text === key ? fallback : text;
-    }
-
-    function muted(text) {
-        return el('div', {class: 'zt-muted', text});
     }
 
     function grid(...cards) {
@@ -148,7 +144,7 @@
         const insufficient = weighed.filter(criterion => criterion.status === 'INSUFFICIENT').length;
         const would = adoption.wouldHave || {};
         return ZT.kpiRow(
-            ZT.kpi({tone: VERDICT_TONES[verdict] || 'indigo', icon: 'fa-flag-checkered', label: t(P + 'verdict.title'),
+            ZT.kpi({tone: VERDICT_TONES[verdict] || 'indigo', icon: 'fa-flag-checkered', label: t(P + 'kpi.verdict'),
                 value: t('zt.console.ui.status.' + verdict), sub: observation(adoption),
                 title: t(P + 'verdict.recommendation')}),
             ZT.kpi({tone: 'indigo', icon: 'fa-tasks', label: t(P + 'gauge.title'),
@@ -157,7 +153,8 @@
             ZT.kpi({tone: 'purple', icon: 'fa-hand-paper', label: t(P + 'kpi.stopped'),
                 value: would.stopped == null ? null : ZT.count(would.stopped + followed(would)),
                 sub: t(P + 'kpi.stoppedSub', ZT.count(would.stopped || 0), ZT.metricText(would.followed || {})),
-                title: t(P + 'kpi.stoppedDefinition')}),
+                title: t(P + 'kpi.stoppedDefinition') + ' ' + t(P + 'wouldHave.followed') + ': '
+                    + t(P + 'wouldHave.followedDefinition'), href: trialUrl(adoption, 'STOPPED')}),
             ZT.kpi({tone: 'red', icon: 'fa-user-lock', label: t(P + 'wouldHave.blockedAccounts'),
                 value: would.blockedAccounts == null ? null : ZT.count(would.blockedAccounts),
                 sub: t(P + 'links.shadowBlocks', ZT.count(would.blocks || 0)), href: trialUrl(adoption, 'BLOCK'),
@@ -169,7 +166,7 @@
         return would.followed && would.followed.value != null ? would.followed.value : 0;
     }
 
-    // ----- the verdict and the gauge of the criteria -----
+    // ----- the verdict and the change of the mode -----
 
     function observation(adoption) {
         if (!adoption.observedSince) {
@@ -182,43 +179,71 @@
             : t(P + 'observing', ZT.count(adoption.observedDays), ZT.day(adoption.observedSince));
     }
 
-    function gaugeCard(weighed) {
-        const met = weighed.filter(criterion => criterion.status === 'MET').length;
-        let body;
-        if (weighed.length) {
-            body = [ZT.legend(['MET', 'UNMET', 'INSUFFICIENT'].map(status => ({
-                label: t('zt.console.ui.status.' + status), color: statusColor(status)}))),
-                el('div', {class: 'zt-chart zt-chart-m'}, ZT.gauge(weighed.map(criterion => ({status: criterion.status})),
-                    t(P + 'gauge.centre', met, weighed.length), t(P + 'gauge.caption')))];
-        } else {
-            body = [ZT.empty('NO_DECISIONS')];
+    /** The record of a change is written behind the answer: the screen is drawn again once the history holds it. */
+    async function recorded(target) {
+        for (let tries = 0; tries < 5; tries += 1) {
+            const history = (await ZT.load('/adoption')).modeHistory || [];
+            if (history.length && history[0].to === target) {
+                return;
+            }
+            await new Promise(done => window.setTimeout(done, 400));
         }
-        return ZT.card(t(P + 'gauge.title'), t(P + 'gauge.aside', ZT.count(met), ZT.count(weighed.length)), ...body);
     }
 
-    function verdictCard(adoption, criteria) {
-        const names = status => criteria.filter(criterion => criterion.status === status)
-            .map(criterion => view(criterion, adoption).name);
-        const unmet = names('UNMET');
-        const insufficient = names('INSUFFICIENT');
+    function changeMode(adoption, target, button) {
+        // The mode applies to every tenant: the figures of one tenant are not what the change is weighed by.
+        window.ContexaModeConfirm.open({from: adoption.header.mode, to: target, focus: button,
+            adoption: adoption.header.tenant ? null : adoption,
+            save: async reason => {
+                const data = document.getElementById('zt-console').dataset;
+                const response = await fetch(SETTINGS + '/mode', {method: 'POST', credentials: 'same-origin',
+                    headers: {'Content-Type': 'application/json', Accept: 'application/json',
+                        [data.csrfHeader || 'X-CSRF-TOKEN']: data.csrfToken || ''},
+                    body: JSON.stringify({mode: target, reason})});
+                const answer = await response.json().catch(() => null);
+                if (!response.ok) {
+                    throw new Error(answer && answer.message ? answer.message : window.ContexaModeConfirm.failed());
+                }
+                await recorded(target);
+                await redraw();
+                window.showToast(t(P + 'switch.done.' + target), 'success');
+            }});
+    }
+
+    /** The verdict in words; what is not met is told apart from what has too little data to weigh. */
+    function verdictText(adoption, verdict) {
+        if (verdict !== 'CONDITIONS_UNMET') {
+            return t(P + 'verdict.' + verdict);
+        }
+        const [unmet, insufficient] = ['UNMET', 'INSUFFICIENT'].map(status =>
+            (adoption.criteria || []).filter(criterion => criterion.status === status).length);
+        return unmet && insufficient ? t(P + 'verdict.CONDITIONS_UNMET.both', ZT.count(unmet), ZT.count(insufficient))
+            : unmet ? t(P + 'verdict.CONDITIONS_UNMET', ZT.count(unmet))
+                : t(P + 'verdict.CONDITIONS_UNMET.insufficient', ZT.count(insufficient));
+    }
+
+    /** What the trial says of the change, and the change itself: from SHADOW to ENFORCE, from any other mode to SHADOW. */
+    function verdictPart(adoption) {
         const verdict = adoption.verdict || 'DATA_INSUFFICIENT';
-        const card = ZT.card(t(P + 'verdict.title'), observation(adoption),
-            el('div', {class: 'zt-verdict'}, el('div', {class: 'zt-toolbar'}, ZT.statusChip(verdict)),
-                el('p', {text: t(P + 'verdict.' + verdict, ZT.count(adoption.unmet))})),
-            unmet.length ? el('div', {text: t(P + 'verdict.unmetList', unmet.join(' · '))}) : null,
-            insufficient.length ? el('div', {text: t(P + 'verdict.insufficientList', insufficient.join(' · '))}) : null,
+        const target = adoption.header && adoption.header.mode === 'SHADOW' ? 'ENFORCE' : 'SHADOW';
+        const change = el('button', {type: 'button', 'data-zt': 'mode-switch',
+            class: target === 'ENFORCE' ? 'modern-btn-primary' : 'modern-btn-secondary'},
+        el('i', {class: 'fas fa-exchange-alt', 'aria-hidden': 'true'}), t(P + 'switch.' + target));
+        change.addEventListener('click', () => changeMode(adoption, target, change));
+        return [el('div', {class: 'zt-verdict-line'}, el('div', {class: 'zt-verdict-line-text'}, ZT.statusChip(verdict),
+                el('p', {text: verdictText(adoption, verdict)})),
+            el('div', {class: 'zt-verdict-line-act'}, change)),
             // The trial counts from the change of the prompt version or the model
             adoption.versionChange ? el('div', {class: 'zt-warning', text: t(P + 'verdict.versionChange',
-                ZT.time(adoption.versionChange.since), ZT.count(adoption.versionChange.earlierDecisions))}) : null);
-        card.append(foot(link(PAGES + '/decisions?view=review', t(P + 'links.review')),
-            link(SETTINGS, t(P + 'links.switchMode'))));
-        return ZT.withTip(card, t(P + 'verdict.recommendation'));
+                ZT.time(adoption.versionChange.since), ZT.count(adoption.versionChange.earlierDecisions))}) : null];
     }
 
     // ----- the criteria against their recommended bounds -----
 
     function criteriaCard(adoption) {
-        const criteria = adoption.criteria || [];
+        const order = ['UNMET', 'INSUFFICIENT', 'MET', 'INFO'];
+        // What is left to do first, in the order of the server among the same status
+        const criteria = (adoption.criteria || []).slice().sort((one, other) => order.indexOf(one.status) - order.indexOf(other.status));
         const table = el('div', {class: 'zt-criteria'});
         ['name', 'bar', 'current', 'status'].forEach(key => table.append(el('span', {class: 'zt-muted'
             + (key === 'current' ? ' zt-num' : ''), text: t(P + 'criteria.head.' + key)})));
@@ -229,16 +254,17 @@
             table.append(
                 el('span', {title: reason ? shown.name + ' · ' + reason : shown.name}, el('div', {}, shown.name,
                     criterion.status === 'UNMET' || criterion.status === 'INSUFFICIENT' ? criterionLink(criterion) : null),
-                    el('div', {class: 'zt-muted', text: t(P + 'criteria.recommended', shown.bound), title: shown.bound})),
+                    el('div', {class: 'zt-muted', text: criterion.status === 'INFO' ? shown.bound
+                        : t(P + 'criteria.recommended', shown.bound), title: shown.bound})),
                 el('span', {}, ZT.bar(shown.bar.value, shown.bar.max, {mark: shown.bar.mark,
                     color: statusColor(criterion.status), label: shown.name + ' ' + shown.text + ' / ' + shown.bound})),
                 el('span', {class: 'zt-num', text: shown.text, title: shown.text}),
                 el('span', {}, ZT.statusChip(criterion.status)));
         });
-        const card = ZT.card(t(P + 'criteria.title'), t(P + 'criteria.aside'),
+        const card = ZT.card(t(P + 'verdict.title'), observation(adoption), ...verdictPart(adoption),
             criteria.length ? table : ZT.empty('NO_DECISIONS'));
-        card.append(foot(link(SETTINGS, t(P + 'links.bounds'))));
-        return ZT.withTip(card, t(P + 'criteria.note'));
+        card.append(foot(link(PAGES + '/decisions?view=review', t(P + 'links.review')), link(SETTINGS, t(P + 'links.bounds'))));
+        return ZT.withTip(card, t(P + 'verdict.recommendation') + ' ' + t(P + 'criteria.note'));
     }
 
     /** The "›" of an unmet criterion, to the screen that explains it (none for the observation itself). */
@@ -306,11 +332,7 @@
             title: t(P + 'wouldHave.' + key + 'Definition')});
         const median = would.burdenMedianPerWeek || {};
         const top = would.burdenP95PerWeek || {};
-        return ZT.card(t(P + 'wouldHave.title'), t(P + 'wouldHave.aside'), ZT.valueRows([
-            Object.assign(count('stopped', would.stopped), {href: trialUrl(adoption, 'STOPPED')}),
-            {label: t(P + 'wouldHave.followed'), value: ZT.metricText(would.followed || {}),
-                title: t(P + 'wouldHave.followedDefinition')}, count('users', would.users),
-            Object.assign(count('blockedAccounts', would.blockedAccounts), {href: trialUrl(adoption, 'BLOCK')}),
+        return ZT.card(t(P + 'wouldHave.title'), t(P + 'wouldHave.aside'), ZT.valueRows([count('users', would.users),
             {label: median.label || '', value: ZT.metricText(median), title: median.description || null},
             {label: top.label || t(P + 'wouldHave.burdenP95', ''), value: ZT.metricText(top),
                 title: top.description || null}]));
@@ -366,7 +388,6 @@
         const windows = adoption.pastWindows || [];
         content.append(
             keyCards(adoption, weighed),
-            grid(span(verdictCard(adoption, criteria), 8), span(gaugeCard(weighed), 4)),
             criteriaCard(adoption),
             grid(span(trendCard(adoption), 8), span(wouldHaveCard(adoption), 4)),
             historyCard(adoption));
@@ -375,5 +396,5 @@
         }
     }
 
-    ZT.start('/adoption', render);
+    const redraw = ZT.start('/adoption', render);
 })(window.ZT);

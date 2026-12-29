@@ -192,7 +192,7 @@ class ZeroTrustConsoleControllerTest {
     @Test
     void anEvaluationIsSavedAndAnInvalidOneIsABadRequest() throws Exception {
         when(records.evaluate(eq("obs-1"), any(), eq("admin")))
-                .thenReturn(new EvaluationSaved("outcome-1", "obs-1", "EVALUATED_VALID", false, true));
+                .thenReturn(new EvaluationSaved("outcome-1", "obs-1", "EVALUATED_VALID", false, true, false));
         when(records.evaluate(eq("obs-2"), any(), eq("admin"))).thenThrow(new IllegalArgumentException("no verdict"));
 
         mvc.perform(post("/contexa/admin/api/zero-trust/decisions/obs-1/evaluation").principal(admin)

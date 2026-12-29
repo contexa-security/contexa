@@ -83,6 +83,12 @@
         return node;
     }
 
+    /** A protected method by its class and its name, without the package every one of them starts with. */
+    function shortResource(resource) {
+        const method = resource ? resource.indexOf('#') : -1;
+        return method < 0 ? resource : resource.slice(resource.lastIndexOf('.', method) + 1);
+    }
+
     // ----- numbers -----
 
     const integer = new Intl.NumberFormat(locale);
@@ -256,9 +262,26 @@
         return {ok: response.ok, status: response.status, body: text ? JSON.parse(text) : null};
     }
 
+    /** The day of a moment in the reader's time zone (yyyy-MM-dd), or null when it is no moment. */
+    function localDay(value) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) {
+            return null;
+        }
+        const pad = number => String(number).padStart(2, '0');
+        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+    }
+
     /** The day of a period bound in the address: a day, or the day of a moment a screen's link named. */
     function dayOf(value) {
-        return value ? String(value).slice(0, 10) : '';
+        const text = value ? String(value) : '';
+        return text.length > 10 ? localDay(text) || '' : text;
+    }
+
+    /** Whether the chosen days are a period; days that end before they start are answered with what is wrong. */
+    function daysHold(from, to) {
+        to.setCustomValidity(from.value && to.value && to.value < from.value ? t('zt.console.ui.period.reversed') : '');
+        return from.reportValidity() && to.reportValidity();
     }
 
     /** The period buttons: the chosen period is kept in the address. */
@@ -288,7 +311,7 @@
         });
         // A custom period: the days an operator chooses, kept in the address (period=custom, from, to).
         const custom = current === 'custom';
-        const today = new Date().toISOString().slice(0, 10);
+        const today = localDay(Date.now());
         const from = el('input', {type: 'date', class: 'modern-input', max: today, required: true,
             'aria-label': t('zt.console.ui.period.from'), value: custom ? dayOf(query().get('from')) : ''});
         const to = el('input', {type: 'date', class: 'modern-input', max: today,
@@ -303,8 +326,7 @@
             from.focus();
         });
         apply.addEventListener('click', () => {
-            if (!from.value || (to.value && to.value < from.value)) {
-                from.reportValidity();
+            if (!daysHold(from, to)) {
                 return;
             }
             pick(choose, params => {
@@ -573,31 +595,6 @@
         return node;
     }
 
-    /** A donut of criteria: one arc per criterion, its colour by its status; computed from the count. */
-    function gauge(items, centre, caption) {
-        const size = 200;
-        const radius = 80;
-        const circumference = 2 * Math.PI * radius;
-        const gap = items.length > 1 ? 6 : 0;
-        const arc = items.length ? circumference / items.length - gap : circumference;
-        const node = svg('svg', {viewBox: '0 0 ' + size + ' ' + size, width: '100%', height: '100%', role: 'img',
-            'aria-label': caption + ' ' + centre});
-        node.append(svg('circle', {cx: 100, cy: 100, r: radius, fill: 'none', stroke: COLORS.TRACK, 'stroke-width': 20}));
-        items.forEach((item, index) => {
-            node.append(svg('circle', {cx: 100, cy: 100, r: radius, fill: 'none', 'stroke-width': 20,
-                stroke: item.status === 'MET' ? COLORS.GOOD : item.status === 'UNMET' ? COLORS.BAD : COLORS.WARN,
-                'stroke-dasharray': arc + ' ' + circumference, 'stroke-dashoffset': -(index * (arc + gap)),
-                transform: 'rotate(-90 100 100)'}));
-        });
-        const value = svg('text', {x: 100, y: 98, 'text-anchor': 'middle', fill: COLORS.TEXT, 'font-size': 32,
-            'font-weight': 700});
-        value.textContent = centre;
-        const label = svg('text', {x: 100, y: 124, 'text-anchor': 'middle', fill: COLORS.MUTED, 'font-size': 13});
-        label.textContent = caption;
-        node.append(value, label);
-        return node;
-    }
-
     /**
      * A small trend line of a series, its points in the box from the series' own range; a missing day breaks the
      * line instead of drawing a 0.
@@ -825,8 +822,8 @@
     global.ZT = {
         otherModes,
         t, el, svg, count, shortCount, percent, seconds, time, shortTime, day, metric, ranged, metricText, reason, load, post, apiUrl, query,
-        header, title, card, empty, chip, statusChip, rows, chart, legend, bar, stacked, gauge, sparkline, funnel, heatmap,
-        waterfall, failed, start, titleCut, COLORS, SERIES
+        header, title, card, empty, chip, statusChip, rows, chart, legend, bar, stacked, sparkline, funnel, heatmap,
+        waterfall, failed, start, titleCut, shortResource, localDay, daysHold, COLORS, SERIES
     };
 })(window);
 /*
@@ -1088,7 +1085,8 @@
 
     /**
      * A key card. options: tone (indigo, purple, teal, green, amber, red), icon (a Font Awesome name), label, value
-     * (its text), sub (the line under it), title (the definition, a tooltip), href, trend (daily values for the line).
+     * (its text), change (how the value moved, beside it), sub (the line under it), title (the definition, a tooltip),
+     * href, trend (daily values for the line).
      */
     function kpi(options) {
         const card = el(options.href ? 'a' : 'div', {class: 'zt-kpi', 'data-tone': options.tone || 'indigo',
@@ -1096,7 +1094,8 @@
             el('div', {class: 'zt-kpi-head'}, el('span', {class: 'zt-kpi-label'}, options.label || '',
                 options.title ? [' ', info(options.title)] : null),
                 el('i', {class: 'fas ' + (options.icon || 'fa-chart-line'), 'aria-hidden': 'true'})),
-            el('div', {class: 'zt-kpi-value', text: options.value == null ? '—' : options.value}),
+            el('div', {class: 'zt-kpi-value'}, options.value == null ? '—' : options.value,
+                options.change ? [' ', el('span', {class: 'zt-kpi-change', text: options.change})] : null),
             el('div', {class: 'zt-kpi-sub', text: options.sub || ''}));
         const trend = options.trend || [];
         if (trend.filter(point => point != null).length >= 2) {
@@ -1152,22 +1151,54 @@
         return el('div', {class: 'zt-result'}, ring, valueRows(parts.map(rowOf)));
     }
 
-    /** A card whose views switch with a tab bar; the first view shows first. */
+    // The view opened on each tabbed card, by the card's title: a screen drawn again opens where it was
+    const openedViews = new Map();
+
+    /** A card whose views switch with a tab bar; the first view shows first, or the one opened before. */
     function tabbedCard(title, aside, views) {
+        const first = Math.max(0, views.findIndex(view => view.label === openedViews.get(title)));
         const bar = el('div', {class: 'zt-tabs', role: 'tablist'});
         const holder = el('div', {class: 'zt-card-body'});
         const buttons = views.map((view, index) => {
-            const button = el('button', {type: 'button', role: 'tab', 'aria-selected': String(index === 0),
+            const button = el('button', {type: 'button', role: 'tab', 'aria-selected': String(index === first),
                 text: view.label});
             button.addEventListener('click', () => {
+                openedViews.set(title, view.label);
                 buttons.forEach(other => other.setAttribute('aria-selected', String(other === button)));
                 holder.replaceChildren(view.node);
             });
             bar.append(button);
             return button;
         });
-        holder.append(views.length ? views[0].node : ZT.empty('NO_DECISIONS'));
+        holder.append(views.length ? views[first].node : ZT.empty('NO_DECISIONS'));
         return ZT.card(title, aside, bar, holder);
+    }
+
+    /**
+     * What a card shows as a view of a tabbed card: the card's frame and title give way to the tab, and what its head
+     * said beside the title (a note, the definition) stays over the view.
+     */
+    function paneOf(node) {
+        if (!node.classList || !node.classList.contains('zt-card')) {
+            return node;
+        }
+        const pane = el('div', {class: 'zt-pane'});
+        const head = node.querySelector('.zt-card-head');
+        if (head) {
+            const said = Array.from(head.querySelectorAll('.zt-aside, .zt-band-info')).filter(part =>
+                part.childNodes.length);
+            if (said.length) {
+                pane.append(el('div', {class: 'zt-muted zt-pane-head'}, said));
+            }
+            head.remove();
+        }
+        pane.append(...node.childNodes);
+        return pane;
+    }
+
+    /** Cards of one subject as the views of one card: views is [[label, card]]. */
+    function cardTabs(title, views) {
+        return tabbedCard(title, null, views.map(([label, card]) => ({label, node: paneOf(card)})));
     }
 
     /** A card's head aside with its definition as tooltip and an info mark. */
@@ -1183,5 +1214,5 @@
         return card;
     }
 
-    Object.assign(ZT, {kpi, kpiMetric, kpiRow, valueRows, subhead, donutBlock, tabbedCard, withTip, info});
+    Object.assign(ZT, {kpi, kpiMetric, kpiRow, valueRows, subhead, donutBlock, tabbedCard, cardTabs, withTip, info});
 })(window);

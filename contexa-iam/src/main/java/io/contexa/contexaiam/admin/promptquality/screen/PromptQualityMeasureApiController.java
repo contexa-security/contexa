@@ -110,11 +110,11 @@ public class PromptQualityMeasureApiController {
         return new Cancelled(screen.cancel(id, authentication.getName()));
     }
 
-    /** The latest finished measurement of the scope. */
+    /** The latest finished measurement of the scope; no content while there is none. */
     @GetMapping(API + "/run")
-    public RunView latest(@RequestParam(required = false) String scope, Authentication authentication) {
+    public ResponseEntity<RunView> latest(@RequestParam(required = false) String scope, Authentication authentication) {
         PromptQualityCaseApiController.requireAdmin(authentication);
-        return screen.run(scope, null).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return screen.run(scope, null).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping(API + "/{id:\\d+}")

@@ -349,6 +349,34 @@ class PromptVersionConsolePostgresTest {
                 "PROMPT_VERSION_CANARY_STOPPED v2.0", "PROMPT_VERSION_SHADOW_STOPPED v3.0");
     }
 
+    /** One version runs in one way at a time: the way it leaves is ended on record, with its settings cleared. */
+    @Test
+    void aVersionThatStartsToDecideOrToRunAnotherWayEndsTheWayItRanOnRecord() {
+        console.create(null, form(1, List.of(change("how-to-judge", "Weigh the duty roster first.")), List.of()), "admin");
+        assertThat(console.useCheck(null, PROMPT, 2).endsShadow()).isFalse();
+        console.startShadow(null, PROMPT, 2, 10, 300, "admin", null);
+        assertThat(console.useCheck(null, PROMPT, 2).endsShadow()).isTrue();
+
+        console.startCanary(null, PROMPT, 2, 25, null, null, "admin", null);
+        assertThat(audited).containsOnlyOnce("PROMPT_VERSION_SHADOW_STOPPED v2.0");
+        assertThat(settings()).containsEntry("shadow_sample_percent", null).containsEntry("shadow_daily_limit", null)
+                .containsEntry("canary_percent", 25);
+
+        console.startShadow(null, PROMPT, 2, 5, 100, "admin", null);
+        assertThat(audited).containsOnlyOnce("PROMPT_VERSION_CANARY_STOPPED v2.0");
+        assertThat(settings()).containsEntry("canary_percent", null).containsEntry("shadow_sample_percent", 5);
+
+        assertThat(console.use(null, PROMPT, 2, "admin", null).applied()).isTrue();
+        assertThat(audited).filteredOn("PROMPT_VERSION_SHADOW_STOPPED v2.0"::equals).hasSize(2);
+        assertThat(settings()).containsEntry("shadow_sample_percent", null).containsEntry("shadow_daily_limit", null);
+        assertThat(console.list(null, PROMPT, false).running().shadow()).isNull();
+    }
+
+    private static Map<String, Object> settings() {
+        return jdbc.queryForMap("select canary_percent, shadow_sample_percent, shadow_daily_limit from"
+                + " ctxa_prompt_governance_registry where prompt_version = 'v2.0'");
+    }
+
     @Test
     void theNewVersionScreenOpensTheEditablePartsAndCarriesChangesOntoANewerProductVersion() {
         console.create(null, form(1, List.of(change("how-to-judge", "Weigh the duty roster first."),

@@ -273,10 +273,11 @@ public final class PromptVersionConsoleDtos {
      * @param quality           the quality gate of the security decision; null for the other prompts and
      *                          without a gate
      * @param outsideGate       the version in use, when it decides without passing the gate; else null
+     * @param endsShadow        whether the version runs alongside the decisions now, which the move ends
      */
     public record UseCheck(String version, String current, boolean ready, List<String> blockers,
                            PromptVersionTrials.Trial latestTrial, List<String> productPolicyGaps, QualityCheck quality,
-                           OutsideGate outsideGate) {
+                           OutsideGate outsideGate, boolean endsShadow) {
     }
 
     /**
@@ -413,7 +414,7 @@ public final class PromptVersionConsoleDtos {
     // ----- advanced -----
 
     public record ScanRow(String node, String folder, Instant scannedAt, int documents, int registered,
-                          List<String> errors) {
+                          List<PromptVersionFolderScanner.Unregistered> errors) {
     }
 
     /** The document folder: its setting, whether it is read, the latest reads per node, and its latest version. */

@@ -324,7 +324,7 @@
                     el('p', {text: '— ' + t('pv.version.noDecisionsLine')})));
         }
         return ZT.card(t('pv.version.made'),
-            t('pv.version.madeAside', ZT.day(made.from), ZT.count(made.decisions)),
+            t('pv.version.madeAside', ZT.count(made.decisions)),
             PV.actionBar(made.actions, made.decisions));
     }
 

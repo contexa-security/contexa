@@ -29,6 +29,7 @@ import io.contexa.contexacore.autonomous.event.support.ZeroTrustSecurityEventCon
 import io.contexa.contexacore.autonomous.store.InMemorySecurityContextDataStore;
 import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
 import io.contexa.contexacore.autonomous.tiered.SecurityDecision;
+import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -140,6 +141,19 @@ class UnanalysedRequestRecorderTest {
 
         verify(learning, never()).learnVerifiedResend(any(), any(), any());
         assertThat(store.getRecentWorkProfileObservations(null, "alice", 10)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A request a filter stopped is counted by the action in force, and one without a user is not")
+    void aRequestAFilterStoppedIsCountedByTheActionInForce() {
+        ZeroTrustCoverageCounter counter = mock(ZeroTrustCoverageCounter.class);
+        unanalysed.setCoverageCounter(counter);
+
+        unanalysed.recordRequest(ALICE, ZeroTrustAction.BLOCK);
+        unanalysed.recordRequest(null, ZeroTrustAction.BLOCK);
+
+        verify(counter).stoppedInForce(ZeroTrustAction.BLOCK);
+        verifyNoMoreInteractions(counter);
     }
 
     @Test

@@ -180,10 +180,13 @@
         }
         const cancel = open && view.writable ? PV.button(t('pv.trial.cancel'), 'fa-stop', async () => {
             const answer = await PV.confirm({title: t('pv.trial.cancelTitle'), rows: [[t('pv.trial.progress'),
-                ZT.count(done) + ' / ' + ZT.count(total)]], confirmLabel: t('pv.trial.cancel'), icon: 'fa-stop'});
+                ZT.count(done) + ' / ' + ZT.count(total)]], confirmLabel: t('pv.trial.cancelGo'),
+            cancelLabel: t('pv.confirm.close'), icon: 'fa-stop'});
             if (answer) {
                 const result = await PV.send('/trials/' + trial.id + '/cancel', {});
-                if (!result.ok) {
+                if (result.ok) {
+                    PV.notice('good', t('pv.trial.cancelled'), []);
+                } else {
                     PV.notice('bad', t('pv.trial.cancelFailed'), PV.refusedLines(result));
                 }
                 drawTrial();

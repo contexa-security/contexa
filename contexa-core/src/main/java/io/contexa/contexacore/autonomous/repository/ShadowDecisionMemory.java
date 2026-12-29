@@ -28,10 +28,17 @@ public final class ShadowDecisionMemory {
 
     private final ZeroTrustActionRepository remembers;
     private final ZeroTrustActionRepository answers;
+    private final BooleanSupplier enforcing;
 
     public ShadowDecisionMemory(ZeroTrustActionRepository repository, BooleanSupplier enforcing) {
         this.remembers = ShadowAwareActionRepository.always(repository);
         this.answers = ShadowAwareActionRepository.whenNotEnforcing(repository, enforcing);
+        this.enforcing = enforcing;
+    }
+
+    /** Whether what SHADOW remembers decides who is analysed now; while decisions are enforced it is not asked. */
+    public boolean observing() {
+        return !enforcing.getAsBoolean();
     }
 
     /** Where the enforcement handler writes a decision of SHADOW, and where the data of a deleted account is removed. */

@@ -509,6 +509,66 @@ class SystemSettingsServiceTest {
             assertThat(row.getSecurityZeroTrustMode()).as("back to the mode in effect").isEqualTo("ENFORCE");
         }
 
+        @ParameterizedTest
+        @NullSource
+        @ValueSource(strings = {"", "   "})
+        @DisplayName("A form that names no mode keeps the stored one")
+        void aFormWithoutAModeKeepsTheStoredOne(String submitted) {
+            running(SecurityZeroTrustProperties.EnforcementMode.ENFORCE);
+            SystemSettings row = aRowWithMode("ENFORCE");
+            SystemSettingsForm form = validForm();
+            form.setSecurityZeroTrustMode(submitted);
+
+            assertThat(service.updateSettings(form)).isEmpty();
+            assertThat(row.getSecurityZeroTrustMode()).as("the default SHADOW would end the enforcement unasked").isEqualTo("ENFORCE");
+        }
+
+        /** An instance that has not read the stored mode yet runs another one: the form shows the stored mode. */
+        @Test
+        @DisplayName("A save of another setting on an instance that lags behind is no change of the mode")
+        void aSaveOnALaggingInstanceIsNoChangeOfTheMode() {
+            running(SecurityZeroTrustProperties.EnforcementMode.ENFORCE);
+            SystemSettings row = aRowWithMode("SHADOW");
+            SystemSettingsForm form = validForm();
+            form.setSecurityZeroTrustMode("SHADOW");
+
+            assertThat(service.updateSettings(form)).as("asks for no reason and tells of no change").isEmpty();
+            assertThat(row.getSecurityZeroTrustMode()).isEqualTo("SHADOW");
+
+            form.setSecurityZeroTrustMode("ENFORCE");
+            assertThatThrownBy(() -> service.updateSettings(form)).as("the mode it lags with is a change of the stored one")
+                    .isInstanceOf(SystemSettingsService.SettingRefusedException.class);
+            form.setModeChangeReason(" trial over ");
+            assertThat(service.updateSettings(form)).contains(new SystemSettingsService.ModeChange(
+                    SecurityZeroTrustProperties.EnforcementMode.SHADOW,
+                    SecurityZeroTrustProperties.EnforcementMode.ENFORCE, "trial over"));
+        }
+
+        @Test
+        @DisplayName("The adoption screen moves between SHADOW and ENFORCE with a reason, and never turns the decisions off")
+        void changesTheModeAlone() {
+            running(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
+            SystemSettings row = aRowWithMode(null);
+            row.setMvcResourceScannerBasePackages("com.example.");
+
+            assertThatThrownBy(() -> service.changeMode("ENFORCE", " "))
+                    .isInstanceOf(SystemSettingsService.SettingRefusedException.class)
+                    .extracting("messageKey").isEqualTo("admin.system.settings.refused.required");
+            for (String refused : new String[] {"DISABLED", "OBSERVE", "OFF-ISH", "", null}) {
+                assertThatThrownBy(() -> service.changeMode(refused, "why")).as(String.valueOf(refused))
+                        .isInstanceOf(SystemSettingsService.SettingRefusedException.class);
+            }
+            assertThat(service.changeMode("SHADOW", null)).as("already the mode in effect").isEmpty();
+            verify(repository, never()).save(any());
+
+            assertThat(service.changeMode("ENFORCE", "the trial met its criteria")).contains(
+                    new SystemSettingsService.ModeChange(SecurityZeroTrustProperties.EnforcementMode.SHADOW,
+                            SecurityZeroTrustProperties.EnforcementMode.ENFORCE, "the trial met its criteria"));
+            verify(repository).save(row);
+            assertThat(row.getSecurityZeroTrustMode()).isEqualTo("ENFORCE");
+            assertThat(row.getMvcResourceScannerBasePackages()).isEqualTo("com.example.");
+        }
+
         @Test
         @DisplayName("A mode that does not exist is still refused, on an empty row too")
         void anUnknownModeIsRefused() {

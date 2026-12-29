@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <head><th:block th:replace="~{contexa/fragments/common-head :: head-elements(pageTitle=#{admin.system.settings.title})}"></th:block></head>
 <body class="flex flex-col min-h-screen font-sans">
-<link rel="stylesheet" th:href="@{/contexa/css/system-settings.css(v='20261229-m1')}" />
+<link rel="stylesheet" th:href="@{/contexa/css/system-settings.css(v='20261230-c1')}" />
 <div th:insert="~{contexa/fragments/header :: header}"></div>
 <div id="toast-container" class="fixed top-5 right-5 z-50 w-full max-w-xs sm:max-w-sm"></div>
 
@@ -25,7 +25,8 @@
                 <i class="fas fa-exclamation-circle"></i><span th:text="${errorMessage}"></span>
             </div>
 
-            <form th:action="@{/contexa/admin/system-settings}" method="post" th:object="${settings}" class="system-settings-form">
+            <form th:action="@{/contexa/admin/system-settings}" method="post" th:object="${settings}" class="system-settings-form"
+                  th:data-mode="${settings.securityZeroTrustMode}">
 
                 <section class="system-settings-section system-settings-section--runtime">
                     <div class="system-settings-section-header">
@@ -169,40 +170,8 @@
 
 <div th:insert="~{contexa/fragments/footer :: footer}" class="mt-auto"></div>
 <script th:src="@{/contexa/js/toast.js}"></script>
-<!-- The mode change is confirmed with what it does; the figures of the SHADOW trial come from the console. -->
-<div class="system-settings-confirm" id="mode-confirm" role="dialog" aria-modal="true" aria-labelledby="mode-confirm-title" hidden
-     th:data-mode="${settings.securityZeroTrustMode}">
-    <form class="system-settings-confirm-box" id="mode-confirm-form">
-        <h2 id="mode-confirm-title" th:text="#{admin.system.settings.confirm.title}">Change the AI decision mode</h2>
-        <p class="system-settings-confirm-change"><span id="mode-confirm-from"></span>
-            <i class="fas fa-arrow-right" aria-hidden="true"></i><strong id="mode-confirm-to"></strong></p>
-        <p data-for="ENFORCE" th:text="#{admin.system.settings.confirm.effect.enforce}">Enforced at once.</p>
-        <p data-for="SHADOW" th:text="#{admin.system.settings.confirm.effect.shadow}">Nothing is stopped.</p>
-        <p data-for="DISABLED" th:text="#{admin.system.settings.confirm.effect.disabled}">Nothing is decided.</p>
-        <dl class="system-settings-confirm-facts" data-for="ENFORCE" id="mode-confirm-facts">
-            <div><dt th:text="#{admin.system.settings.confirm.verdict}">Trial</dt><dd id="mode-confirm-verdict">—</dd></div>
-            <div><dt th:text="#{admin.system.settings.confirm.unmet}">Not met</dt><dd id="mode-confirm-unmet">—</dd></div>
-            <div><dt th:text="#{admin.system.settings.confirm.users}">Users affected</dt><dd id="mode-confirm-users">—</dd></div>
-            <div><dt th:text="#{admin.system.settings.confirm.blocked}">Accounts blocked</dt><dd id="mode-confirm-blocked">—</dd></div>
-        </dl>
-        <p data-for="ENFORCE"><a th:href="@{/contexa/admin/zero-trust/adoption}" th:text="#{admin.system.settings.confirm.adoption}">Open the adoption screen</a></p>
-        <p data-for="ENFORCE" class="system-settings-confirm-back" th:text="#{admin.system.settings.confirm.back}">How to go back.</p>
-        <label for="mode-confirm-reason" th:text="#{admin.system.settings.llm.mode.reason}">Why the mode changes</label>
-        <textarea id="mode-confirm-reason" class="system-settings-input system-settings-textarea" rows="2" maxlength="255" required></textarea>
-        <div class="system-settings-confirm-actions">
-            <button type="button" class="system-settings-confirm-cancel" id="mode-confirm-cancel" th:text="#{admin.system.settings.confirm.cancel}">Cancel</button>
-            <button type="submit" class="system-settings-save" th:text="#{admin.system.settings.confirm.submit}">Change the mode</button>
-        </div>
-    </form>
-    <div hidden id="mode-confirm-words">
-        <span th:each="verdict : ${ {'RECOMMENDED', 'CONDITIONS_UNMET', 'DATA_INSUFFICIENT', 'ENFORCING'} }" th:data-verdict="${verdict}"
-              th:text="#{${'zt.console.ui.status.' + verdict}}"></span>
-        <span th:each="criterion : ${ {'observed', 'modelDecided', 'modelLess', 'baselineEstablished', 'reviewValid', 'burdenP95', 'userWaitP95'} }"
-              th:data-criterion="${criterion}" th:text="#{${'zt.console.ui.adoption.criterion.' + criterion}}"></span>
-        <span data-word="none" th:text="#{admin.system.settings.confirm.unmet.none}">None</span>
-        <span data-word="unread" th:text="#{admin.system.settings.confirm.unread}">Not available</span>
-    </div>
-</div>
-<script th:src="@{/contexa/js/system-settings.js(v='20261229-m1')}"></script>
+<div th:replace="~{contexa/fragments/mode-confirm :: mode-confirm}"></div>
+<script th:src="@{/contexa/js/mode-confirm.js(v='20261230-c1')}"></script>
+<script th:src="@{/contexa/js/system-settings.js(v='20261230-c1')}"></script>
 </body>
 </html>

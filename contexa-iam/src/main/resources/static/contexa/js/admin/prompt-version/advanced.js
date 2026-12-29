@@ -32,13 +32,12 @@
         PV.toolbar();
         const decision = view.decisionPrompt;
         PV.fill(content,
-            el('div', {class: 'zt-grid'},
-                el('div', {class: 'zt-span-6'}, folderCard(view)),
-                el('div', {class: 'zt-span-6'}, documentsCard(view))),
-            decision ? el('div', {class: 'zt-grid'},
-                el('div', {class: 'zt-span-6'}, canaryCard(view)),
-                el('div', {class: 'zt-span-6'}, shadowCard(view))) : null,
-            historyCard(view),
+            ZT.cardTabs(t('pv.advanced.tabs.title'), [
+                decision ? [t('pv.advanced.tabs.canary'), canaryCard(view)] : null,
+                decision ? [t('pv.advanced.tabs.shadow'), shadowCard(view)] : null,
+                [t('pv.advanced.tabs.documents'), el('div', {class: 'zt-grid'},
+                    el('div', {class: 'zt-span-6'}, folderCard(view)), el('div', {class: 'zt-span-6'}, documentsCard(view)))],
+                [t('pv.advanced.tabs.history'), historyCard(view)]].filter(Boolean)),
             decision ? rollbackCard(view) : null);
     }
 
@@ -70,10 +69,12 @@
         return group;
     }
 
+    /** Sends what was asked and says how it came out; done is the notice, or what makes [kind, notice] of the answer. */
     async function act(path, body, done, failed) {
         const result = await PV.send(path, body);
         if (result.ok) {
-            PV.notice('good', done, []);
+            const [kind, text] = typeof done === 'function' ? done(result.body || {}) : ['good', done];
+            PV.notice(kind, text, []);
             draw();
         } else {
             PV.notice('bad', failed, PV.refusedLines(result));
@@ -93,14 +94,17 @@
                 ZT.count(latest.documents), latest.node) : '—'],
             [t('pv.folder.lastRegistered'), folder.lastRegistered ? t('pv.folder.lastRegisteredValue',
                 folder.lastRegistered.name, folder.lastRegistered.originName || '') : '—']];
-        const errors = folder.scans.flatMap(scan => scan.errors.map(error => scan.node + ': ' + error));
+        // The same document fails on every node that reads the folder; the node is named when there are more than one.
+        const errors = folder.scans.flatMap(scan => scan.errors.map(error => (folder.scans.length > 1
+            ? scan.node + ' · ' : '') + PV.unregisteredText(error)));
         const rescan = PV.button(t('pv.folder.rescan'), 'fa-sync', async () => {
             rescan.disabled = true;
             const result = await PV.send('/folder/rescan', {});
             rescan.disabled = false;
             if (result.ok) {
                 PV.notice(result.body.errors.length ? 'bad' : 'good', t('pv.folder.rescanned',
-                    ZT.count(result.body.documents), ZT.count(result.body.registered)), result.body.errors);
+                    ZT.count(result.body.documents), ZT.count(result.body.registered)),
+                result.body.errors.map(PV.unregisteredText));
                 draw();
             } else {
                 PV.notice('bad', t('pv.folder.rescanFailed'), PV.refusedLines(result));
@@ -112,7 +116,7 @@
                 el('span', {class: 'zt-result-value pv-wrap', title: value, text: value})))),
             errors.length ? el('div', {class: 'zt-alert', role: 'alert'}, el('span', {class: 'status-badge zt-chip',
                 'data-status': 'BAD', text: t('pv.folder.errors', ZT.count(errors.length))}),
-            el('div', {class: 'zt-item'}, ...errors.slice(0, 10).map(error => el('span', {class: 'pv-cut', text: error}))))
+            el('div', {class: 'zt-item'}, ...errors.slice(0, 10).map(error => el('span', {class: 'pv-cut', title: error, text: error}))))
                 : null,
             el('div', {class: 'zt-card-foot'}, rescan, folder.enabled ? null
                 : el('span', {class: 'zt-muted', text: t('pv.folder.disabled')})));
@@ -123,15 +127,20 @@
     function documentsCard(view) {
         const file = el('input', {type: 'file', accept: '.yaml,.yml,text/yaml,text/plain', id: 'pv-import-file',
             class: 'modern-input'});
+        file.addEventListener('change', () => file.removeAttribute('aria-invalid'));
         const upload = PV.button(t('pv.documents.import'), 'fa-file-upload', async () => {
             const chosen = file.files && file.files[0];
             if (!chosen) {
+                file.setAttribute('aria-invalid', 'true');
+                PV.notice('bad', t('pv.documents.noFile'), []);
                 file.focus();
                 return;
             }
             const text = await chosen.text();
-            await act('/import', {fileName: chosen.name, text}, t('pv.documents.imported', chosen.name),
-                t('pv.documents.importFailed'));
+            // A document registered before is the version it already is: nothing new is made of it.
+            await act('/import', {fileName: chosen.name, text}, saved => saved.made
+                ? ['good', t('pv.documents.imported', chosen.name, saved.name)]
+                : ['note', t('pv.documents.already', chosen.name, saved.name)], t('pv.documents.importFailed'));
         }, {name: 'import'});
         const version = options(view, view.versions.length ? view.versions[0].number : null);
         const form = el('div', {class: 'zt-period', role: 'radiogroup', 'aria-label': t('pv.documents.form')});
@@ -208,9 +217,11 @@
         }, {name: 'canary-stop', disabled: !view.writable || !running.canary});
         return ZT.card(t('pv.canary.title'), now,
             el('div', {class: 'zt-filter-grid pv-form-grid'}, field(t('pv.canary.version'), version),
+                field(t('pv.canary.tenants'), tenants),
                 el('div', {class: 'zt-filter-field pv-span-all'}, el('span', {class: 'zt-filter-name',
                     text: t('pv.canary.share')}), percent),
-                field(t('pv.canary.tenants'), tenants), field(t('pv.canary.paths'), paths)),
+                el('label', {class: 'zt-filter-field pv-span-all'}, el('span', {class: 'zt-filter-name',
+                    text: t('pv.canary.paths')}), paths)),
             el('p', {class: 'zt-muted', text: t('pv.canary.note')}),
             el('div', {class: 'zt-card-foot'}, start, stop));
     }
@@ -226,12 +237,15 @@
             : running.shadowSamplePercent, running.shadowDailyLimit == null ? '—' : ZT.count(running.shadowDailyLimit))
             : t('pv.shadow.idle');
         const start = PV.button(t('pv.shadow.start'), 'fa-play', async () => {
+            const chosen = view.versions.find(row => String(row.number) === version.value);
+            const endsCanary = chosen && chosen.name === running.canary;
             const answer = await PV.confirm({title: t('pv.shadow.confirm'), rows: [
                 [t('pv.shadow.version'), version.options[version.selectedIndex] ? version.options[version.selectedIndex].text
                     : '—'],
                 [t('pv.shadow.sample'), t('pv.unit.percent', sample.value())], [t('pv.shadow.daily'), daily.value]],
-            content: [el('p', {class: 'zt-muted', text: t('pv.shadow.cost')})], reason: true,
-            confirmLabel: t('pv.shadow.start'), icon: 'fa-play'});
+            content: [el('p', {class: 'zt-muted', text: t('pv.shadow.cost')}),
+                endsCanary ? el('p', {class: 'zt-muted mb-3', text: t('pv.shadow.endsCanary')}) : null].filter(Boolean),
+            reason: true, confirmLabel: t('pv.shadow.start'), icon: 'fa-play'});
             if (answer) {
                 await act('/shadow/start', {number: Number(version.value), samplePercent: sample.value(),
                     dailyLimit: Number(daily.value), reason: answer.reason}, t('pv.shadow.started'), t('pv.shadow.failed'));

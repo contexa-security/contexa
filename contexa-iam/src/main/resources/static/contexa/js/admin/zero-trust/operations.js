@@ -69,7 +69,8 @@
                 // the number counts every kind of failure the failure card draws, and opens them all
                 value: ZT.count(failures), sub: t(P + 'kpi.failuresSub'), href: decisionsUrl({action: 'FAILED'})}),
             ZT.kpiMetric(cost.tokensPerDecision, {tone: 'purple', icon: 'fa-coins',
-                sub: t(P + 'kpi.costPerDay', ZT.metricText(cost.costPerDay))}));
+                sub: t(P + 'kpi.callsPerDecision', ZT.metricText(cost.callsPerDecision)),
+                title: [(cost.tokensPerDecision || {}).description, (cost.callsPerDecision || {}).description].filter(Boolean).join(' ')}));
     }
 
     function perMinute(value) {
@@ -160,8 +161,7 @@
             description: t(P + 'throughput.headroomDefinition', throughput.lineBound == null ? '—'
                 : ZT.count(throughput.lineBound)),
             noDataReason: throughput.inLine == null ? 'NOT_RECORDED' : null};
-        const metrics = ZT.valueRows([metricRow(throughput.protectedPerMinute), metricRow(throughput.decisionsPerMinute),
-            metricRow(inLine), metricRow(headroom)]);
+        const metrics = ZT.valueRows([metricRow(inLine), metricRow(headroom)]);
         const box = el('div');
         const hasData = hourly.some(point => point.decisions > 0);
         ZT.chart(box, 'm', {
@@ -217,7 +217,7 @@
         }
         const list = ZT.valueRows(parts.map(part => ({label: part.label, color: part.color, title: part.title || null,
             value: t(P + 'share', ZT.count(part.count), ZT.percent(part.count / total, 0))})));
-        return ZT.withTip(ZT.card(title, t(P + 'noDecision.aside'), ZT.stacked(parts), list), t(P + 'noDecision.note'));
+        return ZT.withTip(ZT.card(title, null, ZT.stacked(parts), list), t(P + 'noDecision.note'));
     }
 
     // ----- latency of each stage: the bar reaches the 95th percentile, its mark is the median; one scale -----
@@ -376,7 +376,7 @@
         if (cost.costPerDay && cost.costPerDay.value != null && cost.currency) {
             price.value = price.value + ' · ' + t(P + 'cost.currency', cost.currency);
         }
-        const metrics = ZT.valueRows([metricRow(cost.tokensPerDecision), metricRow(cost.callsPerDecision), price]);
+        const metrics = ZT.valueRows([price]);
         const days = operations.trend || [];
         const hasData = days.some(point => point.tokens > 0);
         const box = el('div');
@@ -458,8 +458,9 @@
         content.append(
             keyCards(operations),
             grid(span(componentsCard(operations), 4), span(throughputCard(operations), 8)),
-            grid(span(noDecisionCard(operations), 6), span(latencyCard(operations), 6)),
-            grid(span(histogramCard(operations), 6), span(p95Card(operations), 6)),
+            grid(span(noDecisionCard(operations), 4), span(ZT.cardTabs(t(P + 'time.title'), [
+                [t(P + 'time.stage'), latencyCard(operations)], [t(P + 'time.histogram'), histogramCard(operations)],
+                [t(P + 'time.daily'), p95Card(operations)]]), 8)),
             grid(span(failureCard(operations), 8), span(failedPathsCard(operations), 4)),
             grid(span(costCard(operations), 6), span(usageCard(operations), 6)),
             storageCard(operations));

@@ -231,8 +231,8 @@ class SystemSettingsRuntimeApplierTest {
     }
 
     /**
-     * An operator's change of the mode is an audit event; the same stored mode applied again
-     * by a start, with no person, and a mode that does not change record nothing.
+     * An operator's change of the mode is an audit event; the same stored mode applied again records nothing, whether a
+     * start applies it or a save that kept the mode brings an instance that lagged behind up to it.
      */
     @Test
     void anOperatorsModeChangeIsAudited() {
@@ -241,16 +241,21 @@ class SystemSettingsRuntimeApplierTest {
         zeroTrustProperties.setMode(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
         when(repository.findAll()).thenReturn(List.of(SystemSettings.builder().securityZeroTrustMode("ENFORCE").build()));
 
+        SystemSettingsService.ModeChange change = new SystemSettingsService.ModeChange(
+                SecurityZeroTrustProperties.EnforcementMode.SHADOW,
+                SecurityZeroTrustProperties.EnforcementMode.ENFORCE, "pilot done");
         SecurityContextHolder.clearContext();
         applier.apply();
+        applier.apply(change);
         verify(audit, never()).recordAsync(any());
 
         zeroTrustProperties.setMode(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin", "n/a",
                 AuthorityUtils.createAuthorityList("ROLE_ADMIN")));
         try {
-            applier.apply("pilot done");
             applier.apply();
+            assertThat(zeroTrustProperties.getMode()).isEqualTo(SecurityZeroTrustProperties.EnforcementMode.ENFORCE);
+            applier.apply(change);
         } finally {
             SecurityContextHolder.clearContext();
         }

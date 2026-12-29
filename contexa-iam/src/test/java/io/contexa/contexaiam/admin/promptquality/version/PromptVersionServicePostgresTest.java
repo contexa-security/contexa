@@ -251,7 +251,25 @@ class PromptVersionServicePostgresTest {
                 .filter(record -> PromptVersionRecord.FOLDER.equals(record.origin())).toList();
         assertThat(fromFolder).extracting(PromptVersionRecord::name).containsExactly("v3.0", "v2.0");
         assertThat(jdbc.queryForObject("select count(*) from ctxa_prompt_version_folder_scan where errors like"
-                + " 'broken.yaml%'", Integer.class)).isEqualTo(4);
+                + " '%\"document\":\"broken.yaml\"%'", Integer.class)).isEqualTo(4);
+
+        // What a scan recorded is read back as it was found, and a line an earlier build recorded keeps its words.
+        String stored = jdbc.queryForObject("select errors from ctxa_prompt_version_folder_scan where errors is not null"
+                + " limit 1", String.class);
+        assertThat(PromptVersionFolderScanner.recorded(stored)).singleElement().satisfies(entry -> {
+            assertThat(entry.document()).isEqualTo("broken.yaml");
+            assertThat(entry.problems()).extracting(PromptVersionProblem::code)
+                    .containsExactly(PromptVersionProblem.Code.LOCKED_PART);
+            assertThat(entry.failure()).isNull();
+        });
+        assertThat(PromptVersionFolderScanner.recorded("broken.yaml: LOCKED_PART at mission\n")).singleElement()
+                .satisfies(entry -> {
+                    assertThat(entry.failure()).isEqualTo(PromptVersionFolderScanner.Failure.RECORDED);
+                    assertThat(entry.detail()).isEqualTo("broken.yaml: LOCKED_PART at mission");
+                });
+        assertThat(new PromptVersionFolderScanner(() -> jdbc, versions, folder.resolve("missing"), "node-3", () -> null)
+                .scan().errors()).singleElement().satisfies(entry ->
+                assertThat(entry.failure()).isEqualTo(PromptVersionFolderScanner.Failure.NOT_A_FOLDER));
 
         // A folder version is changed in its document, not on the screen.
         assertThatThrownBy(() -> versions.create(null, organization("v2.0", JUDGE), PromptVersionRecord.SCREEN, null,

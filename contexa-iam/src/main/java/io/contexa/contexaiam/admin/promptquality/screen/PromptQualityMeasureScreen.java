@@ -135,7 +135,7 @@ public class PromptQualityMeasureScreen {
             new View("compare", "/compare", "pqa.measure.tab.compare", null, List.of("trial"), null),
             // The wrong cases and their causes, a view of one measurement.
             new View("causes", "/run?view=causes", "pqa.causes.tab", null, List.of(),
-                    "/contexa/js/admin/prompt-quality/measure-causes.js?v=20261122-s3b"));
+                    "/contexa/js/admin/prompt-quality/measure-causes.js?v=20261230-c1"));
 
     /** The rows of a page of the list. */
     static final int PAGE_SIZE = 20;
@@ -215,9 +215,11 @@ public class PromptQualityMeasureScreen {
         int shown = Math.max(0, Math.min(page, MOST_PAGES));
         PromptQualityMeasurements runner = measurements.get();
         Choices choices = choices(scopeName);
-        List<SetOption> sets = cases.publishedSets(scopeName, PROMPT, RECENT).stream()
-                .map(set -> new SetOption(set.id(), set.version(), set.name(), set.caseCount(), set.publishedAt()))
-                .toList();
+        List<PromptQualityCases.PublishedSet> published = cases.publishedSets(scopeName, PROMPT, RECENT);
+        Map<Long, Integer> deleted = cases.deletedCases(published);
+        List<SetOption> sets = published.stream().map(set -> new SetOption(set.id(), set.version(), set.name(),
+                set.caseCount() - deleted.getOrDefault(set.id(), 0), deleted.getOrDefault(set.id(), 0),
+                set.publishedAt())).toList();
         if (runner == null) {
             Page page0 = page(null, scopeName, shown);
             return new RunsView(scopeName, false, new Band(null, null, null, null, 0, 0),

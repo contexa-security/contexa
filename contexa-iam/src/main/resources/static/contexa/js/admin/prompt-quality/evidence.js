@@ -80,8 +80,11 @@
             label: m('check.' + check.code), value: ZT.shortCount(count), sub: m('kpi.' + check.code + '.sub'),
             title: m('check.' + check.code + '.def'), href: P.address({result: filter, page: null})}), 3);
         return P.grid(P.span(ZT.kpi({tone: 'indigo', icon: 'fa-stamp', label: m('kpi.sealed'),
-            value: ZT.shortCount(totals.sealed), sub: m('kpi.sealedSub', ZT.shortCount(totals.stopped),
-                ZT.shortCount(totals.allowed)), title: m('kpi.sealedDef')}), 3),
+            value: ZT.shortCount(totals.sealed), sub: totals.shadow > 0
+                ? m('kpi.sealedSub.shadow', ZT.shortCount(totals.stopped), ZT.shortCount(totals.allowed),
+                    ZT.shortCount(totals.shadow))
+                : m('kpi.sealedSub', ZT.shortCount(totals.stopped), ZT.shortCount(totals.allowed)),
+            title: m('kpi.sealedDef')}), 3),
         card(CHECKS[0], totals.integrity, 'INTEGRITY'), card(CHECKS[1], totals.trace, 'TRACE'),
         card(CHECKS[2], totals.source, 'SOURCE'));
     }
@@ -106,19 +109,21 @@
         // The sealed prompt list filtered by the latest result's verdict and by a check with a finding: both stay.
         const fields = [choice('action', ACTIONS, action => ZT.t('zt.console.ui.action.' + action)),
             choice('version', page.versions || []), choice('result', RESULTS, result => m('filter.result.' + result)),
-            choice('verdict', VERDICTS, verdictWord), choice('checkCode', CHECKS.map(check => check.code), checkName),
-            choice('user', [])];
-        // The sealed prompt list filtered by a finding in a block, with an entry, or both: typed, as it was.
-        const typed = ['block', 'entry'].map(name => el('input', {type: 'text', class: 'modern-input', name,
-            maxlength: '128', placeholder: m('filter.' + name + 'Hint'), 'aria-label': m('filter.' + name),
-            value: params.get(name) || ''}));
+            choice('verdict', VERDICTS, verdictWord), choice('checkCode', CHECKS.map(check => check.code), checkName)];
+        // The user, one of the period's or typed, and, as the sealed prompt list filtered, a finding in a block, with
+        // an entry, or both.
+        const typed = ['user', 'block', 'entry'].map(name => el('input', {type: 'text', class: 'modern-input', name,
+            maxlength: name === 'user' ? '255' : '128', list: name === 'user' ? 'pqa-evidence-users' : null,
+            placeholder: m('filter.' + name + 'Hint'), 'aria-label': m('filter.' + name), value: params.get(name) || ''}));
+        const users = el('datalist', {id: 'pqa-evidence-users'}, (page.users || []).map(user => el('option',
+            {value: user})));
         typed.forEach(input => fields.push(P.field(m('filter.' + input.name), input)));
         const search = el('input', {type: 'search', class: 'modern-input', name: 'q', placeholder: m('filter.q'),
             'aria-label': m('filter.q'), value: params.get('q') || ''});
         const submit = P.button(m('filter.search'), 'fa-search', 'primary', {type: 'submit'});
         const clear = P.button(m('filter.clear'), 'fa-times', 'secondary');
         const formNode = el('form', {class: 'zt-filter-form', 'aria-label': m('filter.title')},
-            el('div', {class: 'zt-filter-grid'}, fields), el('div', {class: 'zt-filter-search'}, search, submit, clear));
+            el('div', {class: 'zt-filter-grid'}, fields), users, el('div', {class: 'zt-filter-search'}, search, submit, clear));
         formNode.addEventListener('change', event => {
             if (event.target && event.target.tagName === 'SELECT') {
                 go({[event.target.name]: event.target.value, page: null});
@@ -126,7 +131,9 @@
         });
         formNode.addEventListener('submit', event => {
             event.preventDefault();
-            go({q: search.value.trim(), block: typed[0].value.trim(), entry: typed[1].value.trim(), page: null});
+            const values = {q: search.value.trim(), page: null};
+            typed.forEach(input => values[input.name] = input.value.trim());
+            go(values);
         });
         clear.addEventListener('click', () => {
             const cleared = {q: null, page: null};
@@ -158,6 +165,14 @@
             page.inspectorVersion)})) : null;
     }
 
+    /** The version the decision was made with; a shadow run's answer was applied to nobody, so its row says so. */
+    function versionCell(row) {
+        const version = row.version || '—';
+        const shadow = row.stage === 'SHADOW';
+        return el('td', {class: 'zt-wide', title: shadow ? version + ' · ' + m('band.shadow') : version},
+            el('div', {text: version}), shadow ? el('div', {class: 'zt-muted', text: m('list.shadow')}) : null);
+    }
+
     function listTable(page) {
         const result = (value) => el('td', {class: 'zt-cell-chips zt-wide'}, resultChip(value));
         const rows = page.rows.map(row => {
@@ -171,8 +186,7 @@
                     el('span', {class: 'zt-line', text: row.userId || '—'}))),
                 el('td', {class: 'zt-fill zt-fill-room', title: target(row), text: target(row)}),
                 el('td', {class: 'zt-cell-chips'}, actionChip(row.action)),
-                el('td', {class: 'zt-wide', title: row.version || '—', text: row.version || '—'}),
-                result(row.integrity), result(row.trace), result(row.source),
+                versionCell(row), result(row.integrity), result(row.trace), result(row.source),
                 el('td', {class: 'zt-cell-chips zt-wide'}, verdictChip(row.verdict)),
                 el('td', {class: 'zt-num zt-wide', title: row.mismatchCount != null ? m('list.countsTip',
                     ZT.count(row.mismatchCount), ZT.count(row.unverifiableCount)) : null,
@@ -275,13 +289,62 @@
 
     // ===== a sealed decision =====
 
-    // The engine says a package of a version this build no longer ships cannot be inspected again; the
-    // reader sees it in their words, as the sealed prompt detail showed it.
-    const EARLIER_VERSION = 'so it cannot be inspected again';
+    /**
+     * The reasons the three checks and the inspector state a finding with, which a stored result keeps as it was
+     * written, by the message that says each in the reader's words.
+     */
+    const REASONS = {
+        'the package was drawn with a bundle this build no longer ships, so it cannot be inspected again':
+            'earlierVersion',
+        'the user prompt is not a dictionary prompt, so the check does not read its lines': 'reason.notDictionary',
+        "the package was drawn with another bundle's prompt dictionary or render, so it is not read against this one":
+            'reason.otherDictionary',
+        'the sealed source does not read, so what is drawn from it is not compared': 'reason.sourceUnread',
+        'the prompts the model got are not both sealed': 'reason.promptsMissing',
+        'the last model call stage carries no prompt hash': 'reason.callHashMissing',
+        'the sealed prompt is not the one the last model call sent': 'reason.callPromptDiffers',
+        'the decision recorded no model call stages to compare its retries with': 'reason.retryStagesMissing',
+        'the retries do not read as a list': 'reason.retriesUnread',
+        'the retries do not name the retry a model call stage recorded': 'reason.retriesDiffer',
+        'the retries name a retry no model call stage recorded': 'reason.retriesExtra',
+        'the single retry fields do not name the retry of the last model call': 'reason.retryFieldsDiffer',
+        'the package names a signing key this installation does not hold': 'reason.keyNotHeld',
+        'the store could not say what is kept around the package': 'reason.storeUnread',
+        'the package carries no package hash, or a sealed prompt has no hash': 'reason.packageHashMissing',
+        'the package carries no signature although this installation signs the packages it seals': 'reason.unsigned',
+        'the package sealed before this one is gone: the chain of packages is broken here': 'reason.chainBroken',
+        'the package names a signing key this installation never held': 'reason.keyUnknown',
+        'the sealed package changed after it was sealed': 'reason.changed',
+        'the prompt the model got differs from the rendered prompt without a recorded reason': 'reason.promptDiffers',
+        'the sealed package cannot be traced by its request id': 'reason.requestIdMissing',
+        'the request facts sealed with the package name another request': 'reason.requestIdDiffers',
+        'no prompt release registry is read for the trace': 'reason.noRegistry',
+        'the sealed package carries no governance descriptor': 'reason.descriptorMissing',
+        'the sealed prompt version is not a release of the registry': 'reason.versionUnknown',
+        "the sealed contract version is not the release's": 'reason.contractDiffers',
+        'the sealed prompt artifact hash is none the release was published with': 'reason.artifactDiffers',
+        'the release the prompt was sealed under has no approval': 'reason.approvalMissing',
+        "no host source is integrated, so the facts are not compared with the host's records": 'reason.noHostSource',
+        "the host does not keep the records of this decision, so the facts are not compared with the host's records":
+            'reason.notKept',
+        "the decision's context is not sealed, so the host's facts are not compared": 'reason.contextMissing',
+        'the sealed context keeps no structured value of this line, so the fact is not compared':
+            'reason.noStructuredValue',
+        "the host's source keeps the fact but the sealed decision did not collect it": 'reason.notCollected',
+        "the sealed decision collected another value than the host's source keeps": 'reason.otherValue'
+    };
+    /** The reasons that name the field they speak of. */
+    const FIELD_REASONS = [[/^the package carries no (\S+)$/, 'reason.hashMissing'],
+        [/^the (\S+) does not match the sealed prompt$/, 'reason.hashDiffers'],
+        [/^the governance descriptor does not name its (\S+)$/, 'reason.descriptorField']];
 
-    /** The engine's reason of a finding, in the reader's words where the screens have them. */
+    /** The reason of a finding in the reader's words; one of an inspector this screen does not know keeps its text. */
     function reasonText(reason) {
-        return typeof reason === 'string' && reason.includes(EARLIER_VERSION) ? m('finding.earlierVersion') : reason;
+        if (REASONS[reason]) {
+            return m('finding.' + REASONS[reason]);
+        }
+        const named = FIELD_REASONS.map(([pattern, key]) => [pattern.exec(reason), key]).find(([found]) => found);
+        return named ? m('finding.' + named[1], named[0][1]) : reason;
     }
 
     /** Whether a finding is a mismatch or could not be checked, in the reader's words; none for an unknown outcome. */
@@ -640,6 +703,8 @@
             el('span', {text: m('band.version', detail.version || '—')}),
             el('span', {text: m('band.sealedAt', ZT.time(detail.capturedAt))}),
             detail.stage === 'SHADOW' ? el('span', {class: 'zt-band-note', text: m('band.shadow')}) : null,
+            detail.requestId ? P.link('/contexa/admin/zero-trust/decisions/request/'
+                + encodeURIComponent(detail.requestId), m('band.decision')) : null,
             ZT.info(m('band.note'))].filter(Boolean));
         const replay = P.button(m('replay.run'), 'fa-redo', 'refresh', {'data-pqa-action': 'replay-top'});
         const promote = P.button(m('promote.run'), 'fa-upload', 'primary', {'data-pqa-action': 'promote'});

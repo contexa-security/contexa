@@ -44,7 +44,7 @@ class ZeroTrustDeviationWordsTest {
         assertThat(english.current("DAY", "Mon")).isEqualTo("Monday");
         assertThat(korean.current("ACTION", "WRITE")).isEqualTo("쓰기");
         assertThat(english.current("ACTION", "EXPORT")).isEqualTo("Export");
-        assertThat(korean.current("RESOURCE_CLASS", "CRITICAL")).isEqualTo("중요");
+        assertThat(korean.current("RESOURCE_CLASS", "CRITICAL")).isEqualTo("핵심");
         assertThat(korean.current("LOGIN_METHOD", "PASSWORD+ONE_TIME_CODE")).isEqualTo("비밀번호 + 일회용 코드");
         assertThat(english.current("LOGIN_METHOD", "PASSWORD+ONE_TIME_CODE")).isEqualTo("Password + One-time code");
         assertThat(korean.current("TIME", "03")).isEqualTo("03시");

@@ -23,6 +23,10 @@
     const caseWord = (key, ...args) => ZT.t('pqa.cases.' + key, ...args);
     const PAGES = '/contexa/admin/prompt-quality/measure';
     const RUN_STATUS = {DONE: 'GOOD', RUNNING: 'WARN', INCOMPLETE: 'WARN', QUEUED: null, CANCELLED: null, FAILED: 'BAD'};
+    /** A measurement that waits or runs. */
+    const OPEN = ['QUEUED', 'RUNNING'];
+    /** Who starts the scheduled measurements (QualityAutoMeasurement.ACTOR), shown by its name in words. */
+    const AUTOMATIC = 'contexa-auto-measure';
     const VERDICT_STATUS = {BETTER: 'GOOD', SAME: null, WORSE: 'BAD', UNDECIDABLE: 'WARN'};
     const SPLIT_STATUS = {NEW_MISS: 'BAD', NEW_CATCH: 'GOOD', NEW_STOP: 'WARN', NEW_PASS: null};
     const STATE_STATUS = {MEASURED: 'GOOD', MISSING: 'WARN', STALE: 'WARN', UNMEASURABLE: 'BAD', BASELINE_PENDING: 'WARN',
@@ -62,8 +66,9 @@
             : '');
     }
 
-    function metricKpi(metric, tone, icon) {
-        return PQA.kpi({tone, icon, label: m('metric.' + metric.key), value: percentOf(metric), sub: ratioSub(metric),
+    /** A key number; of the cases of one resource grade, the grade stands beside its name. */
+    function metricKpi(metric, tone, icon, grade) {
+        return PQA.kpi({tone, icon, label: m('metric.' + metric.key) + (grade ? ' · ' + grade : ''), value: percentOf(metric), sub: ratioSub(metric),
             title: definitionOf(metric)});
     }
 
@@ -83,8 +88,8 @@
         PQA.band(b && b.settingsHash ? el('span', {text: m('band.model', b.model || m('modelUnknown'))})
             : el('span', {text: m('band.noRunner')}),
             b && b.minimumAction ? el('span', {text: m('band.minimumAction', b.minimumAction)}) : null,
-            b && b.settingsHash ? el('span', {title: b.settingsHash, text: m('band.setting', String(b.settingsHash)
-                .slice(0, 8))}) : null,
+            b && b.settingsHash ? el('span', {title: m('band.settingTip', b.settingsHash), text: m('band.setting',
+                String(b.settingsHash).slice(0, 8))}) : null,
             ZT.info(m('band.note')));
         return b;
     }
@@ -98,23 +103,53 @@
 
     // ----- the list and the start -----
 
+    /** How often the list is read again while a measurement waits or runs. */
+    const POLL_MS = 5000;
+    let poll = null;
+
+    const readRuns = () => PQA.get('', {page: PQA.params().get('page') || null}).catch(() => null);
+
     async function drawRuns() {
-        const [, view] = await Promise.all([band(), PQA.get('', {page: PQA.params().get('page') || null})
-            .catch(() => null)]);
+        global.clearTimeout(poll);
+        const [, view] = await Promise.all([band(), readRuns()]);
         if (!view) {
             content.replaceChildren(PQA.failed());
             return;
         }
-        const parts = [startBox(view)];
-        if (view.running.length) {
-            parts.push(PQA.grid(PQA.span(runningCard(view.running), 12)));
-        }
-        parts.push(PQA.grid(PQA.span(listCard(view), 12)));
-        content.replaceChildren(...parts);
+        const holder = el('div', {class: 'zt-stack', 'data-form': 'measurements'});
+        const show = next => {
+            holder.replaceChildren(...[next.running.length ? PQA.grid(PQA.span(runningCard(next.running), 12)) : null,
+                PQA.grid(PQA.span(listCard(next), 12))].filter(Boolean));
+            follow(next, holder, show);
+        };
+        show(view);
+        content.replaceChildren(startBox(view), holder);
         const alongside = global.PQA_TRIALS ? await global.PQA_TRIALS.shadowCard() : null;
         if (alongside) {
             content.append(alongside);
         }
+    }
+
+    /**
+     * Reads the progress and the list again while a measurement is open, leaving the start as it was filled in; what
+     * could not be read is tried again, with what was last read left on the screen.
+     */
+    function follow(view, holder, show) {
+        global.clearTimeout(poll);
+        if (!view.running.length && !view.rows.some(run => OPEN.includes(run.status))) {
+            return;
+        }
+        poll = global.setTimeout(async () => {
+            const next = await readRuns();
+            if (!holder.isConnected) {
+                return;
+            }
+            if (next) {
+                show(next);
+            } else {
+                follow(view, holder, show);
+            }
+        }, POLL_MS);
     }
 
     /**
@@ -145,7 +180,8 @@
         const first = asked || s.versions.find(option => option.state !== 'USED') || s.versions[0];
         const version = PQA.select(m('start.version'), versionOptions, first ? first.number : '');
         const bundle = PQA.select(m('start.bundle'), s.caseSets.map(set => [set.id, m('start.bundleOption',
-            String(set.version).slice(0, 8), ZT.count(set.cases))]), s.caseSets.length ? s.caseSets[0].id : '');
+            String(set.version).slice(0, 8), ZT.count(set.cases), ZT.shortTime(set.publishedAt)) + (set.deleted
+            ? ' ' + caseWord('band.deleted', ZT.count(set.deleted)) : '')]), s.caseSets.length ? s.caseSets[0].id : '');
         const repeats = PQA.select(m('start.repeats'), s.repeats.map(n => [n, m('start.times', n)]), s.defaultRepeats);
         // Measured anew, no kept answer is used again; two such measurements give the gate its noise.
         const anew = el('input', {type: 'checkbox', 'data-pqa-field': 'anew'});
@@ -160,7 +196,7 @@
                 ? Number(bundle.value) : null, repeats: Number(repeats.value), anew: anew.checked});
             go.disabled = false;
             if (result.ok) {
-                PV.notice('good', m('start.done'), []);
+                PV.notice('note', m('start.done'), []);
                 drawRuns();
             } else {
                 PV.notice('bad', m('start.failed'), [PQA.refused('pqa.measure.refused.', result)]);
@@ -183,7 +219,7 @@
             }
             go.disabled = !estimate.withinLimit;
             note.append(PQA.muted(m('start.calls', ZT.count(estimate.cases), ZT.count(estimate.repeats),
-                ZT.count(estimate.replays), ZT.count(estimate.minutes), estimate.callLimit
+                ZT.count(estimate.answers), ZT.count(estimate.replays), ZT.count(estimate.minutes), estimate.callLimit
                     ? ZT.count(estimate.callLimit) : m('start.noLimit'))));
             if (estimate.reusable) {
                 note.append(PQA.muted(m('start.reused', ZT.count(estimate.reusable))));
@@ -195,16 +231,18 @@
                 note.append(PQA.muted(m('refused.CALL_LIMIT')));
             }
         };
+        // The estimate of what is chosen now: the answer to an earlier choice that comes late is dropped.
+        let asking = 0;
         const refresh = async () => {
             if (none) {
                 showEstimate(null);
                 return;
             }
-            try {
-                showEstimate(await PQA.get('/estimate', {version: version.value, caseSet: bundle.value || null,
-                    repeats: repeats.value, anew: anew.checked ? true : null}));
-            } catch (error) {
-                showEstimate(null);
+            const turn = ++asking;
+            const estimate = await PQA.get('/estimate', {version: version.value, caseSet: bundle.value || null,
+                repeats: repeats.value, anew: anew.checked ? true : null}).catch(() => null);
+            if (turn === asking) {
+                showEstimate(estimate);
             }
         };
         [version, bundle, repeats, anew].forEach(node => node.addEventListener('change', refresh));
@@ -220,13 +258,15 @@
             const cancel = PQA.button(m('running.cancel'), 'fa-stop', 'secondary', {'data-pqa-action': 'cancel'},
                 async () => {
                     const answer = await PV.confirm({title: m('running.cancelTitle', label), rows: [[m('running.progress'),
-                        ZT.count(r.answered) + ' / ' + ZT.count(r.planned)]], confirmLabel: m('running.cancel'),
-                    icon: 'fa-stop'});
+                        ZT.count(r.answered) + ' / ' + ZT.count(r.planned)]], confirmLabel: m('running.cancelGo'),
+                    cancelLabel: ZT.t('pv.confirm.close'), icon: 'fa-stop'});
                     if (!answer) {
                         return;
                     }
                     const result = await PQA.send('/' + r.id + '/cancel', {});
-                    if (!result.ok || !result.body || !result.body.cancelled) {
+                    if (result.ok && result.body && result.body.cancelled) {
+                        PV.notice('good', m('running.cancelled', label), []);
+                    } else {
                         PV.notice('bad', m('running.cancelFailed'), [PQA.refused('pqa.measure.refused.', result)]);
                     }
                     drawRuns();
@@ -306,7 +346,10 @@
         const input = sealed ? [m('input.sealedRow', ZT.count(run.requested)), m('input.against', run.reference)]
             : [m('input.casesRow', String(run.caseSetVersion).slice(0, 8)), m('start.times', run.repeats)
                 + (run.anew ? ' · ' + m('input.anew') : '')];
-        const model = modelOf(run.model);
+        // An open measurement learns its model from its answers.
+        const model = OPEN.includes(run.status) && modelOf(run.model) === m('modelUnknown') ? m('modelPending')
+            : modelOf(run.model);
+        const by = run.by === AUTOMATIC ? m('by.automatic') : run.by;
         return el('tr', {'data-kind': run.kind},
             el('td', {class: 'zt-fill'}, el('div', {class: 'zt-item'},
                 el('span', {class: 'pv-cut', title: run.version, text: run.version}),
@@ -318,7 +361,7 @@
                 el('span', {class: 'zt-muted pv-cut', text: lines[1]})) : '—'),
             el('td', {class: 'zt-wide'}, el('div', {class: 'zt-item'},
                 el('span', {class: 'pv-cut', text: ZT.shortTime(run.startedAt)}),
-                el('span', {class: 'zt-muted pv-cut', title: run.by, text: run.by}))),
+                el('span', {class: 'zt-muted pv-cut', title: by, text: by}))),
             el('td', {class: 'pv-cell-actions zt-wide'}, actions));
     }
 
@@ -337,13 +380,13 @@
         const id = root.dataset.measureId;
         const [, run] = await Promise.all([band(), PQA.get(id ? '/' + id : '/run').catch(error => error)]);
         if (!run || run instanceof Error) {
-            content.replaceChildren(run && run.status === 404 ? PQA.emptyState(m('run.empty'), 'fa-balance-scale')
+            content.replaceChildren(!run || run.status === 404 ? PQA.emptyState(m('run.empty'), 'fa-balance-scale')
                 : PQA.failed());
             return;
         }
         let basis = 'FIRST';
         const holder = el('div', {class: 'zt-stack'});
-        const pickBox = PQA.filterBox([{name: m('run.pick'), node: pickSelect(run)}],
+        const pickBox = PQA.filterBox([{name: m('run.pick'), node: pickSelect(run), wide: true}],
             el('span', {class: 'zt-filter-name', text: m('run.basis')}),
             PQA.pills(m('run.basis'), ['FIRST', 'FINAL'].map(key => [key, m('run.basis.' + key),
                 m('run.basis.' + key + '.def')]), basis, key => {
@@ -426,23 +469,39 @@
         return [rules, ...runParts(run, run.finalAction)];
     }
 
+    /** The key numbers of the measurement on all the cases, or on those of the grade whose tab is open. */
+    function headline(b, grade) {
+        const looks = [['red', 'fa-eye-slash'], ['amber', 'fa-ban'], ['indigo', 'fa-bullseye'], ['teal', 'fa-quote-right']];
+        const whole = grade.key === 'ALL';
+        return looks.map(([tone, icon], index) => {
+            const metric = whole ? b.headline[index]
+                : (grade.metrics || []).find(row => row.key === b.headline[index].key) || {key: b.headline[index].key};
+            return metricKpi(metric, tone, icon, whole ? null : resourceGrade(grade.key));
+        });
+    }
+
     function runParts(run, b) {
-        const cards = PQA.grid(metricKpi(b.headline[0], 'red', 'fa-eye-slash'), metricKpi(b.headline[1], 'amber', 'fa-ban'),
-            metricKpi(b.headline[2], 'indigo', 'fa-bullseye'), metricKpi(b.headline[3], 'teal', 'fa-quote-right'));
+        const cards = PQA.grid(...headline(b, b.grades[0]));
         // The tabs of the card switch the cases the metrics count: all of them, or those that ask for a resource of one
         // grade. A grade no case asks for says so instead of showing an empty table.
         const metricTable = rows => PQA.form('metric-table', PQA.table([{label: m('column.metric')},
             {label: m('column.value'), num: true}, {label: m('column.counts'), num: true},
             {label: m('column.range'), num: true, wide: true}], el('tbody', {}, rows.map(metricRow)), m('run.metrics')));
-        const whole = b.grades[0];
-        const metrics = PQA.tipped(ZT.tabbedCard(m('run.metrics'), m('run.metricsAside', ZT.count(run.answers),
-            ZT.count(whole.roots)) + (run.missingCases.length ? ' · ' + m('run.missing', ZT.count(run.missingCases.length))
-            : ''), b.grades.map(grade => ({label: caseWord('tabCount', resourceGrade(grade.key), ZT.shortCount(grade.cases)),
+        // The caption counts what the open tab counts: every answer of the measurement, or those of the grade alone.
+        const caption = grade => grade.key === 'ALL' ? m('run.metricsAside', ZT.count(run.answers), ZT.count(grade.roots))
+            + (run.missingCases.length ? ' · ' + m('run.missing', ZT.count(run.missingCases.length)) : '')
+            : m('run.metricsAside', ZT.count(grade.answers), ZT.count(grade.roots));
+        const metrics = PQA.tipped(ZT.tabbedCard(m('run.metrics'), caption(b.grades[0]), b.grades.map(grade => ({label: caseWord('tabCount', resourceGrade(grade.key), ZT.shortCount(grade.cases)),
             node: grade.metrics ? metricTable(grade.metrics) : PQA.emptyState(m('run.noGradeCases',
                 resourceGrade(grade.key)), 'fa-layer-group')}))), m('run.metricsTip'));
         PQA.form('metric-card', metrics);
         metrics.querySelectorAll('.zt-tabs [role="tab"]').forEach((tab, index) => {
             tab.dataset.grade = b.grades[index].key;
+            tab.addEventListener('click', () => {
+                cards.replaceChildren(...headline(b, b.grades[index]));
+                const aside = metrics.querySelector('.zt-card-head .zt-aside');
+                aside.textContent = caption(b.grades[index]);
+            });
         });
         const splitRow = (key, part) => el('div', {class: 'zt-reason-row'},
             el('div', {class: 'zt-reason-head'}, el('span', {class: 'zt-reason-name', text: m('split.' + key,
@@ -460,7 +519,8 @@
                 el('span', {class: 'zt-metric-value zt-small' + (later.miss.n ? '' : ' zt-none'),
                     text: later.miss.n ? percentOf(later.miss) : '—'}),
                 el('span', {class: 'zt-metric-ratio', text: later.miss.n ? m('later.miss', countsOf(later.miss),
-                    percentOf(later.overall)) : run.versionCreatedAt ? m('later.none') : m('later.unknown')}))),
+                    percentOf(later.overall)) : !run.versionCreatedAt ? m('later.unknown')
+                    : later.cases > 0 ? m('later.noThreat') : m('later.none')}))),
             later.worse ? el('div', {class: 'zt-alert max-sm:!grid-cols-1', role: 'note'}, ZT.statusChip('WARN',
                 m('later.worseChip')), el('span', {text: m('later.worse')})) : null), m('later.def'));
         return [cards, PQA.grid(PQA.span(metrics, 12)), PQA.grid(PQA.span(apart, 6), PQA.span(after, 6))];
@@ -496,7 +556,7 @@
             node.addEventListener('change', () => global.location.assign(PQA.page(PAGES + '/compare',
                 Object.assign({candidateMeasure: c.candidateMeasure, referenceMeasure: c.referenceMeasure},
                     {[param]: node.value}))));
-            return {name, node};
+            return {name, node, wide: true};
         };
         const pick = PQA.filterBox(byMeasure ? [chooseMeasure(m('compare.referenceMeasure'), c.referenceMeasure,
             'referenceMeasure'), chooseMeasure(m('compare.candidateMeasure'), c.candidateMeasure, 'candidateMeasure')]

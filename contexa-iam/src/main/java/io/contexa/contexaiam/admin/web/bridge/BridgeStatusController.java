@@ -16,6 +16,7 @@
 package io.contexa.contexaiam.admin.web.bridge;
 
 import io.contexa.contexacommon.repository.UserRepository;
+import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacommon.security.bridge.identity.IdentityDiagnostics;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -35,7 +36,8 @@ import java.util.List;
 /**
  * The user bridge status screen of the console, under the Zero Trust group: what resolving the users of requests came
  * to on this node since the application started, read from the bridge diagnostics. The screen only reads; an
- * application without the diagnostics (the bridge is off) gets the screen that says so. An administrator's screen only.
+ * application without the diagnostics (the bridge is off) gets the screen that says so, and so does one whose setting
+ * {@code contexa.bridge.enabled} is false: its zeros are no requests without a user. An administrator's screen only.
  */
 @Slf4j
 @Controller
@@ -53,21 +55,26 @@ public class BridgeStatusController {
     private final ObjectProvider<IdentityDiagnostics> diagnostics;
     @Nullable
     private final ObjectProvider<UserRepository> users;
+    @Nullable
+    private final ObjectProvider<BridgeProperties> settings;
 
     /**
      * @param diagnostics the bridge diagnostics ({@code contexaIdentityDiagnostics}), absent when the bridge is off
      */
     public BridgeStatusController(ObjectProvider<IdentityDiagnostics> diagnostics) {
-        this(diagnostics, null);
+        this(diagnostics, null, null);
     }
 
     /**
-     * @param users the users of Contexa's database, for the people whose copies are still kept in several rows
+     * @param users    the users of Contexa's database, for the people whose copies are still kept in several rows
+     * @param settings the settings of the bridge, which may switch it off
      */
     public BridgeStatusController(ObjectProvider<IdentityDiagnostics> diagnostics,
-                                  @Nullable ObjectProvider<UserRepository> users) {
+                                  @Nullable ObjectProvider<UserRepository> users,
+                                  @Nullable ObjectProvider<BridgeProperties> settings) {
         this.diagnostics = diagnostics;
         this.users = users;
+        this.settings = settings;
     }
 
     @GetMapping(PATH)
@@ -75,6 +82,8 @@ public class BridgeStatusController {
         requireAdmin(authentication);
         IdentityDiagnostics found = diagnostics.getIfAvailable();
         model.addAttribute("activePage", ACTIVE_PAGE);
+        BridgeProperties bridge = settings != null ? settings.getIfAvailable() : null;
+        model.addAttribute("switchedOff", bridge != null && !bridge.isEnabled());
         model.addAttribute("bridge", found != null ? BridgeStatus.of(found.snapshot()) : BridgeStatus.off());
         List<UserRepository.SplitCopies> split = splitCopies();
         model.addAttribute("splitCopies", split.size() > SPLIT_COPIES_SHOWN ? split.subList(0, SPLIT_COPIES_SHOWN) : split);

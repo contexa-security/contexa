@@ -158,7 +158,7 @@
             base.append(option);
         });
         base.addEventListener('change', async () => {
-            if (changed()) {
+            if (changed() || state.title.trim() || state.description.trim()) {
                 const answer = await PV.confirm({title: t('pv.new.baseChangeTitle'),
                     rows: [[t('pv.new.base'), base.options[base.selectedIndex].text]],
                     content: [el('p', {class: 'zt-muted', text: t('pv.new.baseChangeLine')})],
@@ -236,7 +236,7 @@
             }
         });
         flush();
-        holder.append(list, addBar('SYSTEM', draft.systemPlaces, draft), preparedBox(draft));
+        holder.append(...[list, addBar('SYSTEM', draft.systemPlaces, draft), preparedBox(draft)].filter(Boolean));
     }
 
     /** Added parts placed after another added part, in the order they were added. */
@@ -406,7 +406,8 @@
             }, {name: kind === 'SYSTEM' ? 'add-part' : 'add-block'}),
             el('label', {class: 'zt-filter-field pv-inline'}, el('span', {class: 'zt-filter-name', text: t('pv.new.place')}),
                 place),
-            el('span', {class: 'zt-muted', text: t(kind === 'SYSTEM' ? 'pv.new.addPartNote' : 'pv.new.addBlockNote')}));
+            el('span', {class: 'zt-muted', text: t(kind !== 'SYSTEM' ? 'pv.new.addBlockNote'
+                : draft.decisionPrompt ? 'pv.new.addPartNote' : 'pv.new.addPartNote.other')}));
     }
 
     function newKey(kind) {

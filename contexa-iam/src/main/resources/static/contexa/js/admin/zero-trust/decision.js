@@ -77,6 +77,17 @@
 
     // ----- the conclusion and its chips -----
 
+    /** What the model proposed: nothing where the engine decided without an answer of the model. */
+    function proposedText(detail) {
+        if (detail.source === 'MODEL_LESS') {
+            return t(P + 'chip.noProposal');
+        }
+        if (!detail.proposedAction || !detail.source) {
+            return '—';
+        }
+        return detail.proposedAction === detail.action ? t(P + 'chip.proposedSame') : actionLabel(detail.proposedAction);
+    }
+
     function sourceText(detail) {
         const source = known(D + 'source.' + detail.source, detail.source);
         return detail.cause ? t(P + 'chip.sourceCause', source, ZT.causeName(detail.cause))
@@ -89,8 +100,7 @@
             .filter(Boolean).join(' · ');
         parts.conclusion = el('p', {class: 'zt-summary-main', text: detail.conclusion || '—'});
         const facts = [
-            [t(P + 'fact.proposed'), detail.proposedAction ? (detail.proposedAction === detail.action
-                ? t(P + 'chip.proposedSame') : actionLabel(detail.proposedAction)) : '—'],
+            [t(P + 'fact.proposed'), proposedText(detail)],
             [t(P + 'fact.source'), detail.source ? sourceText(detail) : '—'],
             [t(P + 'fact.timing'), detail.timing ? known(D + 'timing.' + detail.timing, detail.timing) : '—'],
             [t(P + 'fact.total'), ZT.seconds(detail.totalMs)],
@@ -117,6 +127,11 @@
         return chips.length ? el('div', {class: 'zt-toolbar'}, chips) : null;
     }
 
+    function otherText(other) {
+        return [other.source === 'MODEL_LESS' ? known(D + 'source.MODEL_LESS', other.source) : null,
+            actionLabel(other.action)].filter(Boolean).join(' · ');
+    }
+
     /**
      * The other judgements of the same request, each opening its own record: a request the model did not answer is
      * asked about again, and the answer is the decision that applied from then on.
@@ -130,8 +145,7 @@
             others.map(other => el('a', {class: 'zt-link',
                 href: PAGES + '/decisions/' + encodeURIComponent(other.observationId),
                 text: [ZT.time(other.createdAt), known(P + 'attempt.' + other.attempt, other.attempt),
-                    other.source === 'MODEL_LESS' ? known(D + 'source.MODEL_LESS', other.source) : null,
-                    actionLabel(other.action)].filter(Boolean).join(' · ') + ' ›'})));
+                    otherText(other)].filter(Boolean).join(' · ') + ' ›'})));
     }
 
     /**
@@ -151,7 +165,7 @@
             return el('div', {title: breach.rule || '', text: t(P + 'breach.item', layer, rules)});
         });
         return el('div', {class: 'zt-warning', role: 'note'}, el('div', {text: t(P + 'breach.title')}), items,
-            detail.inReview ? el('div', {text: t(P + 'breach.queued')}) : null);
+            detail.inReview ? el('div', {'data-zt': 'in-review', text: t(P + 'breach.queued')}) : null);
     }
 
     /** The model's own sentence, marked as its words; the engine's is never shown as the model's. */
@@ -168,7 +182,7 @@
      * wrote stays its record, in the title.
      */
     function engineWords(detail) {
-        if (!detail.engineReason) {
+        if (!detail.engineReason || !detail.source) {
             return null;
         }
         const cause = detail.cause ? ZT.causeName(detail.cause) : '—';
@@ -310,21 +324,31 @@
 
     // ----- (5) what came of it -----
 
-    function outcomeItem(text, at, note) {
+    function outcomeItem(text, at, note, href) {
         return el('li', {class: 'zt-result-row zt-outcome', title: note ? t(P + 'quote', note) : text},
-            el('span', {class: 'zt-result-name', text}), el('span', {class: 'zt-muted', text: ZT.time(at)}));
+            href ? el('a', {class: 'zt-result-name zt-link', href, text: text + ' ›'})
+                : el('span', {class: 'zt-result-name', text}), el('span', {class: 'zt-muted', text: ZT.time(at)}));
+    }
+
+    /** The judgements of the same request that came after this one: what applied to the request from then on. */
+    function laterDecisions(detail) {
+        const at = new Date(detail.createdAt).getTime();
+        return (detail.sameRequest || []).filter(other => new Date(other.createdAt).getTime() > at).map(other => ({
+            at: other.createdAt, node: outcomeItem(t(P + 'outcomes.later', otherText(other)), other.createdAt, null,
+                PAGES + '/decisions/' + encodeURIComponent(other.observationId))}));
     }
 
     function fillOutcomes(list, detail) {
         const outcomes = detail.outcomes || [];
-        list.replaceChildren(outcomeItem(t(P + 'outcomes.decided', actionLabel(detail.action)), detail.createdAt, null));
-        outcomes.forEach(outcome => {
+        const came = outcomes.map(outcome => {
             const text = [known(D + 'outcome.' + outcome.kind, outcome.kind), outcome.actor,
                 outcome.reason ? known(P + 'evaluation.reason.' + outcome.reason, outcome.reason) : null]
                 .filter(Boolean).join(' · ');
-            list.append(outcomeItem(text, outcome.at, outcome.note));
-        });
-        if (!outcomes.length) {
+            return {at: outcome.at, node: outcomeItem(text, outcome.at, outcome.note)};
+        }).concat(laterDecisions(detail)).sort((a, b) => new Date(a.at) - new Date(b.at));
+        list.replaceChildren(outcomeItem(t(P + 'outcomes.decided', actionLabel(detail.action)), detail.createdAt, null),
+            ...came.map(item => item.node));
+        if (!came.length) {
             list.append(el('li', {class: 'zt-muted zt-outcome-none', text: t(P + 'outcomes.none')}));
         }
         // A passed step-up or a release learned the request into the user's baseline
@@ -344,6 +368,13 @@
     }
 
     // ----- (6) where the time went, and the records behind the decision -----
+
+    /** Why a decision may have no seal: a stopped one is always due for it, an allowed one only by the sample. */
+    function noEvidence(detail) {
+        const why = detail.action === 'NO_DECISION' ? 'noDecision'
+            : ['CHALLENGE', 'ESCALATE', 'BLOCK'].includes(detail.action) ? 'stopped' : 'allowed';
+        return el('span', {class: 'zt-muted', text: t(P + 'links.noEvidence'), title: t(P + 'links.noEvidence.' + why)});
+    }
 
     function timingsCard(detail) {
         const timings = detail.timings || {};
@@ -371,11 +402,19 @@
             detail.packageId
                 ? el('a', {class: 'zt-link', href: EVIDENCE + encodeURIComponent(detail.packageId),
                     text: t(P + 'links.evidence')})
-                : el('span', {class: 'zt-muted', text: t(P + 'links.noEvidence')})));
+                : noEvidence(detail)));
         return card;
     }
 
     // ----- the administrator's evaluation -----
+
+    /** What the standing block means before an evaluation, and after one that kept it or could not lift it. */
+    function standingKey(detail) {
+        const kinds = (detail.outcomes || []).map(outcome => outcome.kind).filter(kind => kind.startsWith('EVALUATED_'));
+        const last = kinds[kinds.length - 1];
+        return last === 'EVALUATED_VALID' ? 'evaluation.standingKept'
+            : last === 'EVALUATED_INVALID' ? 'evaluation.standingLeft' : 'evaluation.standing';
+    }
 
     function choices(legend, name, options) {
         return el('fieldset', {}, el('legend', {text: legend}), options.map(([value, text]) => el('label', {},
@@ -399,7 +438,7 @@
         // The evaluation can make the decision a labelled case in the same step, from its seal.
         const promote = caseChoice(detail);
         // SHADOW does not decide on a user it would have blocked again while the block stands, as ENFORCE does not.
-        parts.standing = detail.shadowBlockStands ? muted(t(P + 'evaluation.standing')) : null;
+        parts.standing = detail.shadowBlockStands ? muted(t(P + standingKey(detail))) : null;
         form.append(...[verdict, reasons, el('label', {for: noteId, text: t(P + 'evaluation.note')}), note, parts.standing,
             promote ? promote.node : null, el('div', {class: 'zt-toolbar'}, save), status].filter(Boolean));
         if (promote) {
@@ -449,6 +488,7 @@
             }
         });
         const card = ZT.card(t(P + 'evaluation.title'), detail.inReview ? t(P + 'evaluation.inReview') : null, form);
+        parts.inReview = detail.inReview ? card.querySelector('.zt-card-head .zt-aside') : null;
         parts.observe = observeButton(detail, parts, status);
         const more = [parts.observe, breachButton(detail, parts, status)].filter(Boolean);
         if (more.length) {
@@ -466,7 +506,7 @@
             {'data-zt': 'observe-again', title: t(P + 'observeAgain.tip')});
         button.addEventListener('click', async () => {
             const asked = await PARTS.dialog({title: t(P + 'observeAgain.title'),
-                rows: [[t(P + 'case.decision'), actionLabel(detail.action) + ' · ' + (detail.resource || '—')],
+                rows: [[t(P + 'case.decision'), actionLabel(detail.action) + ' · ' + (ZT.shortResource(detail.resource) || '—')],
                     [t(P + 'observeAgain.user'), detail.user || '—']],
                 content: [muted(t(P + 'observeAgain.explain'))],
                 confirmLabel: t(P + 'observeAgain.confirm'), cancelLabel: t(P + 'case.cancel'), icon: 'fa-eye'});
@@ -495,9 +535,9 @@
 
     /**
      * The decision read again after something was kept on it: its outcomes, its conclusion, and whether the block
-     * SHADOW remembered still stands.
+     * SHADOW remembered still stands (failed: its store did not let it be lifted, so its answer is not relied on).
      */
-    async function reread(parts, status, stood) {
+    async function reread(parts, status, stood, failed) {
         let fresh;
         try {
             fresh = await ZT.load(path);
@@ -507,11 +547,14 @@
         }
         fillOutcomes(parts.outcomes, fresh);
         parts.conclusion.textContent = fresh.conclusion || '—';
-        if (stood) {
+        if (stood && !failed) {
             status.append(el('div', {text: t(P + (fresh.shadowBlockStands ? 'evaluation.blockStands'
                 : 'evaluation.observedAgain'))}));
         }
-        if (stood && !fresh.shadowBlockStands) {
+        if (parts.standing && fresh.shadowBlockStands) {
+            parts.standing.textContent = t(P + standingKey(fresh));
+        }
+        if (stood && !failed && !fresh.shadowBlockStands) {
             [parts.standing, parts.observe].filter(Boolean).forEach(node => node.remove());
             parts.standing = null;
         }
@@ -539,7 +582,7 @@
     async function evaluateAsCase(detail, evaluation, parts, status, save, ready) {
         const answer = ANSWER.fields({action: detail.action, evaluation});
         const asked = await PARTS.dialog({title: t(P + 'case.title'),
-            rows: [[t(P + 'case.decision'), actionLabel(detail.action) + ' · ' + (detail.resource || '—')],
+            rows: [[t(P + 'case.decision'), actionLabel(detail.action) + ' · ' + (ZT.shortResource(detail.resource) || '—')],
                 [t(P + 'case.evaluation'), evaluation.valid ? t(P + 'evaluation.valid')
                     : t(P + 'evaluation.invalid') + ' · ' + known(P + 'evaluation.reason.' + evaluation.reason,
                     evaluation.reason || '—')]],
@@ -558,7 +601,7 @@
             result = {ok: false, status: null, body: null};
         }
         if (result.ok) {
-            await saved({kind: result.body.evaluation}, parts, status);
+            await saved({kind: result.body.evaluation, liftFailed: result.body.liftFailed}, parts, status);
             status.prepend(el('div', {text: t(P + 'case.saved', ANSWER.doneLines(result.body).join(' · '))}));
         } else {
             const why = ANSWER.refusal(result.body);
@@ -590,7 +633,7 @@
             const note = el('textarea', {class: 'modern-input zt-textarea', name: 'breachNote', rows: '3',
                 maxlength: String(NOTE_LIMIT), placeholder: t(P + 'laterBreach.noteHint'), 'aria-label': t(P + 'laterBreach.note')});
             const asked = await PARTS.dialog({title: t(P + 'laterBreach.title'),
-                rows: [[t(P + 'case.decision'), actionLabel(detail.action) + ' · ' + (detail.resource || '—')],
+                rows: [[t(P + 'case.decision'), actionLabel(detail.action) + ' · ' + (ZT.shortResource(detail.resource) || '—')],
                     [t(P + 'laterBreach.request'), detail.requestId || '—']],
                 content: [PARTS.field(t(P + 'laterBreach.note'), note), muted(t(P + 'laterBreach.explain'))],
                 confirmLabel: t(P + 'laterBreach.confirm'), cancelLabel: t(P + 'case.cancel'),
@@ -652,7 +695,13 @@
         const kind = body && body.kind ? body.kind : null;
         status.replaceChildren(el('div', {text: t(P + 'evaluation.saved',
             kind ? known('zt.console.outcome.' + kind, kind) : '')}));
-        await reread(parts, status, Boolean(parts.standing));
+        // The evaluation took the decision out of the review queue
+        [parts.inReview, content.querySelector('[data-zt="in-review"]')].filter(Boolean).forEach(node => node.remove());
+        const failed = Boolean(body && body.liftFailed && parts.standing);
+        if (failed) {
+            status.append(el('div', {class: 'zt-warning', role: 'alert', text: t(P + 'evaluation.liftFailed')}));
+        }
+        await reread(parts, status, Boolean(parts.standing), failed);
         try {
             const queue = await ZT.load('/review-queue', {cursor: null});
             const next = queue.items.find(item => item.observationId !== observationId);

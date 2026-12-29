@@ -46,6 +46,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -53,6 +54,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * The labelled cases of the prompt quality measurement and their published sets, by the scope
@@ -367,10 +369,11 @@ public class PromptQualityCases {
     }
 
     /**
-     * Another administrator confirms the answer of a case, which may then enter a published set.
+     * Another administrator confirms the answer of a case, which may then enter a published set. With two-person
+     * confirmation off, whoever set the answer may confirm one that still waits from when it was on.
      *
-     * @throws RefusedException when there is no such case, its answer is confirmed already, or the one confirming it
-     *                          set it
+     * @throws RefusedException when there is no such case, its answer is confirmed already, or, with two-person
+     *                          confirmation on, the one confirming it set it
      */
     public Kept confirm(String scope, String prompt, String key, String actor) {
         Kept kept = kept(scope, prompt, key).orElseThrow(() -> new RefusedException(Refusal.NOT_FOUND,
@@ -380,7 +383,7 @@ public class PromptQualityCases {
                     + " is confirmed already");
         }
         String who = actorOf(actor);
-        if (who.equals(kept.labelledBy())) {
+        if (twoPersonConfirmation && who.equals(kept.labelledBy())) {
             throw new RefusedException(Refusal.SELF_CONFIRMATION, "The answer of the case " + key
                     + " is confirmed by an administrator other than the one who set it");
         }
@@ -634,6 +637,25 @@ public class PromptQualityCases {
     public List<PublishedSet> publishedSets(String scope, String prompt, int limit) {
         return jdbc.get().query(SET_SQL + " where registry_scope = ? and prompt_key = ? order by published_at desc, id desc"
                 + " limit ?", SET_ROW, scopeOf(scope), prompt, Math.max(1, limit));
+    }
+
+    /**
+     * How many cases of each published set were deleted since, by the set's id; a set none of whose cases was deleted is
+     * not in it. A set keeps the key of a deleted case without its answer.
+     */
+    public Map<Long, Integer> deletedCases(List<PublishedSet> sets) {
+        if (sets.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Integer> deleted = new LinkedHashMap<>();
+        jdbc.get().query("select set_id, count(*) from ctxa_prompt_version_case_set_member where origin <> ?"
+                + " and expectation is null and set_id in ("
+                + String.join(", ", Collections.nCopies(sets.size(), "?")) + ") group by set_id",
+                rs -> {
+                    deleted.put(rs.getLong(1), rs.getInt(2));
+                }, Stream.concat(Stream.of((Object) QualityCaseOrigin.CONTEXA.name()),
+                        sets.stream().map(PublishedSet::id)).toArray());
+        return deleted;
     }
 
     /** The latest set published in the scope. */

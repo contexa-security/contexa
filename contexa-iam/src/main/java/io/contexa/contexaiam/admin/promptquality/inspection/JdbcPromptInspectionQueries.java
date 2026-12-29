@@ -241,6 +241,9 @@ public class JdbcPromptInspectionQueries {
     public static final List<String> EVIDENCE_RESULTS = List.of("PROBLEM", "INTEGRITY", "TRACE", "SOURCE", "UNCHECKED",
             "WHOLE");
 
+    /** How many users of the period the filter offers; any other is typed. */
+    static final int FILTER_USERS = 100;
+
     /** The actions of the decisions that stopped; the others allowed. */
     private static final String STOPPED = "('CHALLENGE', 'ESCALATE', 'BLOCK')";
 
@@ -258,6 +261,8 @@ public class JdbcPromptInspectionQueries {
                        contexa_safe_jsonb(p.request_facts_json) ->> 'httpMethod' as http_method,
                        contexa_safe_jsonb(p.request_facts_json) ->> 'requestPath' as request_path,
                        coalesce(contexa_safe_jsonb(p.decision_json) ->> 'action', '') as action,
+                       case when contexa_safe_jsonb(p.decision_json) ->> 'decisionAppliedStage' = 'SHADOW' then 'SHADOW'
+                            else 'DECISION' end as stage,
                        coalesce(contexa_safe_jsonb(p.prompt_execution_metadata_json) ->> 'promptVersionName',
                                 contexa_safe_jsonb(p.prompt_execution_metadata_json) #>> '{%s,promptBundleVersion}')
                            as version,
@@ -284,33 +289,35 @@ public class JdbcPromptInspectionQueries {
     /**
      * A sealed decision as the list shows it; each check's result is OK, MISMATCH or UNCHECKED. As the sealed prompt
      * list showed them: the latest result's verdict ({@link #NOT_INSPECTED} without one), its mismatches and the items
-     * it could not check (none without one), the inspector and when it inspected.
+     * it could not check (none without one), the inspector and when it inspected. The stage tells a shadow run's seal
+     * ({@link #SHADOW_STAGE}), whose answer was applied to nobody, from an applied decision's.
      */
     public record EvidenceRow(String packageId, Instant capturedAt, String userId, String httpMethod,
                               String requestPath, String action, String version, String integrity, String trace,
                               String source, String verdict, Integer mismatchCount, Integer unverifiableCount,
-                              String inspectorVersion, Instant inspectedAt) {
+                              String inspectorVersion, Instant inspectedAt, String stage) {
     }
 
     /**
-     * The sealed decisions of the period, whatever the filter: how many, how many stopped and allowed, and how many a
-     * check of the audit found mismatched.
+     * The sealed decisions of the period, whatever the filter: how many, how many of the applied ones stopped and
+     * allowed, how many are of a shadow run, and how many a check of the audit found mismatched.
      *
      * @param earlier           those whose latest result is an earlier inspector's: this one has not inspected them, or
      *                          is inspecting them again
      * @param earlierMismatched those of them that earlier result calls mismatched
      */
-    public record EvidenceTotals(long sealed, long stopped, long allowed, long integrity, long trace, long source,
-                                 long earlier, long earlierMismatched) {
+    public record EvidenceTotals(long sealed, long stopped, long allowed, long shadow, long integrity, long trace,
+                                 long source, long earlier, long earlierMismatched) {
     }
 
     /**
-     * A page of the list, the totals of the period and the versions its decisions ran, for the filter.
+     * A page of the list, the totals of the period, and the versions its decisions ran and their users, for the filter.
      *
+     * @param users            the users of the period by name, the first {@value #FILTER_USERS} of them
      * @param inspectorVersion the inspector of this build, which tells an earlier one's result from its own
      */
     public record EvidencePage(long total, int page, int size, List<EvidenceRow> rows, EvidenceTotals totals,
-                               List<String> versions, String inspectorVersion) {
+                               List<String> versions, List<String> users, String inspectorVersion) {
     }
 
     /**
@@ -332,7 +339,7 @@ public class JdbcPromptInspectionQueries {
         List<EvidenceRow> rows = jdbc.query(EVIDENCE + """
                 select e.package_id, e.captured_at, e.user_id, e.http_method, e.request_path, e.action, e.version,
                        e.integrity, e.trace, e.source, e.verdict, e.mismatch_count, e.unverifiable_count,
-                       e.inspector_version, e.inspected_at
+                       e.inspector_version, e.inspected_at, e.stage
                   from evidence e
                 """ + where + """
                  order by e.captured_at desc, e.id desc
@@ -340,8 +347,9 @@ public class JdbcPromptInspectionQueries {
                 """, (rs, rowNum) -> evidenceRow(rs), pageArguments.toArray());
         EvidenceTotals totals = jdbc.queryForObject(EVIDENCE + """
                 select count(*) as sealed,
-                       count(*) filter (where e.action in %s) as stopped,
-                       count(*) filter (where e.action = 'ALLOW') as allowed,
+                       count(*) filter (where e.stage = 'DECISION' and e.action in %s) as stopped,
+                       count(*) filter (where e.stage = 'DECISION' and e.action = 'ALLOW') as allowed,
+                       count(*) filter (where e.stage = 'SHADOW') as shadow,
                        count(*) filter (where e.integrity = 'MISMATCH') as integrity,
                        count(*) filter (where e.trace = 'MISMATCH') as trace,
                        count(*) filter (where e.source = 'MISMATCH') as source,
@@ -350,12 +358,17 @@ public class JdbcPromptInspectionQueries {
                                           and 'MISMATCH' in (e.integrity, e.trace, e.source)) as earlier_mismatched
                   from evidence e
                 """.formatted(STOPPED), (rs, rowNum) -> new EvidenceTotals(rs.getLong("sealed"),
-                rs.getLong("stopped"), rs.getLong("allowed"), rs.getLong("integrity"), rs.getLong("trace"),
-                rs.getLong("source"), rs.getLong("earlier"), rs.getLong("earlier_mismatched")), period);
+                rs.getLong("stopped"), rs.getLong("allowed"), rs.getLong("shadow"), rs.getLong("integrity"),
+                rs.getLong("trace"), rs.getLong("source"), rs.getLong("earlier"), rs.getLong("earlier_mismatched")),
+                period);
         List<String> versions = jdbc.queryForList(EVIDENCE + """
                 select distinct e.version from evidence e where e.version is not null order by 1 limit 100
                 """, String.class, period);
-        return new EvidencePage(total == null ? 0L : total, safePage, safeSize, rows, totals, versions,
+        List<String> users = jdbc.queryForList("""
+                select distinct p.user_id from ctxa_sealed_evidence_package p
+                 where p.captured_at between ? and ? and p.user_id is not null order by 1 limit %d
+                """.formatted(FILTER_USERS), String.class, Timestamp.from(filter.from()), Timestamp.from(filter.to()));
+        return new EvidencePage(total == null ? 0L : total, safePage, safeSize, rows, totals, versions, users,
                 PromptInspector.INSPECTOR_VERSION);
     }
 
@@ -475,7 +488,8 @@ public class JdbcPromptInspectionQueries {
                 rs.getString("source"), verdict != null ? verdict : NOT_INSPECTED,
                 verdict != null ? rs.getInt("mismatch_count") : null,
                 verdict != null ? rs.getInt("unverifiable_count") : null,
-                rs.getString("inspector_version"), inspectedAt != null ? inspectedAt.toInstant() : null);
+                rs.getString("inspector_version"), inspectedAt != null ? inspectedAt.toInstant() : null,
+                rs.getString("stage"));
     }
 
     private static PackageRow packageRow(ResultSet rs) throws SQLException {

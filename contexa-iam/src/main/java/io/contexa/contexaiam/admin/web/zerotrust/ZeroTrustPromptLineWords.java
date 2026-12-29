@@ -15,8 +15,12 @@
  */
 package io.contexa.contexaiam.admin.web.zerotrust;
 
+import io.contexa.contexacore.autonomous.context.support.PastDeniedDecisions;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -42,6 +46,22 @@ final class ZeroTrustPromptLineWords {
     private static final Pattern DATES = Pattern.compile("^(?:not established: )?learned on ([0-9]+) of ([0-9]+) dates?$");
     private static final Pattern STILL_CHANGING = Pattern.compile("^(?:not established: )?only ([0-9]+) learnings? to check"
             + " that new values stopped \\(([0-9]+) needed\\)$");
+    private static final Pattern OBSERVED = Pattern.compile("^([0-9]+) observations?$");
+    private static final Pattern PAST_RECORDS = Pattern.compile("^([0-9]+) personal past records?$");
+    private static final Pattern NOT_COMPARABLE = Pattern.compile("^vocabulary migration: ([0-9]+) observations? not"
+            + " comparable$");
+    /** What only repeats the state the line begins with. */
+    private static final Set<String> RESTATED = Set.of("personal baseline AVAILABLE", "personal baseline NO_DATA");
+    /** How a past decision that did not allow ended, by the words the line states it in. */
+    private static final Map<String, String> ENDED = Map.of(
+            PastDeniedDecisions.VERIFIED_BY_STEP_UP, "verified",
+            PastDeniedDecisions.RELEASED_BY_ADMINISTRATOR, "released",
+            PastDeniedDecisions.CONFIRMED_BY_ACCOUNTABLE_PERSON, "confirmed",
+            PastDeniedDecisions.NOT_VERIFIED, "notVerified",
+            PastDeniedDecisions.NOT_ASKED, "notAsked");
+    /** The decision of a past record, by the word its line states it with. */
+    private static final Map<String, String> RECORDED_DECISION = Map.of("allowed", "ALLOW", "challenged", "CHALLENGE",
+            "escalated", "ESCALATE", "blocked", "BLOCK");
     private static final Pattern SUBJECT = Pattern.compile("^agent (\\S+) acting for (\\S+), learned from this agent's own"
             + " requests$");
 
@@ -173,9 +193,41 @@ final class ZeroTrustPromptLineWords {
         return String.join(SEPARATOR, parts);
     }
 
+    /** One part of the state's details in words; null for a part that only repeats the state. */
     private String baselineDetail(String detail) {
-        if ("no learned requests".equals(detail)) {
-            return message("baseline.noneLearned", detail);
+        if (detail.isEmpty() || RESTATED.contains(detail)) {
+            return null;
+        }
+        switch (detail) {
+            case "no learned requests" -> {
+                return message("baseline.noneLearned", detail);
+            }
+            case "no observations" -> {
+                return message("baseline.noObservations", detail);
+            }
+            case "account flagged new" -> {
+                return message("baseline.accountNew", detail);
+            }
+            case "account not new" -> {
+                return message("baseline.accountKnown", detail);
+            }
+            case "personal baseline SERVICE_UNAVAILABLE" -> {
+                return message("baseline.unreadable", detail);
+            }
+            default -> {
+            }
+        }
+        Matcher observed = OBSERVED.matcher(detail);
+        if (observed.matches()) {
+            return message("baseline.observations", detail, observed.group(1));
+        }
+        Matcher records = PAST_RECORDS.matcher(detail);
+        if (records.matches()) {
+            return message("baseline.records", detail, records.group(1));
+        }
+        Matcher notComparable = NOT_COMPARABLE.matcher(detail);
+        if (notComparable.matches()) {
+            return message("baseline.notComparable", detail, notComparable.group(1));
         }
         Matcher needed = NEEDED.matcher(detail);
         if (needed.matches()) {
@@ -191,7 +243,7 @@ final class ZeroTrustPromptLineWords {
         }
         // The requests learned are the first number of the state; what follows says how many are needed.
         Matcher learned = LEARNED.matcher(detail);
-        return learned.matches() ? message("baseline.learned", detail, learned.group(1)) : null;
+        return learned.matches() ? message("baseline.learned", detail, learned.group(1)) : words.codes(detail);
     }
 
     private String baselineSubject(String value) {
@@ -399,9 +451,15 @@ final class ZeroTrustPromptLineWords {
         return String.join(SEPARATOR, parts);
     }
 
+    /** A past decision that did not allow: when, what, the decision and how it ended. */
     private String denied(Matcher m, String value) {
-        return message("session.earlier", value, words.date(m.group(1)) + m.group(2) + " " + words.action(m.group(4)),
-                decided(m.group(5)));
+        String when = words.date(m.group(1)) + m.group(2) + " " + words.action(m.group(4));
+        if (m.group(6) == null) {
+            return message("session.earlier", value, when, decided(m.group(5)));
+        }
+        String ended = ENDED.get(m.group(6));
+        return message("past.denied", value, when, decided(m.group(5)),
+                ended != null ? message("past.ended." + ended, m.group(6)) : words.codes(m.group(6)));
     }
 
     /** A past record: when, what, how it ended and whether it had this target; the parts that state nothing are left out. */
@@ -415,8 +473,10 @@ final class ZeroTrustPromptLineWords {
             } else if (part.startsWith("same target: ")) {
                 parts.add(message("same target: yes".equals(part) ? "target.this" : "same target: no".equals(part)
                         ? "target.other" : "past.targetUnknown", part));
-            } else if ("allowed".equals(part)) {
-                parts.add(decided("ALLOW"));
+            } else if (RECORDED_DECISION.containsKey(part)) {
+                parts.add(decided(RECORDED_DECISION.get(part)));
+            } else if ("decision not recorded".equals(part)) {
+                parts.add(message("past.decisionUnknown", part));
             } else if (part.startsWith("class ")) {
                 parts.add(message("past.class", part, words.resourceClass(part.substring("class ".length()))));
             }

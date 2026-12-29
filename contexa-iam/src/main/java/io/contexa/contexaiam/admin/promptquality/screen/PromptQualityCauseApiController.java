@@ -59,13 +59,15 @@ public class PromptQualityCauseApiController {
     public record Refused(String code, String message) {
     }
 
-    /** The causes of the latest finished measurement of the scope. */
+    /** The causes of the latest finished measurement of the scope; no content while there is none. */
     @ResponseBody
     @GetMapping(API + "/run/causes")
-    public CausesView latest(@RequestParam(required = false) String scope,
-                             @RequestParam(defaultValue = "true") boolean decisions, Authentication authentication) {
+    public ResponseEntity<CausesView> latest(@RequestParam(required = false) String scope,
+                                             @RequestParam(defaultValue = "true") boolean decisions,
+                                             Authentication authentication) {
         PromptQualityCaseApiController.requireAdmin(authentication);
-        return screen.causes(scope, null, decisions).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return screen.causes(scope, null, decisions).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @ResponseBody

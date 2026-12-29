@@ -102,8 +102,13 @@ public final class PromptQualityMeasureViews {
     public record VersionOption(int number, String name, String state) {
     }
 
-    /** A published bundle of cases a measurement can run on. */
-    public record SetOption(long id, String version, String name, int cases, Instant publishedAt) {
+    /**
+     * A published bundle of cases a measurement can run on.
+     *
+     * @param cases   the cases of it that are still here
+     * @param deleted the cases of it that were deleted since it was published
+     */
+    public record SetOption(long id, String version, String name, int cases, int deleted, Instant publishedAt) {
     }
 
     /**

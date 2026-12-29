@@ -51,8 +51,8 @@ public final class PromptQualityCaseViews {
     }
 
     /** A published bundle: its version (the content hash of its cases), its name and its cases. */
-    public record Bundle(long id, String version, String name, int cases, int defaultCases, String publishedBy,
-                         Instant publishedAt) {
+    public record Bundle(long id, String version, String name, int cases, int deleted, int defaultCases,
+                         String publishedBy, Instant publishedAt) {
     }
 
     /**

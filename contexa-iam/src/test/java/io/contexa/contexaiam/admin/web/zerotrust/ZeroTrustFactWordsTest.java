@@ -241,8 +241,8 @@ class ZeroTrustFactWordsTest {
                 .endsWith("requires a covering approval (exceptions: a covering change ticket)");
         assertThat(english.words(DecisionFactsResolver.DEVIATIONS_FROM_BASELINE,
                 EVERY_KIND.get(DecisionFactsResolver.DEVIATIONS_FROM_BASELINE))).isEqualTo("4 of 10 compared differ:"
-                + " Time of day 03:00 (seen 0 of 25) · Target projectKey (seen 0 of 25) · Resource class Critical (seen 0"
-                + " of 25) · Size 4,831 items (usual up to 29 items per export (median 17, 5 exports)) · not compared: Time"
+                + " Time of day 03:00 (seen 0 of 25) · Target path variable projectKey (seen 0 of 25) · Resource class"
+                + " Critical (seen 0 of 25) · Size 4,831 items (usual up to 29 items per export (median 17, 5 exports)) · not compared: Time"
                 + " of day (no observations in the window), Request rate (no usual rate) · the closest past record of this"
                 + " action matches 2 of 3 on time, login method and browser");
     }
