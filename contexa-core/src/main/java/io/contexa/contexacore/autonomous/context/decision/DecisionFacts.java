@@ -34,6 +34,19 @@ import java.util.Optional;
 public record DecisionFacts(List<DecisionFact> facts, List<Deviation> deviations, PolicySatisfaction policy,
                             List<String> unknown, Map<String, String> unavailable) {
 
+    /** Why a fact is unavailable: nothing is learned of the user yet. */
+    public static final String NO_LEARNED_BASELINE = "no learned baseline";
+    /** The learned baseline and the request have no dimension both hold. */
+    public static final String NO_DIMENSION_COMPARED = "no dimension compared";
+    /** The scope group has no member but the user. */
+    public static final String NO_PEERS = "no peers besides the user";
+    /** The scope group's members have no lists learned yet. */
+    public static final String NO_SCOPE_GROUP_LISTS = "no scope group lists yet";
+    /** The scope group's lists hold nothing this request can be compared with. */
+    public static final String NOTHING_TO_COMPARE = "nothing to compare in this request";
+    /** The cohort is known but has no data to compare with yet. */
+    public static final String NO_COHORT_DATA = "no cohort comparison data yet";
+
     public static final DecisionFacts NONE = new DecisionFacts(List.of(), List.of(), PolicySatisfaction.UNKNOWN,
             List.of());
 

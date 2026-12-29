@@ -301,8 +301,11 @@
 
     function rollbackCard(view) {
         const waiting = view.rollbacks.filter(row => row.status === 'AWAITING_APPROVAL');
-        const version = options(view, (view.versions.find(row => row.state !== 'USED') || {}).number,
-            row => row.state !== 'USED');
+        // Only the versions a rollback is not refused to: they were used for decisions before.
+        const targets = view.rollbackTargets || [];
+        const version = options(view, targets[0], row => targets.includes(row.number));
+        const none = view.rollbackRefusal ? PV.refusalText(view.rollbackRefusal)
+            : targets.length ? null : t('pv.rollback.noTarget');
         const roll = PV.button(t('pv.rollback.start'), 'fa-history', async () => {
             const answer = await PV.confirm({title: t('pv.rollback.confirm'), rows: [
                 [t('pv.use.now'), view.current || '—'],
@@ -352,7 +355,8 @@
         return ZT.card(t('pv.rollback.title'), t('pv.rollback.waiting', ZT.count(waiting.length)),
             el('p', {class: 'zt-muted', text: t('pv.rollback.note')}),
             ...pending,
-            el('div', {class: 'zt-filter-grid pv-form-grid'}, field(t('pv.rollback.to'), version)),
+            none ? el('p', {class: 'zt-warning', role: 'note', 'data-pv-rollback-none': '', text: none})
+                : el('div', {class: 'zt-filter-grid pv-form-grid'}, field(t('pv.rollback.to'), version)),
             el('div', {class: 'pv-actions'}, roll),
             view.rollbacks.length ? el('div', {class: 'zt-table-wrap'}, el('table', {class: 'zt-table modern-table'},
                 el('thead', {}, el('tr', {}, ...['at', 'versions', 'actor', 'status', 'approval'].map(column =>

@@ -20,6 +20,7 @@ import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.store.ContexaStores;
 import io.contexa.contexacommon.store.StoreGate;
 import io.contexa.contexacore.autonomous.audit.UndecidedCallsAudit;
+import io.contexa.contexacore.autonomous.baseline.BaselineLearningService;
 import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ShadowDecisionMemory;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
@@ -480,6 +481,122 @@ class ZeroTrustConsolePostgresTest {
         assertThat(trust.outcomes().invalidReasons()).extracting(Share::key).containsExactly("OVERREACTION");
     }
 
+    /**
+     * A decision evaluated again is counted and listed under its latest evaluation alone; an allowed request confirmed
+     * a breach is counted as one whatever its evaluation, and the overview warns of it.
+     */
+    @Test
+    @DisplayName("The latest evaluation counts and a confirmed breach is warned of")
+    void theLatestEvaluationCountsAndAConfirmedBreachIsWarnedOf() {
+        ZeroTrustDecisionOutcomes earlier = new ZeroTrustDecisionOutcomes(() -> jdbc,
+                Clock.fixed(now.minusSeconds(600), ZoneId.systemDefault()));
+        earlier.evaluate("allow-0", null, "u1", null, true, null, "admin", null);
+        earlier.evaluate("challenge-1", null, "u1", null, false,
+                ZeroTrustDecisionOutcomes.EvaluationReason.OVERREACTION, "admin", null);
+        records.evaluate("allow-0", new Evaluation(false, "MISSED_SIGNAL", null), "admin");
+        records.evaluate("allow-1", new Evaluation(true, null, null), "admin");
+        records.evaluate("allow-2", new Evaluation(true, null, null), "admin");
+        records.evaluate("challenge-1", new Evaluation(true, null, null), "admin");
+        records.evaluate("block-1", new Evaluation(false, "FACTS_WRONG", null), "admin");
+        assertThat(records.confirmBreach("request-allow-2", null, "admin").already()).isFalse();
+        new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock).rebuildOnce();
+
+        Trust trust = service.trust("week", null, null, null, Locale.ENGLISH);
+        Overview overview = service.overview("week", null, null, null, Locale.ENGLISH);
+        ZeroTrustConsoleRange week = service.range("week", null, null);
+
+        assertThat(trust.outcomes().reviewValid().metric()).extracting("numerator", "denominator")
+                .containsExactly(3L, 5L);
+        assertThat(trust.outcomes().stoppedReviewValid().metric()).extracting("numerator", "denominator")
+                .containsExactly(1L, 2L);
+        assertThat(trust.outcomes().allowedMissed()).as("a breach and an allowed decision found wrong")
+                .extracting("numerator", "denominator").containsExactly(2L, 3L);
+        assertThat(trust.outcomes().invalidReasons()).extracting(Share::key)
+                .containsExactlyInAnyOrder("MISSED_SIGNAL", "FACTS_WRONG");
+        assertThat(overview.alerts()).filteredOn(alert -> "allowedBreaches".equals(alert.key())).singleElement()
+                .satisfies(alert -> {
+                    assertThat(alert.severity()).isEqualTo("WARN");
+                    assertThat(alert.message()).startsWith("1 ");
+                    assertThat(alert.link()).contains("/decisions?action=ALLOW&outcome=ALLOWED_BREACH_CONFIRMED");
+                });
+        for (Map.Entry<String, List<String>> listed : Map.of(
+                "EVALUATED_VALID", List.of("allow-1", "allow-2", "challenge-1"),
+                "EVALUATED_INVALID", List.of("allow-0", "block-1"),
+                "ALLOWED_BREACH_CONFIRMED", List.of("allow-2")).entrySet()) {
+            assertThat(records.list(week, null, new ZeroTrustDecisionRecords.Filter(null, null, null, null, null,
+                    listed.getKey(), null, null), null).rows()).as(listed.getKey())
+                    .extracting(row -> row.observationId()).containsExactlyInAnyOrderElementsOf(listed.getValue());
+        }
+    }
+
+    /**
+     * Each user's baseline as it is now beside what an established one needs, those not established first; where the
+     * baselines cannot be read, the status of the user's latest decision and no number.
+     */
+    @Test
+    @DisplayName("The trust screen shows how far each user's baseline is from established")
+    void theTrustScreenShowsHowFarEachUsersBaselineIsFromEstablished() {
+        assertThat(service.trust("week", null, null, null, Locale.ENGLISH).evidence().userBaselines())
+                .hasSize(6).allSatisfy(user -> assertThat(user.learned()).isNull())
+                .extracting(user -> user.user(), user -> user.status(), user -> user.decisions())
+                .startsWith(tuple("u5", "PROVISIONAL", 1L), tuple("u6", "NONE", 1L))
+                .contains(tuple("u1", "ESTABLISHED", 2L));
+
+        BaselineLearningService learning = mock(BaselineLearningService.class);
+        BaselineLearningService.PersonalBaselineProgress none = new BaselineLearningService.PersonalBaselineProgress(
+                false, 0, 20, 0, 5, 0, 10, 0, 2);
+        for (String user : List.of("u1", "u2", "u3", "u4", "u5", "u6")) {
+            when(learning.personalBaselineProgress(null, user)).thenReturn(none);
+        }
+        when(learning.personalBaselineProgress(null, "u1")).thenReturn(
+                new BaselineLearningService.PersonalBaselineProgress(true, 41, 20, 6, 5, 10, 10, 1, 2));
+        when(learning.personalBaselineProgress(null, "u5")).thenReturn(
+                new BaselineLearningService.PersonalBaselineProgress(true, 25, 20, 3, 5, 10, 10, 4, 2));
+        service.setBaselines(() -> learning);
+
+        List<ZeroTrustConsoleDtos.UserBaseline> users = service.trust("week", null, null, null, Locale.ENGLISH)
+                .evidence().userBaselines();
+
+        assertThat(users).filteredOn(user -> "u1".equals(user.user())).containsExactly(
+                new ZeroTrustConsoleDtos.UserBaseline("u1", null, "ESTABLISHED", 2, 41L, 20, 6, 5, 10, 10, 1, 2));
+        assertThat(users).filteredOn(user -> "u5".equals(user.user())).containsExactly(
+                new ZeroTrustConsoleDtos.UserBaseline("u5", null, "PROVISIONAL", 1, 25L, 20, 3, 5, 10, 10, 4, 2));
+        assertThat(users).filteredOn(user -> "u6".equals(user.user())).singleElement()
+                .satisfies(user -> assertThat(user.status()).isEqualTo("NONE"));
+    }
+
+    /** The band names the version decisions are made with now, whatever decided in the period. */
+    @Test
+    @DisplayName("The band names the version in use")
+    void theBandNamesTheVersionInUse() {
+        assertThat(service.overview("week", null, null, null, Locale.ENGLISH).header().versionInUse()).isNull();
+
+        service.setVersionInUse(tenant -> tenant == null ? "v2.0" : "v3.0");
+
+        assertThat(service.overview("week", null, null, null, Locale.ENGLISH).header().versionInUse())
+                .isEqualTo("v2.0");
+        assertThat(service.overview("week", null, null, "tenant-a", Locale.ENGLISH).header().versionInUse())
+                .isEqualTo("v3.0");
+    }
+
+    /** Only a fact the business records supply can be connected on the console; one the application gives cannot. */
+    @Test
+    @DisplayName("The overview names a fact to connect only when the business records supply it")
+    void theOverviewNamesAFactToConnectOnlyWhenTheBusinessRecordsSupplyIt() {
+        Instant at = now.minus(Duration.ofHours(1));
+        for (int i = 0; i < 3; i++) {
+            decision(Map.of("observation_id", "cohort-" + i, "final_action", "ALLOW", "decision_summary_json",
+                    "{\"unknown\":{\"PeerCohort\":\"NOT_INTEGRATED\"}}"), at);
+        }
+        new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock).rebuildOnce();
+
+        assertThat(service.trust("week", null, null, null, Locale.ENGLISH).evidence().unknownFacts())
+                .first().satisfies(fact -> assertThat(fact.fact()).isEqualTo("PeerCohort"));
+        assertThat(service.overview("week", null, null, null, Locale.ENGLISH).alerts())
+                .filteredOn(alert -> "notIntegrated".equals(alert.key())).singleElement()
+                .satisfies(alert -> assertThat(alert.message()).endsWith("Approval"));
+    }
+
     /** Console decision 11.5: the three verdicts, by the criteria an operator set. */
     @Test
     @DisplayName("The adoption verdict is one of three")
@@ -491,6 +608,8 @@ class ZeroTrustConsolePostgresTest {
                     "decision_boundary_mode", "SHADOW", "baseline_status", "ESTABLISHED"), at);
         }
         outcomes.evaluate("shadow-0", null, "s0", null, true, null, "admin", null);
+        outcomes.evaluate("shadow-1", null, "s1", null, false, ZeroTrustDecisionOutcomes.EvaluationReason.MISSED_SIGNAL,
+                "admin", null);
         new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock).rebuildOnce();
         SecurityZeroTrustProperties.Adoption criteria = properties.getConsole().getAdoption();
 
@@ -515,6 +634,15 @@ class ZeroTrustConsolePostgresTest {
         assertThat(recommended.criteria()).filteredOn(criterion -> !"INFO".equals(criterion.status()))
                 .allSatisfy(criterion -> assertThat(criterion.status()).as(criterion.key()).isEqualTo("MET"));
         assertThat(recommended.verdict()).isEqualTo("RECOMMENDED");
+        // The share found valid is of the stopped decisions; an allowed one found wrong is told beside it.
+        assertThat(recommended.criteria()).filteredOn(criterion -> "reviewValid".equals(criterion.key())).singleElement()
+                .satisfies(criterion -> assertThat(criterion.current()).extracting("numerator", "denominator")
+                        .containsExactly(1L, 1L));
+        assertThat(recommended.criteria()).filteredOn(criterion -> "allowedMissed".equals(criterion.key()))
+                .singleElement().satisfies(criterion -> {
+                    assertThat(criterion.status()).isEqualTo("INFO");
+                    assertThat(criterion.current()).extracting("numerator", "denominator").containsExactly(1L, 1L);
+                });
         assertThat(recommended.header().decisions()).as("the SHADOW decisions alone").isEqualTo(4);
         assertThat(recommended.header().users()).isEqualTo(4);
         assertThat(recommended.versionChange()).isNull();
@@ -1520,6 +1648,8 @@ class ZeroTrustConsolePostgresTest {
         assertThat(shadowBlocks.items()).as("a block of SHADOW that also broke a rule is one of them").hasSize(6)
                 .extracting(ZeroTrustConsoleDtos.ReviewItem::reason).contains("RULE_BREACH").doesNotContain("SAMPLE");
         assertThat(records.reviewPage(null, "RULE_BREACH").pending()).isEqualTo(1);
+        assertThat(first.items().get(0)).extracting(ZeroTrustConsoleDtos.ReviewItem::method,
+                ZeroTrustConsoleDtos.ReviewItem::path).containsExactly(null, "/api/records");
     }
 
     /** Where the decision ended, what its model calls cost, what it was learned from, which version. */
@@ -1629,7 +1759,7 @@ class ZeroTrustConsolePostgresTest {
                 Map.entry("success", true), Map.entry("decision_boundary_mode", "ENFORCE"),
                 Map.entry("trigger_source", "PROTECTABLE"), Map.entry("enforcement_timing", "NEXT_REQUEST"),
                 Map.entry("prompt_bundle_version", "2026.11.15-v1.0"), Map.entry("model_id", "qwen3:8b"),
-                Map.entry("total_analysis_ms", 1500L), Map.entry("llm_latency_ms", 1200L),
+                Map.entry("total_analysis_ms", 1500L), Map.entry("openai_call_ms", 1200L),
                 Map.entry("prompt_tokens", 100L), Map.entry("output_tokens", 50L), Map.entry("model_call_count", 1),
                 Map.entry("decision_stage", "LAYER1"), Map.entry("request_path", "/api/records")));
         row.putAll(values);

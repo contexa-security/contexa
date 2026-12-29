@@ -282,8 +282,12 @@ public class PromptQualityStatus {
         QualityScheduledMeasurement.Kept latest = again != null && record != null
                 ? again.latestComparison(scopeName, PROMPT, record.number()).orElse(null) : null;
         ZeroTrustConsoleService operations = console.get();
-        VersionChange operation = operations != null && version != null
-                ? operations.versionChange(version, period, tenant) : null;
+        VersionChange operation = null;
+        if (operations != null && version != null) {
+            JdbcPromptVersionCatalog.TakenOver takenOver = catalog.takenOver(scopeName, PROMPT, version);
+            operation = operations.versionChange(version, takenOver.at(), takenOver.from(), takenOver.onlyTried(), period,
+                    tenant);
+        }
         SealMisses missed = sealMisses.get();
         List<ToCheck> toCheck = toCheck(state, measuring, measurement, latest, counts, pendingReviews, version,
                 missed != null ? missed : SealMisses.NONE);

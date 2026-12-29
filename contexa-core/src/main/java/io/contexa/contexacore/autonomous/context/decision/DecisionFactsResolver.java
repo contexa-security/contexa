@@ -447,7 +447,7 @@ public final class DecisionFactsResolver {
         if (compared.isEmpty()) {
             // The baseline learning exists but has nothing to compare with yet, so the facts are unavailable for now.
             String reason = evidence == null || evidence.baselineView() == null || !evidence.baselineView().observed()
-                    ? "no learned baseline" : "no dimension compared";
+                    ? DecisionFacts.NO_LEARNED_BASELINE : DecisionFacts.NO_DIMENSION_COMPARED;
             facts.unavailable(DEVIATIONS_FROM_BASELINE, reason);
             facts.unavailable(SAME_AS_BASELINE, reason);
             return;
@@ -908,7 +908,7 @@ public final class DecisionFactsResolver {
                 && scope.getActionFamilyDrift() == null && scope.getResourceFamilyDrift() == null) {
             // The lists are the other members'; without any the group has none to give.
             facts.unavailable(ROLE_SCOPE, Integer.valueOf(0).equals(scope.getPeerCount())
-                    ? "no peers besides the user" : "no scope group lists yet");
+                    ? DecisionFacts.NO_PEERS : DecisionFacts.NO_SCOPE_GROUP_LISTS);
             return;
         }
         List<String> parts = new ArrayList<>();
@@ -949,7 +949,7 @@ public final class DecisionFactsResolver {
                 || Boolean.TRUE.equals(scope.getCurrentActionFamilyInDeniedScope())
                 || Boolean.TRUE.equals(scope.getCurrentResourceFamilyInDeniedScope());
         if (parts.isEmpty()) {
-            facts.unavailable(ROLE_SCOPE, "nothing to compare in this request");
+            facts.unavailable(ROLE_SCOPE, DecisionFacts.NOTHING_TO_COMPARE);
             return;
         }
         // How many other members the group's lists come from.
@@ -998,7 +998,7 @@ public final class DecisionFactsResolver {
         }
         if (cohort.getPreferredActionFamilies().isEmpty() && cohort.getPreferredResources().isEmpty()
                 && cohort.getOutlierAgainstCohort() == null) {
-            facts.unavailable(PEER_COHORT, "no cohort comparison data yet");
+            facts.unavailable(PEER_COHORT, DecisionFacts.NO_COHORT_DATA);
             return;
         }
         List<String> parts = new ArrayList<>();

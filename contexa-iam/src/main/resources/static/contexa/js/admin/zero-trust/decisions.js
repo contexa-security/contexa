@@ -26,6 +26,18 @@
         {key: 'mode', values: ['SHADOW', 'ENFORCE'], label: value => t(P + 'mode.' + value)}
     ];
     /**
+     * The filters a link sets and the box has no choice for: the user, the baseline, a cell of the weekday and hour
+     * map, the users challenged often. Each shows as a field while it filters the list, and "All" clears it, so no
+     * condition holds the list unseen.
+     */
+    const LINKED = [
+        {key: 'user', label: value => value},
+        {key: 'baseline', label: value => known(P + 'baseline.' + value.toUpperCase(), value)},
+        {key: 'weekday', label: value => known('zt.console.ui.impact.weekday.' + value, value)},
+        {key: 'band', label: value => known('zt.console.ui.impact.band.' + value, value)},
+        {key: 'challengedAtLeast', label: value => t(P + 'filter.atLeast', value)}
+    ];
+    /**
      * The parameters the unreviewed-blocks tab sets; every other filter is cleared with it. The blocks no
      * administrator released, kept or evaluated, a request to be unblocked or not, as the overview counts them.
      */
@@ -62,11 +74,11 @@
     }
 
     /**
-     * The one user a link named (the dashboard's step-ups), matched exactly as it is written; the search also
-     * matches a path that holds the name.
+     * What a link named for one of the {@link LINKED} filters. A user is matched exactly as it is written; the search
+     * also matches a path that holds the name.
      */
-    function userValue() {
-        const value = ZT.query().get('user');
+    function linkedValue(name) {
+        const value = ZT.query().get(name);
         return value == null || value.trim() === '' ? null : value.trim();
     }
 
@@ -98,8 +110,8 @@
 
     /** Every filter cleared, for a tab that brings its own. */
     function clearedFilters() {
-        const cleared = {q: null, user: null};
-        FILTERS.forEach(filter => {
+        const cleared = {q: null};
+        FILTERS.concat(LINKED).forEach(filter => {
             cleared[filter.key] = null;
         });
         return cleared;
@@ -118,10 +130,22 @@
         return row.action === 'BLOCK' ? t(P + 'outcome.unreviewed') : '—';
     }
 
+    /** A protected method by its class and its name, without the package every one of them starts with. */
+    function shortResource(resource) {
+        const method = resource ? resource.indexOf('#') : -1;
+        return method < 0 ? resource : resource.slice(resource.lastIndexOf('.', method) + 1);
+    }
+
+    /** What the request asked for: its path, or the protected method where it named none. */
     function target(row) {
-        const path = [row.method, row.resource].filter(Boolean).join(' ') || '—';
+        const path = [row.method, row.path || shortResource(row.resource)].filter(Boolean).join(' ') || '—';
         return row.resourceClass ? t(P + 'row.target', path, known(P + 'resourceClass.' + row.resourceClass,
             row.resourceClass)) : path;
+    }
+
+    function targetCell(row) {
+        const text = target(row);
+        return cell(text, {class: 'zt-fill', title: [text, row.resource].filter(Boolean).join(' · ')});
     }
 
     // ----- the header: the search and the CSV of the current filters -----
@@ -196,15 +220,18 @@
             select.value = value;
             select.disabled = view === 'review';
         });
-        // The user field shows while a link's user filters the list, and clears it with "All"
-        const user = userValue();
-        state.filters.user.select.replaceChildren(el('option', {value: '', text: t(P + 'filter.all')}),
-            ...(user ? [el('option', {value: user, text: user})] : []));
-        state.filters.user.select.value = user || '';
-        // a long user ID the choice cuts reads whole in its title
-        state.filters.user.select.title = user || '';
-        state.filters.user.select.disabled = view === 'review';
-        show(state.filters.user.field, Boolean(user));
+        // A field a link filled shows while it filters the list, and clears it with "All"
+        state.filters.linked.forEach(linked => {
+            const value = linkedValue(linked.filter.key);
+            const words = value ? linked.filter.label(value) : '';
+            linked.select.replaceChildren(el('option', {value: '', text: t(P + 'filter.all')}),
+                ...(value ? [el('option', {value, text: words})] : []));
+            linked.select.value = value || '';
+            // a long user ID the choice cuts reads whole in its title
+            linked.select.title = words;
+            linked.select.disabled = view === 'review';
+            show(linked.field, Boolean(value));
+        });
         show(state.filters.reviewNote, view === 'review');
         searchBox.value = ZT.query().get('q') || '';
         // the slowest decisions' CSV keeps their order, the slowest first
@@ -294,10 +321,14 @@
                 el('span', {class: 'zt-filter-name', text: t(P + 'filter.' + filter.key)}), select));
             return select;
         });
-        const user = {select: el('select', {class: 'modern-select', name: 'user', 'aria-label': t(P + 'filter.user')})};
-        user.field = el('label', {class: 'zt-filter-field'},
-            el('span', {class: 'zt-filter-name', text: t(P + 'filter.user')}), user.select);
-        grid.append(user.field);
+        const linked = LINKED.map(filter => {
+            const select = el('select', {class: 'modern-select', name: filter.key,
+                'aria-label': t(P + 'filter.' + filter.key)});
+            const field = el('label', {class: 'zt-filter-field'},
+                el('span', {class: 'zt-filter-name', text: t(P + 'filter.' + filter.key)}), select);
+            grid.append(field);
+            return {filter, select, field};
+        });
         const searchButton = el('button', {type: 'submit', class: 'modern-btn-primary'},
             el('i', {class: 'fas fa-search', 'aria-hidden': 'true'}), t(P + 'filters.search'));
         const clearButton = el('button', {type: 'button', class: 'modern-btn-secondary'},
@@ -320,7 +351,7 @@
         });
         const reviewNote = muted(t(P + 'filters.reviewNote'));
         const card = el('div', {class: 'filter-container zt-filter-box'}, form, reviewNote);
-        return {card, form, selects, user, reviewNote};
+        return {card, form, selects, linked, reviewNote};
     }
 
     // ----- the list -----
@@ -464,7 +495,7 @@
         columns.push({key: 'hypothesis', wide: true}, {key: 'outcome', wide: true});
         return table(columns, rows.map(row => selectable(state, row.observationId, [
             whoCell(row.createdAt, row.user, row.observationId),
-            cell(target(row), {class: 'zt-fill'}),
+            targetCell(row),
             took ? wideCell(actionCell(row)) : actionCell(row),
             took ? cell(row.totalMs == null ? '—' : ZT.seconds(row.totalMs), {class: 'zt-num'}) : null,
             cell(hypothesisLabel(row.hypothesis), {class: 'zt-wide'}),
@@ -477,7 +508,7 @@
             items.map(item => selectable(state, item.observationId, [
                 cell(ZT.day(item.sampleDay), {class: 'zt-wide'}),
                 whoCell(item.createdAt, item.user, item.observationId),
-                cell(item.resource || '—', {class: 'zt-fill'}),
+                targetCell(item),
                 // A decision whose model answer broke a decision rule says so beside its action
                 el('td', {class: 'zt-cell-chips'}, item.action ? ZT.chip(item.action) : '—',
                     item.reason === 'RULE_BREACH' ? [' ', ZT.statusChip('WARN', t(P + 'review.reason.RULE_BREACH'))]

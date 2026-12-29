@@ -26,12 +26,17 @@ import io.contexa.contexaiam.admin.promptquality.governance.PromptBundleRollback
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -122,6 +127,70 @@ public class JdbcPromptVersionCatalog implements PromptVersionCatalog {
             return null;
         }
         return selection;
+    }
+
+    /**
+     * How the version came to decide in a scope.
+     *
+     * @param at        when it took over, as recorded; null when no record says (the setting or the newest Contexa
+     *                  version chose it)
+     * @param from      the version put to use before it; null when the record names none
+     * @param onlyTried the versions that ran as a canary there and were never put to use
+     */
+    public record TakenOver(Instant at, String from, Set<String> onlyTried) {
+    }
+
+    /**
+     * How the version came to decide in the scope, from the records of the versions put to use there, else on the
+     * platform, whose version a scope without its own decides with.
+     */
+    public TakenOver takenOver(String scope, String prompt, String version) {
+        String scopeName = scope != null && !scope.isBlank() ? scope.trim() : PLATFORM_SCOPE;
+        List<String[]> records = new ArrayList<>();
+        List<Instant> times = new ArrayList<>();
+        try {
+            jdbc.get().query("select timestamp, action, resource_identifier, contexa_safe_jsonb(details) ->> 'scope'"
+                    + " from ctxa_audit_log where action in (?, ?, ?) and resource_identifier like ?"
+                    + " order by timestamp", (RowCallbackHandler) rs -> {
+                String identifier = rs.getString(3);
+                String of = rs.getString(4);
+                times.add(rs.getTimestamp(1).toInstant());
+                records.add(new String[] {rs.getString(2), identifier.substring(identifier.lastIndexOf('@') + 1),
+                        of != null ? of : PLATFORM_SCOPE});
+            }, PromptVersionAudit.USED_FOR_DECISIONS, PromptVersionAudit.EMERGENCY_ROLLBACK,
+                    PromptVersionAudit.CANARY_STARTED, prompt + "@%");
+        }
+        catch (RuntimeException unreadable) {
+            log.error("[PromptVersion] The versions put to use for {} could not be read", prompt, unreadable);
+            return new TakenOver(null, null, Set.of());
+        }
+        Set<String> tried = new HashSet<>();
+        Set<String> used = new HashSet<>();
+        for (String[] record : records) {
+            if (scopeName.equals(record[2]) || PLATFORM_SCOPE.equals(record[2])) {
+                (PromptVersionAudit.CANARY_STARTED.equals(record[0]) ? tried : used).add(record[1]);
+            }
+        }
+        tried.removeAll(used);
+        for (String read : PLATFORM_SCOPE.equals(scopeName) ? List.of(PLATFORM_SCOPE) : List.of(scopeName, PLATFORM_SCOPE)) {
+            Instant at = null;
+            String from = null;
+            String current = null;
+            for (int index = 0; index < records.size(); index++) {
+                String[] record = records.get(index);
+                if (!read.equals(record[2]) || PromptVersionAudit.CANARY_STARTED.equals(record[0])
+                        || record[1].equals(current)) {
+                    continue;
+                }
+                from = current;
+                current = record[1];
+                at = times.get(index);
+            }
+            if (version != null && version.equals(current)) {
+                return new TakenOver(at, from, Set.copyOf(tried));
+            }
+        }
+        return new TakenOver(null, null, Set.copyOf(tried));
     }
 
     @Override

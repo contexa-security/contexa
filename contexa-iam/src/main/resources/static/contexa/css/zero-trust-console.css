@@ -156,6 +156,13 @@
 .zt-mode[data-mode="SHADOW"] { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border-color: rgba(56, 189, 248, 0.3); }
 .zt-mode[data-mode="DISABLED"], .zt-mode[data-mode=""] { background: rgba(100, 116, 139, 0.2); color: #94a3b8; border-color: rgba(100, 116, 139, 0.3); }
 
+/* A field that cannot be sent as it is. */
+.zt-page [aria-invalid="true"] {
+    outline: 1px solid #f87171;
+    outline-offset: 1px;
+    border-radius: 0.375rem;
+}
+
 /* A warning, as the admin console states one. */
 .zt-warning {
     padding: 0.5rem 0.875rem;
@@ -739,6 +746,17 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* A heat map's number reads on every tone, the deepest one too; one that opens its decisions is underlined. */
+.zt-table td.zt-heat-cell, .zt-table td.zt-heat-cell > .zt-link {
+    color: var(--zt-text-strong);
+}
+
+.zt-table td.zt-heat-cell > .zt-link {
+    text-decoration: underline;
+    text-decoration-color: rgba(255, 255, 255, 0.45);
+    text-underline-offset: 3px;
+}
+
 .zt-table tr[data-selected="true"] td {
     background: rgba(99, 102, 241, 0.12);
 }
@@ -747,6 +765,13 @@
 .zt-table td.zt-fill {
     width: 100%;
     max-width: 0;
+}
+
+/* Beside many columns it still keeps the room of a method and the start of a path. */
+@media (min-width: 1024px) {
+    .zt-table td.zt-fill.zt-fill-room {
+        min-width: 11rem;
+    }
 }
 
 /* Beside that column the others keep their whole content: a number or a column head is never cut. */
@@ -765,8 +790,8 @@
     display: none;
 }
 
-/* A line of a short form, cut on its own. */
-.zt-table .zt-short .zt-line {
+/* A line of a cell of several lines, cut on its own. */
+.zt-table .zt-line {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;

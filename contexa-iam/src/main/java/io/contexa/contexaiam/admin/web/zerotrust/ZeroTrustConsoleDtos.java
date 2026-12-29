@@ -45,10 +45,12 @@ public final class ZeroTrustConsoleDtos {
      *
      * @param countedMode the mode whose decisions the screen's numbers count; null where they count every mode's
      * @param otherModes  the decisions of the period the numbers leave out, by the mode they were made in
+     * @param versionInUse the prompt version decisions are made with now; null where it is not known. The bundles are
+     *                     those that decided in the period
      */
     public record Header(Period period, String mode, String modeSince, long decisions, long users,
                          List<Share> bundles, List<Share> models, boolean standalone, String tenant,
-                         String countedMode, List<ModeDecisions> otherModes) {
+                         String countedMode, List<ModeDecisions> otherModes, String versionInUse) {
     }
 
     /** The decisions made in a mode, and those among them that stopped, or in SHADOW would have stopped, their request. */
@@ -184,13 +186,32 @@ public final class ZeroTrustConsoleDtos {
     }
 
     public record EvidenceSection(List<Share> baseline, long usersEstablished, long users, List<Share> context,
-                                  List<UnknownFact> unknownFacts) {
+                                  List<UnknownFact> unknownFacts, List<UserBaseline> userBaselines) {
+    }
+
+    /**
+     * One user's baseline now, beside what an established one needs, and the decisions made on the user in the period.
+     * The numbers are null where the baselines cannot be read; the status is then the one of the user's latest decision.
+     *
+     * @param dates            the dates it learned on; null for a baseline stored before its dates were kept
+     * @param recentNew        the learnings among the {@code recent} last ones that brought a value it had not seen
+     * @param recentNewAllowed the most of them an established baseline may have
+     */
+    public record UserBaseline(String user, String tenant, String status, long decisions, Long learned,
+                               Integer learnedNeeded, Integer dates, Integer datesNeeded, Integer recent,
+                               Integer recentNeeded, Integer recentNew, Integer recentNewAllowed) {
     }
 
     public record UnknownFact(String fact, long decisions, String reason) {
     }
 
+    /**
+     * @param reviewValid        every reviewed decision; those chosen for a review are no random sample of the decisions
+     * @param stoppedReviewValid the reviewed stopped decisions alone, whose review says whether too much was stopped
+     * @param allowedMissed      the reviewed allowed decisions confirmed as breaches or found wrong
+     */
     public record OutcomeSection(RangedMetric challengePass, RangedMetric blockRelease, RangedMetric reviewValid,
+                                 RangedMetric stoppedReviewValid, MetricValue allowedMissed,
                                  List<Share> invalidReasons, long reviewPending) {
     }
 
@@ -258,7 +279,8 @@ public final class ZeroTrustConsoleDtos {
 
     public record DecisionRow(String observationId, String createdAt, String user, String resource, String method,
                               String resourceClass, String action, String source, String hypothesis, String firstReason,
-                              String firstReasonGroup, String outcome, Long totalMs, String mode, String actor) {
+                              String firstReasonGroup, String outcome, Long totalMs, String mode, String actor,
+                              String path) {
     }
 
     /**
@@ -308,8 +330,10 @@ public final class ZeroTrustConsoleDtos {
     public record ReviewPage(List<ReviewItem> items, String nextCursor, long pending) {
     }
 
+    /** @param path the path of the request, null when it named none */
     public record ReviewItem(String observationId, String sampleDay, String createdAt, String user, String resource,
-                             String action, String hypothesis, String firstReason, String reason) {
+                             String action, String hypothesis, String firstReason, String reason, String method,
+                             String path) {
     }
 
     /** An administrator's evaluation of a decision. */

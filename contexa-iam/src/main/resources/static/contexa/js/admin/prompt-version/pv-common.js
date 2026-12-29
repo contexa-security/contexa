@@ -338,7 +338,9 @@
      * The confirmation of the admin console (the policy center's): a title, rows of label and value (a third value is
      * the row's tooltip), more content, an optional box to tick before confirming (options.check: its label and what
      * to say when it is not ticked), an optional reason (required when options.reasonRequired, with what to say when it
-     * is left blank), and the confirm and cancel buttons. Resolves to {reason} on confirm, null on cancel.
+     * is left blank), and the confirm and cancel buttons. options.valid is asked last, and may send what the window
+     * holds: true closes the window, anything else keeps it with what was written in it, a text being said in it.
+     * Resolves to {reason} on confirm, null on cancel.
      */
     function confirm(options) {
         const overlay = confirmOverlay();
@@ -347,7 +349,12 @@
             return Promise.resolve(global.confirm(options.title) ? {reason: ''} : null);
         }
         return new Promise(resolve => {
+            let asking = false;
             const close = value => {
+                // What is being sent is answered in the window it was written in.
+                if (asking) {
+                    return;
+                }
                 overlay.classList.add('hidden');
                 modal.replaceChildren();
                 document.removeEventListener('keydown', escape);
@@ -383,7 +390,7 @@
                 problem.hidden = !words;
             };
             const confirmButton = button(options.confirmLabel || t('pv.confirm.ok'), options.icon || 'fa-check-circle',
-                () => {
+                async () => {
                     const text = reason ? reason.value.trim() : '';
                     if (ticked && !ticked.checked) {
                         refuse(ticked, options.check.missing);
@@ -392,6 +399,23 @@
                     if (options.reasonRequired && !text) {
                         refuse(reason, options.reasonMissing);
                         return;
+                    }
+                    if (options.valid) {
+                        asking = true;
+                        confirmButton.disabled = true;
+                        let answer;
+                        try {
+                            answer = await options.valid();
+                        } catch (error) {
+                            answer = t('pv.refused.other');
+                        }
+                        asking = false;
+                        confirmButton.disabled = false;
+                        if (answer !== true) {
+                            problem.textContent = answer || '';
+                            problem.hidden = !answer;
+                            return;
+                        }
                     }
                     close({reason: text});
                 }, {primary: true, name: 'confirm'});

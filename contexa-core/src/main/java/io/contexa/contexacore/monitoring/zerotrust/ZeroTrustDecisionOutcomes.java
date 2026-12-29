@@ -95,6 +95,28 @@ public class ZeroTrustDecisionOutcomes {
     public static final String REVIEWS_SQL = REVIEWS.stream().map(kind -> "'" + kind.name() + "'")
             .collect(Collectors.joining(", "));
 
+    /** The two outcome kinds of an administrator's evaluation, as the values of an SQL {@code IN} list. */
+    public static final String EVALUATIONS_SQL = "'" + Kind.EVALUATED_VALID.name() + "', '"
+            + Kind.EVALUATED_INVALID.name() + "'";
+
+    /**
+     * An aggregate over the outcome rows of the alias, grouped by decision: the outcome kind of the latest evaluation,
+     * null without one. A decision evaluated again counts as its latest evaluation says, once.
+     */
+    public static String latestEvaluation(String alias) {
+        return "(ARRAY_AGG(" + alias + ".outcome_kind ORDER BY " + alias + ".occurred_at DESC, " + alias
+                + ".created_at DESC, " + alias + ".outcome_id DESC) FILTER (WHERE " + alias + ".outcome_kind IN ("
+                + EVALUATIONS_SQL + ")))[1]";
+    }
+
+    /** A condition on an evaluation row of the alias: no later evaluation of its decision took its place. */
+    public static String isLatestEvaluation(String alias) {
+        return "NOT EXISTS (SELECT 1 FROM ctxa_zt_decision_outcome later WHERE later.observation_id = " + alias
+                + ".observation_id AND later.outcome_kind IN (" + EVALUATIONS_SQL
+                + ") AND (later.occurred_at, later.created_at, later.outcome_id) > (" + alias + ".occurred_at, " + alias
+                + ".created_at, " + alias + ".outcome_id))";
+    }
+
     private final Supplier<JdbcOperations> jdbcOperationsSupplier;
     private final Clock clock;
 

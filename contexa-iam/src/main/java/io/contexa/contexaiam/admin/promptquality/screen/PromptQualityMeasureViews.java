@@ -230,6 +230,8 @@ public final class PromptQualityMeasureViews {
      * @param differences      why two measurements cannot be compared: CASE_SET, MODEL_SETTING, REPEATS
      * @param comparable       whether the two were measured the same way, so they are compared
      * @param noise            the width within which a rate counts as the same, by metric; empty when it is not known
+     * @param remeasured       for two measurements of one version taken otherwise, what the scheduled measurement pairs
+     *                         them on: the rows are then the cases that moved, without the metrics; null otherwise
      */
     public record CompareView(String scope, List<VersionOption> versions, List<Pick> picks,
                               @Nullable Integer candidate, @Nullable Integer current, @Nullable Long candidateMeasure,
@@ -238,7 +240,16 @@ public final class PromptQualityMeasureViews {
                               @Nullable Side candidateSide,
                               @Nullable Same same, boolean comparable, List<MetricCompare> metrics,
                               @Nullable TimeCompare time, Splits splits, List<GradeCompare> grades,
-                              List<SplitRow> rows, List<Noise> noise) {
+                              List<SplitRow> rows, List<Noise> noise, @Nullable Remeasured remeasured) {
+    }
+
+    /**
+     * What a version measured again is paired on when the two measurements were not taken the same way.
+     *
+     * @param sharedCases the cases both sets hold with the same content
+     * @param addedCases  the cases the later set adds, or holds with another content
+     */
+    public record Remeasured(int sharedCases, int addedCases) {
     }
 
     /**

@@ -358,7 +358,8 @@ class DashboardServiceImplTest {
     private void stubTheWholeAnswer() {
         when(console.period(anyString())).thenAnswer(call -> new Period(call.getArgument(0),
                 now.minusSeconds(7 * 86400).toString(), now.toString()));
-        Header header = new Header(null, "ENFORCE", null, 0, 0, List.of(), List.of(), false, null, "ENFORCE", List.of());
+        Header header = new Header(null, "ENFORCE", null, 0, 0, List.of(), List.of(), false, null, "ENFORCE", List.of(),
+                null);
         when(console.overview(anyString(), isNull(), isNull(), isNull(), any())).thenReturn(new Overview(header, null,
                 null, null, null, null, List.of(), List.of(), List.of(), null, null));
         when(console.components(anyString(), any())).thenReturn(List.of());

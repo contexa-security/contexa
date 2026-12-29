@@ -38,9 +38,11 @@
         ].join(' · ');
         PV.toolbar(...tools(view, decision));
         PV.fill(content,
-            ZT.kpiRow(changesCard(view), sizeCard(view), timeCard(view), formatCard(view)),
+            // What the decisions took, answered and came to is counted for the security decision alone.
+            ZT.kpiRow(changesCard(view), sizeCard(view), decision ? timeCard(view) : null,
+                decision ? formatCard(view) : null),
             partsCard(view),
-            decisionsCard(view, decision));
+            ...(decision ? [decisionsCard(view)] : []));
         savedNotice(row);
     }
 
@@ -314,14 +316,14 @@
         return el('div', {class: 'zt-stack'}, ...nodes);
     }
 
-    function decisionsCard(view, decision) {
+    function decisionsCard(view) {
         const made = view.decisions;
         if (!made || !made.decisions) {
-            return ZT.card(t(decision ? 'pv.version.made' : 'pv.version.made.other'), null,
+            return ZT.card(t('pv.version.made'), null,
                 el('div', {class: 'pc-empty', role: 'note'}, el('i', {class: 'fas fa-inbox', 'aria-hidden': 'true'}),
                     el('p', {text: '— ' + t('pv.version.noDecisionsLine')})));
         }
-        return ZT.card(t(decision ? 'pv.version.made' : 'pv.version.made.other'),
+        return ZT.card(t('pv.version.made'),
             t('pv.version.madeAside', ZT.day(made.from), ZT.count(made.decisions)),
             PV.actionBar(made.actions, made.decisions));
     }

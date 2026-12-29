@@ -167,6 +167,26 @@ class PromptBundleRollbackServiceTest {
         assertThat(execution(result.executionKey()).get(0)).isEqualTo("REFUSED");
     }
 
+    /** The versions offered are those the rollback would not refuse: shown, registered and used for decisions before. */
+    @Test
+    @DisplayName("The versions offered to go back to are the ones a rollback would not refuse")
+    void theVersionsOfferedToGoBackToAreTheOnesARollbackWouldNotRefuse() {
+        for (String title : List.of("Payroll", "Ledger")) {
+            versions.create(null, "prompt: " + PROMPT + "\nbasedOn: v1.0\ntitle: " + title + "\n"
+                    + JUDGE.replace("roster", title), PromptVersionRecord.SCREEN, null, "admin", null);
+        }
+        status(PROMPT, "v2.0", "ACTIVE");
+        List<String> names = List.of("v4.0", "v3.0", "v2.0", "v1.0", "v9.0", FROM);
+
+        assertThat(service.versionTargets(SCOPE, PROMPT, "v2.0", names)).as("v4.0 never decided, v9.0 is missing")
+                .containsExactly("v3.0", "v1.0");
+        assertThat(rollback("v2.0", "v4.0", false).refusals())
+                .containsExactly(PromptBundleRollbackService.TARGET_NOT_USED_FOR_DECISIONS);
+
+        versions.hide(null, PROMPT, 3, "admin");
+        assertThat(service.versionTargets(SCOPE, PROMPT, "v2.0", names)).containsExactly("v1.0");
+    }
+
     /** A version the table does not have is refused once, not three times. */
     @Test
     @DisplayName("A missing target is refused with one code")

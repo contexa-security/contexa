@@ -693,13 +693,14 @@ public class LLMExecutionStep implements PipelineStep {
         });
     }
 
-    /** One model call added to the run's calls in their order, with the times the call left. */
+    /** One model call added to the run's calls in their order, with the times and the tokens the call left. */
     private static void recordModelCall(PipelineExecutionContext context, ExecutionContext call, boolean failed) {
         Map<String, Object> times = call.getMetadata() != null ? call.getMetadata() : Map.of();
         context.addMetadata(PromptRuntimeTelemetrySupport.MODEL_CALLS, PromptRuntimeTelemetrySupport.withModelCall(
                 context.getMetadata(PromptRuntimeTelemetrySupport.MODEL_CALLS, Object.class),
                 times.get("providerCallMs"), times.get(UnifiedLLMOrchestrator.MODEL_SERVER_WAIT_MS),
-                times.get("providerCallTimeoutMs"), failed));
+                times.get("providerCallTimeoutMs"), times.get("actualPromptTokens"), times.get("cachedPromptTokens"),
+                times.get("actualCompletionTokens"), failed));
     }
 
     /**

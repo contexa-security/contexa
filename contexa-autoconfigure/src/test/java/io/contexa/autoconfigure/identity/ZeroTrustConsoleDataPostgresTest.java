@@ -496,6 +496,90 @@ class ZeroTrustConsoleDataPostgresTest {
                 .as("the next start leaves the corrected hour as it is").isEqualTo(corrected);
     }
 
+    /**
+     * A decision evaluated again counts under its latest evaluation. The hours kept when it counted as both, before the
+     * reviews of the allowed decisions were counted, and with the time of the whole analysis as the model's, are
+     * rebuilt once by the first run after a start.
+     */
+    @Test
+    @DisplayName("An evaluation given again takes the place of the one before, in the hours kept before too")
+    void anEvaluationGivenAgainTakesThePlaceOfTheOneBefore() {
+        Instant decidedAt = clock.instant().minus(Duration.ofDays(3));
+        MovableClock then = new MovableClock(decidedAt.plus(Duration.ofMinutes(5)));
+        decision("judged-twice", decidedAt, "FIRST", "BLOCK", null, null);
+        decision("allowed-wrong", decidedAt, "FIRST", "ALLOW", null, null);
+        decision("allowed-right", decidedAt, "FIRST", "ALLOW", null, null);
+        decision("allowed-breach", decidedAt, "FIRST", "ALLOW", "request-breach", null);
+        decision("allowed-unreviewed", decidedAt, "FIRST", "ALLOW", null, null);
+        jdbc.update("UPDATE ctxa_ai_security_decision_observation SET llm_latency_ms = 9000, openai_call_ms = 4000");
+        ZeroTrustDecisionOutcomes outcomes = new ZeroTrustDecisionOutcomes(() -> jdbc, then);
+        evaluated(outcomes, "judged-twice", false);
+        evaluated(outcomes, "allowed-wrong", true);
+        evaluated(outcomes, "allowed-right", true);
+        evaluated(outcomes, "allowed-breach", true);
+        outcomes.record("allowed-breach", "request-breach", "alice", null,
+                ZeroTrustDecisionOutcomes.Kind.ALLOWED_BREACH_CONFIRMED, null, "admin", null);
+        then.move(Duration.ofMinutes(1));
+        evaluated(outcomes, "judged-twice", true);
+        evaluated(outcomes, "allowed-wrong", false);
+        new ZeroTrustHourlyStats(() -> jdbc, properties, null, then).rebuildOnce();
+        assertTheReviewsAndTheTimeOf(hourOf(decidedAt));
+        // the hour as the runs before kept it
+        jdbc.update("UPDATE ctxa_zt_stats_hourly SET evaluated_valid_count = decision_count,"
+                + " evaluated_invalid_count = decision_count WHERE bucket_start = ?", Timestamp.from(hourOf(decidedAt)));
+        jdbc.update("DELETE FROM ctxa_zt_item_hourly WHERE dimension IN (?, ?)", ZeroTrustHourlyStats.ALLOWED_REVIEW,
+                ZeroTrustHourlyStats.REBUILT);
+        jdbc.update("UPDATE ctxa_zt_latency_hourly SET sum_ms = 45000 WHERE stage = 'MODEL'");
+
+        new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock).rebuildOnce();
+
+        assertTheReviewsAndTheTimeOf(hourOf(decidedAt));
+        Timestamp corrected = marked(hourOf(decidedAt));
+        assertThat(corrected.toInstant()).isEqualTo(clock.instant());
+        clock.move(Duration.ofMinutes(10));
+        new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock).rebuildOnce();
+        assertThat(marked(hourOf(decidedAt))).as("the next start leaves the corrected hour").isEqualTo(corrected);
+    }
+
+    private static void evaluated(ZeroTrustDecisionOutcomes outcomes, String observationId, boolean valid) {
+        outcomes.evaluate(observationId, null, "alice", null, valid,
+                valid ? null : ZeroTrustDecisionOutcomes.EvaluationReason.OTHER, "admin", null);
+    }
+
+    private static void assertTheReviewsAndTheTimeOf(Instant hour) {
+        assertThat(hourly("SUM(evaluated_valid_count)", hour)).isEqualTo(3L);
+        assertThat(hourly("SUM(evaluated_invalid_count)", hour)).isEqualTo(1L);
+        assertThat(jdbc.queryForList("SELECT item || ' ' || counted FROM ctxa_zt_item_hourly WHERE dimension = ?"
+                + " AND bucket_start = ? ORDER BY item", String.class, ZeroTrustHourlyStats.ALLOWED_REVIEW,
+                Timestamp.from(hour))).containsExactly("BREACH 1", "JUDGED_RIGHT 1", "JUDGED_WRONG 1");
+        assertThat(jdbc.queryForObject("SELECT SUM(sum_ms) FROM ctxa_zt_latency_hourly WHERE stage = 'MODEL'"
+                + " AND bucket_start = ?", Long.class, Timestamp.from(hour))).as("the calls of the model")
+                .isEqualTo(20_000L);
+    }
+
+    private static Timestamp marked(Instant hour) {
+        return jdbc.queryForObject("SELECT MAX(computed_at) FROM ctxa_zt_item_hourly WHERE dimension = ?"
+                + " AND bucket_start = ?", Timestamp.class, ZeroTrustHourlyStats.REBUILT, Timestamp.from(hour));
+    }
+
+    /** A run marks the hours it rebuilt, so a system without a decision tells its last run too. */
+    @Test
+    @DisplayName("An hour without a decision is marked with its last rebuild")
+    void anHourWithoutADecisionIsMarkedWithItsLastRebuild() {
+        ZeroTrustHourlyStats stats = new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock);
+        stats.rebuildOnce();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ctxa_zt_stats_hourly", Integer.class)).isZero();
+        assertThat(marked(hourOf(clock.instant())).toInstant()).isEqualTo(clock.instant());
+
+        clock.move(Duration.ofMinutes(1));
+        stats.rebuildOnce();
+
+        assertThat(marked(hourOf(clock.instant())).toInstant()).isEqualTo(clock.instant());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ctxa_zt_item_hourly WHERE dimension = ? AND"
+                + " bucket_start = ?", Integer.class, ZeroTrustHourlyStats.REBUILT,
+                Timestamp.from(hourOf(clock.instant())))).as("one mark an hour").isEqualTo(1);
+    }
+
     /** An outcome recorded before its decision row was written meets the row once it is there. */
     @Test
     @DisplayName("An outcome recorded before its decision row meets it later")

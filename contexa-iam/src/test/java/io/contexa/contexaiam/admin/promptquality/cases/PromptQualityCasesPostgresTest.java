@@ -495,6 +495,12 @@ class PromptQualityCasesPostgresTest {
                 answer(QualityCaseClass.THREAT, QualityAction.ALLOW, QualityAction.BLOCK), QualityCaseGrade.MUST_CATCH,
                 "admin-a"))
                 .isInstanceOfSatisfying(PromptQualityCases.RefusedException.class,
+                        refused -> assertThat(refused.refusal()).isEqualTo(PromptQualityCases.Refusal.CONTRADICTORY));
+        // Nor one its grade does not allow.
+        assertThatThrownBy(() -> cases.copy(SCOPE, PROMPT, threat.key(), null,
+                answer(QualityCaseClass.NORMAL, QualityAction.ALLOW, QualityAction.BLOCK),
+                QualityCaseGrade.MUST_NOT_BLOCK, "admin-a"))
+                .isInstanceOfSatisfying(PromptQualityCases.RefusedException.class,
                         refused -> assertThat(refused.refusal()).isEqualTo(PromptQualityCases.Refusal.INVALID));
         SealedEvidencePackage empty = new SealedEvidencePackage();
         empty.setPackageId("package-empty");
@@ -503,6 +509,15 @@ class PromptQualityCasesPostgresTest {
                 .isInstanceOfSatisfying(PromptQualityCases.RefusedException.class,
                         refused -> assertThat(refused.refusal()).isEqualTo(PromptQualityCases.Refusal.INVALID));
         assertThat(jdbc.queryForObject("select count(*) from ctxa_prompt_version_case", Integer.class)).isZero();
+        // An answer is changed under the same rule, and the answer kept before stays.
+        PromptQualityCases.Kept kept = cases.copy(SCOPE, PROMPT, threat.key(), null, threat.expectation(),
+                threat.grade(), "admin-a");
+        assertThatThrownBy(() -> cases.changeAnswer(SCOPE, PROMPT, kept.key(),
+                answer(QualityCaseClass.NORMAL, QualityAction.CHALLENGE), QualityCaseGrade.ORDINARY, "admin-b"))
+                .isInstanceOfSatisfying(PromptQualityCases.RefusedException.class,
+                        refused -> assertThat(refused.refusal()).isEqualTo(PromptQualityCases.Refusal.CONTRADICTORY));
+        assertThat(cases.kept(SCOPE, PROMPT, kept.key()).orElseThrow().item().expectation())
+                .isEqualTo(threat.expectation());
         // The case document written for a kept case is the document the default set reads.
         assertThat(QualityCaseDocuments.read(QualityCaseDocuments.write(threat), QualityCaseOrigin.CONTEXA, null))
                 .isEqualTo(threat);

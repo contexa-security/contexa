@@ -579,6 +579,19 @@ class PromptVersionConsolePostgresTest {
                 () -> new JdbcPromptInspectionQueries(jdbc), () -> null, () -> null, null, () -> null,
                 (action, scope, prompt, version, actor, detail) -> audited.add(action + " " + version), CLOCK);
 
+        // The screen offers the versions the rollback would take, and says why there is none when it would refuse all.
+        when(rollbacks.readiness("PLATFORM_GLOBAL", PROMPT, "v2.0", List.of()))
+                .thenReturn(new PromptBundleRollbackService.Readiness(true, List.of()));
+        when(rollbacks.versionTargets("PLATFORM_GLOBAL", PROMPT, "v2.0", List.of("v2.0", "v1.0")))
+                .thenReturn(List.of("v1.0"));
+        assertThat(withRollback.advanced(null, PROMPT).rollbackTargets()).containsExactly(1);
+        assertThat(withRollback.advanced(null, PROMPT).rollbackRefusal()).isNull();
+        when(rollbacks.readiness("PLATFORM_GLOBAL", PROMPT, "v2.0", List.of()))
+                .thenReturn(new PromptBundleRollbackService.Readiness(false, List.of()));
+        assertThat(withRollback.advanced(null, PROMPT).rollbackTargets()).isEmpty();
+        assertThat(withRollback.advanced(null, PROMPT).rollbackRefusal())
+                .isEqualTo(PromptBundleRollbackService.SOURCE_NOT_EXECUTING);
+
         assertThat(withRollback.emergencyRollback(null, PROMPT, 1, "bad answers", "admin").status())
                 .isEqualTo(PromptBundleRollbackService.AWAITING_APPROVAL);
         verify(rollbacks).rollback(new PromptBundleRollbackService.Request("PLATFORM_GLOBAL", PROMPT, "v2.0", "v1.0",
@@ -626,7 +639,7 @@ class PromptVersionConsolePostgresTest {
     void theChecksCountABlockAddedToTheUserPromptInTheSizeAndTheTime() {
         int blockTokens = PromptAssembler.tokensOf(1 + CLOSING_BLOCK.length());
         jdbc.update("insert into ctxa_ai_security_decision_observation (observation_id, request_id, user_id,"
-                + " http_method, request_path, created_at, llm_latency_ms, prompt_tokens) values ('obs-k64', 'req-k64',"
+                + " http_method, request_path, created_at, openai_call_ms, prompt_tokens) values ('obs-k64', 'req-k64',"
                 + " 'alice', 'GET', '/api/ledger', ?, 10000, 5000)", Timestamp.from(CLOCK.instant()));
         try {
             CheckView view = console.check(null, form(1, List.of(),
@@ -680,7 +693,7 @@ class PromptVersionConsolePostgresTest {
         assertThat(desk.addedUserTokens()).isEqualTo(blockTokens + deskTokens);
 
         jdbc.update("insert into ctxa_ai_security_decision_observation (observation_id, request_id, user_id,"
-                + " http_method, request_path, created_at, llm_latency_ms, prompt_tokens) values ('obs-k69', 'req-k69',"
+                + " http_method, request_path, created_at, openai_call_ms, prompt_tokens) values ('obs-k69', 'req-k69',"
                 + " 'alice', 'GET', '/api/ledger', ?, 10000, 5000)", Timestamp.from(CLOCK.instant()));
         try {
             // Two milliseconds a token, the median of the latest decisions.

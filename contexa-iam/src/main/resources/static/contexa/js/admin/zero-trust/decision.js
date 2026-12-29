@@ -298,11 +298,14 @@
 
     function unknownCard(detail) {
         const entries = Object.entries(detail.unknown || {});
-        const body = entries.length ? ZT.valueRows(entries.map(([fact, why]) => ({label: ZT.factName(fact), title: fact,
-            value: known(P + 'unknown.' + why, String(why))}))) : ZT.emptyNote(t(P + 'unknown.none'));
+        const reasons = entries.map(([fact, why]) => ZT.unknownFact(fact, why));
+        const body = entries.length ? ZT.valueRows(entries.map(([fact], index) => ({label: ZT.factName(fact),
+            title: fact + ' · ' + reasons[index].next, value: reasons[index].reason})))
+            : ZT.emptyNote(t(P + 'unknown.none'));
         const card = ZT.card(ZT.title(P + 'unknown.title'), entries.length ? t(P + 'unknown.aside', ZT.count(entries.length))
             : null, body);
-        return entries.some(([, why]) => why === 'NOT_INTEGRATED') ? ZT.withTip(card, t(P + 'unknown.note')) : card;
+        // The note is about the business records: a fact they do not supply is not answered by connecting them.
+        return reasons.some(unknown => unknown.kind === 'NOT_INTEGRATED') ? ZT.withTip(card, t(P + 'unknown.note')) : card;
     }
 
     // ----- (5) what came of it -----
@@ -534,7 +537,7 @@
 
     /** The answer of the case in the confirmation, then the evaluation and the case kept together, or neither. */
     async function evaluateAsCase(detail, evaluation, parts, status, save, ready) {
-        const answer = ANSWER.fields({action: detail.action});
+        const answer = ANSWER.fields({action: detail.action, evaluation});
         const asked = await PARTS.dialog({title: t(P + 'case.title'),
             rows: [[t(P + 'case.decision'), actionLabel(detail.action) + ' · ' + (detail.resource || '—')],
                 [t(P + 'case.evaluation'), evaluation.valid ? t(P + 'evaluation.valid')

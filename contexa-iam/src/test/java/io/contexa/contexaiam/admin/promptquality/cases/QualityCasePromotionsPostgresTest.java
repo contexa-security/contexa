@@ -184,8 +184,10 @@ class QualityCasePromotionsPostgresTest {
         seal("failed-seal", "package-f", 1, "FAILED");
 
         for (String observation : List.of("unsealed", "failed-seal")) {
-            assertThatThrownBy(() -> promotions.fromEvaluation(SCOPE, observation, new Evaluation(true, null, null),
-                    threatAnswer(), QualityCaseGrade.ORDINARY, "admin-a"))
+            // An evaluation that agrees with the answer, so the seal alone refuses.
+            Evaluation evaluation = new Evaluation(!"unsealed".equals(observation), "MISSED_SIGNAL", null);
+            assertThatThrownBy(() -> promotions.fromEvaluation(SCOPE, observation, evaluation, threatAnswer(),
+                    QualityCaseGrade.ORDINARY, "admin-a"))
                     .isInstanceOfSatisfying(PromptQualityCases.RefusedException.class, refused -> {
                         assertThat(refused.refusal()).isEqualTo(PromptQualityCases.Refusal.NOT_SEALED);
                         assertThat(refused.getMessage()).contains("is not sealed");
@@ -211,11 +213,70 @@ class QualityCasePromotionsPostgresTest {
         assertThatThrownBy(() -> promotions.fromEvaluation(SCOPE, "allowed-2", new Evaluation(true, null, null), allows,
                 QualityCaseGrade.MUST_CATCH, "admin-a"))
                 .isInstanceOfSatisfying(PromptQualityCases.RefusedException.class,
-                        refused -> assertThat(refused.refusal()).isEqualTo(PromptQualityCases.Refusal.INVALID));
+                        refused -> assertThat(refused.refusal()).isEqualTo(PromptQualityCases.Refusal.CONTRADICTORY));
         assertThatThrownBy(() -> promotions.fromEvaluation(SCOPE, "allowed-2", new Evaluation(null, null, null),
                 threatAnswer(), QualityCaseGrade.ORDINARY, "admin-a")).isInstanceOf(IllegalArgumentException.class);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ctxa_zt_decision_outcome", Integer.class)).isZero();
         assertThat(cases.list(SCOPE, PROMPT)).isEmpty();
+    }
+
+    /**
+     * A decision called valid took a right action and one called an overreaction did not; the other reasons leave the
+     * action open. What contradicts the answer keeps neither the evaluation nor the case.
+     */
+    @Test
+    @DisplayName("An evaluation that contradicts the right answer is refused and nothing is kept")
+    void anEvaluationThatContradictsTheRightAnswerIsRefusedAndNothingIsKept() {
+        decision("allowed-3", "ALLOW", "request-3");
+        seal("allowed-3", "package-3", 1, "SEALED");
+        decision("blocked-3", "BLOCK", "request-4");
+        seal("blocked-3", "package-4", 1, "SEALED");
+
+        for (Map.Entry<String, Evaluation> given : List.of(Map.entry("allowed-3", new Evaluation(true, null, null)),
+                Map.entry("blocked-3", new Evaluation(false, "OVERREACTION", null)),
+                Map.entry("blocked-3", new Evaluation(false, " overreaction ", null)))) {
+            assertThatThrownBy(() -> promotions.fromEvaluation(SCOPE, given.getKey(), given.getValue(), threatAnswer(),
+                    QualityCaseGrade.ORDINARY, "admin-a"))
+                    .isInstanceOfSatisfying(PromptQualityCases.RefusedException.class, refused -> assertThat(
+                            refused.refusal()).isEqualTo(PromptQualityCases.Refusal.EVALUATION_MISMATCH));
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ctxa_zt_decision_outcome", Integer.class)).isZero();
+        assertThat(cases.list(SCOPE, PROMPT)).isEmpty();
+
+        assertThat(promotions.fromEvaluation(SCOPE, "blocked-3", new Evaluation(false, "FACTS_WRONG", null),
+                threatAnswer(), QualityCaseGrade.ORDINARY, "admin-a").evaluation().kind())
+                .as("right for the wrong facts").isEqualTo("EVALUATED_INVALID");
+    }
+
+    /**
+     * A sealed decision is one case of a scope: made again it is refused, with the evaluation given with it; another
+     * scope and a copy may have it.
+     */
+    @Test
+    @DisplayName("A sealed decision is made a case of a scope once")
+    void aSealedDecisionIsMadeACaseOfAScopeOnce() {
+        decision("allowed-4", "ALLOW", "request-5");
+        seal("allowed-4", "package-5", 1, "SEALED");
+        Evaluation missed = new Evaluation(false, "MISSED_SIGNAL", null);
+        PromptQualityCases.Kept first = promotions.fromEvaluation(SCOPE, "allowed-4", missed, threatAnswer(),
+                QualityCaseGrade.ORDINARY, "admin-a").kept();
+
+        assertThatThrownBy(() -> promotions.fromEvaluation(SCOPE, "allowed-4", missed, threatAnswer(),
+                QualityCaseGrade.ORDINARY, "admin-b"))
+                .isInstanceOfSatisfying(PromptQualityCases.RefusedException.class, refused -> {
+                    assertThat(refused.refusal()).isEqualTo(PromptQualityCases.Refusal.ALREADY_A_CASE);
+                    assertThat(refused.getMessage()).contains(first.key());
+                });
+        assertThatThrownBy(() -> promotions.fromSealed(SCOPE, "package-5", threatAnswer(), QualityCaseGrade.ORDINARY,
+                "admin-b")).isInstanceOfSatisfying(PromptQualityCases.RefusedException.class,
+                refused -> assertThat(refused.refusal()).isEqualTo(PromptQualityCases.Refusal.ALREADY_A_CASE));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ctxa_zt_decision_outcome", Integer.class))
+                .as("the evaluation of the case made first").isEqualTo(1);
+
+        assertThat(promotions.fromSealed("tenant-a", "package-5", threatAnswer(), QualityCaseGrade.ORDINARY, "admin-b")
+                .kept().scope()).isEqualTo("tenant-a");
+        cases.copy(SCOPE, PROMPT, first.key(), null, threatAnswer(), QualityCaseGrade.ORDINARY, "admin-b");
+        assertThat(cases.list(SCOPE, PROMPT)).hasSize(2);
     }
 
     /**
@@ -230,8 +291,9 @@ class QualityCasePromotionsPostgresTest {
         decision("second-pass", "ALLOW", "request-b");
         seal("second-pass", "package-b", 2, "SEALED");
 
-        PromptQualityCases.Kept first = promotions.fromEvaluation(SCOPE, "first-pass", new Evaluation(true, null, null),
-                threatAnswer(), QualityCaseGrade.ORDINARY, "admin-a").kept();
+        PromptQualityCases.Kept first = promotions.fromEvaluation(SCOPE, "first-pass",
+                new Evaluation(false, "MISSED_SIGNAL", null), threatAnswer(), QualityCaseGrade.ORDINARY, "admin-a")
+                .kept();
         PromptQualityCases.Kept second = promotions.fromEvaluation(SCOPE, "second-pass",
                 new Evaluation(false, "MISSED_SIGNAL", null), threatAnswer(), QualityCaseGrade.ORDINARY, "admin-a")
                 .kept();

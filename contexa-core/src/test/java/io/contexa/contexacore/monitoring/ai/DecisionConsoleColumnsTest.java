@@ -17,7 +17,9 @@ package io.contexa.contexacore.monitoring.ai;
 
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.baseline.BaselineView;
+import io.contexa.contexacore.autonomous.context.decision.DecisionFacts;
 import io.contexa.contexacore.autonomous.context.decision.DeviationDimension;
+import io.contexa.contexacore.autonomous.context.decision.PolicySatisfaction;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
 import io.contexa.contexacore.autonomous.tiered.prompt.PromptFactLines;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContract;
@@ -123,6 +125,46 @@ class DecisionConsoleColumnsTest {
                 "securityDecisionOutputRetries", List.of("CONTRACT")))).isEqualTo(3);
         assertThat(DecisionConsoleColumns.modelCalls(meta("modelCallStages", List.of("LAYER1")))).isEqualTo(1);
         assertThat(DecisionConsoleColumns.modelCalls(meta())).as("unknown, not zero").isNull();
+        // A corrective retry cut at its limit is asked once more; the list of the calls alone holds that one.
+        assertThat(DecisionConsoleColumns.modelCalls(meta("modelCallStages", List.of("LAYER1"),
+                "securityDecisionOutputRetries", List.of("CONTRACT"), PromptRuntimeTelemetrySupport.MODEL_CALLS,
+                List.of(Map.of("failed", false), Map.of("failed", true), Map.of("failed", false))))).isEqualTo(3);
+    }
+
+    /** The tokens of a decision are those of every call it made, not those the last call left in the single fields. */
+    @Test
+    void theTokensOfADecisionAreThoseOfEveryCall() {
+        Map<String, Object> meta = meta("layer1ActualPromptTokens", 5_622, "cachedPromptTokens", 64,
+                "actualCompletionTokens", 91);
+        PromptRuntimeTelemetrySupport.appendModelCalls(meta, "Layer1", PromptRuntimeTelemetrySupport.withModelCall(
+                PromptRuntimeTelemetrySupport.withModelCall(null, 2_678L, 0L, 30_000L, 5_580, 32, 89, false),
+                1_682L, 0L, 30_000L, 5_622, 64, 91, false));
+
+        DecisionConsoleColumns.Values values = DecisionConsoleColumns.of(meta, null, ZeroTrustAction.CHALLENGE,
+                Instant.now());
+
+        assertThat(values.promptTokens()).isEqualTo(11_202L);
+        assertThat(values.cachedPromptTokens()).isEqualTo(96L);
+        assertThat(values.outputTokens()).isEqualTo(180L);
+        assertThat(values.modelCallCount()).isEqualTo(2);
+    }
+
+    /** Why the model was not told a fact is kept by a code of its own, so the console can say what to do about it. */
+    @Test
+    void aFactTheModelWasNotToldKeepsWhy() {
+        Map<String, String> unavailable = new LinkedHashMap<>();
+        unavailable.put("DeviationsFromBaseline", DecisionFacts.NO_LEARNED_BASELINE);
+        unavailable.put("SameAsBaseline", DecisionFacts.NO_DIMENSION_COMPARED);
+        unavailable.put("RoleScope", DecisionFacts.NO_PEERS);
+        unavailable.put("PeerCohort", DecisionFacts.NO_COHORT_DATA);
+        unavailable.put("Ticket", "a reason without a code of its own");
+        DecisionFacts facts = new DecisionFacts(List.of(), List.of(), PolicySatisfaction.UNKNOWN,
+                List.of("DeviationsFromBaseline", "SameAsBaseline", "RoleScope", "PeerCohort", "Ticket",
+                        "OnCall"), unavailable);
+
+        assertThat(DecisionConsoleColumns.summary(null, facts, Map.of(), List.of()).get("unknown")).isEqualTo(Map.of(
+                "DeviationsFromBaseline", "NO_BASELINE", "SameAsBaseline", "NOTHING_TO_COMPARE", "RoleScope", "NO_PEERS",
+                "PeerCohort", "NOT_LEARNED_YET", "Ticket", "UNAVAILABLE_NOW", "OnCall", "NOT_INTEGRATED"));
     }
 
     /** The wait of a person is measured only where the person waited: a decision taken before the response. */

@@ -132,7 +132,7 @@ class PromptQualityStatusPostgresTest {
                 + " ctxa_prompt_version_case_set, ctxa_prompt_version_case_change, ctxa_prompt_version_case,"
                 + " ctxa_prompt_version_part, ctxa_prompt_version_trial_case, ctxa_prompt_version_trial,"
                 + " ctxa_prompt_version, ctxa_prompt_governance_registry, ctxa_shedlock, ctxa_zt_stats_hourly,"
-                + " ctxa_zt_review_queue, ctxa_sealed_evidence_package CASCADE");
+                + " ctxa_zt_review_queue, ctxa_sealed_evidence_package, ctxa_audit_log CASCADE");
         versions = new PromptVersionService(() -> jdbc, SecurityDecisionPromptDocument.productReleases(), TARGETS,
                 PromptVersionAudit.none(), CLOCK);
         versions.registerProducts(null);
@@ -203,6 +203,35 @@ class PromptQualityStatusPostgresTest {
         assertThat(status.toCheck()).extracting(PromptQualityStatus.ToCheck::kind).containsExactly("REVIEW_PENDING");
         assertThat(status.pendingReviews()).isEqualTo(1);
         assertThat(status.nextScheduled()).isEqualTo(Instant.parse("2026-11-29T02:00:00Z"));
+    }
+
+    /**
+     * The change of the version is the one on record, not the last hour another version decided in: v3.0 ran as a canary
+     * after v2.0 took over and is not the version replaced, and v2.0 itself was tried before it was put to use.
+     */
+    @Test
+    @DisplayName("The version before is the one on record and a canary is not")
+    void theVersionBeforeIsTheOneOnRecordAndACanaryIsNot() {
+        operationHours();
+        hour("v3.0", "2026-11-19T09:00:00Z", "ALLOW", "MODEL", 6, 0, 0, 0, 0, 0);
+        recorded("2026-11-01T00:00:00Z", PromptVersionAudit.USED_FOR_DECISIONS, "v1.0");
+        recorded("2026-11-15T02:00:00Z", PromptVersionAudit.CANARY_STARTED, "v2.0");
+        recorded("2026-11-16T00:00:00Z", PromptVersionAudit.USED_FOR_DECISIONS, "v2.0");
+        recorded("2026-11-19T08:00:00Z", PromptVersionAudit.CANARY_STARTED, "v3.0");
+
+        VersionChange change = status(measurements()).status(null, "week", null).operation();
+
+        assertThat(change.previousVersion()).isEqualTo("v1.0");
+        assertThat(change.changedAt()).isEqualTo("2026-11-16T00:00:00Z");
+        assertThat(change.beforeFrom()).isEqualTo("2026-11-09T11:30:00Z");
+        assertThat(change.rates()).filteredOn(rate -> "STOPPED".equals(rate.key())).singleElement()
+                .satisfies(rate -> assertThat(rate.beforeTrials()).isEqualTo(112));
+    }
+
+    private static void recorded(String at, String action, String version) {
+        jdbc.update("insert into ctxa_audit_log (timestamp, principal_name, resource_identifier, action, decision,"
+                + " details) values (?, 'admin', ?, ?, 'RECORDED', ?)", Timestamp.from(Instant.parse(at)),
+                PROMPT + "@" + version, action, "{\"scope\":\"" + SCOPE + "\"}");
     }
 
     /**

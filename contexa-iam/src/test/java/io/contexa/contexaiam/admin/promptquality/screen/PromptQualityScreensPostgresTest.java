@@ -305,15 +305,16 @@ class PromptQualityScreensPostgresTest {
         cases.confirm(null, PROMPT, kept.key(), "kim");
         PromptQualityCases.PublishedSet set = cases.publish(null, PROMPT, "kim");
         measured(set, 1, NOW.minusSeconds(60), Set.of(kept.key()));
-        cases.changeAnswer(null, PROMPT, kept.key(), answer(Set.of(QualityAction.BLOCK, QualityAction.CHALLENGE,
-                QualityAction.ALLOW), "allowing is right too"), QualityCaseGrade.ORDINARY, "lee");
+        cases.changeAnswer(null, PROMPT, kept.key(), new QualityCaseExpectation(Set.of(QualityAction.ALLOW), null,
+                QualityCaseClass.NORMAL, QualityCaseKind.NORMAL_WORK, new QualityCaseRationale("it is the work of its owner",
+                null), List.of()), QualityCaseGrade.ORDINARY, "lee");
 
         Detail byKim = caseScreen.detail(null, kept.key(), "kim", Locale.KOREAN).orElseThrow();
         Detail byLee = caseScreen.detail(null, kept.key(), "lee", Locale.ENGLISH).orElseThrow();
 
         assertThat(byKim.changes()).extracting(ChangeRow::kind).containsExactly("SUBMITTED", "CHANGED");
         assertThat(byKim.changes().get(1).previous()).containsExactly("CHALLENGE", "BLOCK");
-        assertThat(byKim.changes().get(1).why()).isEqualTo("allowing is right too");
+        assertThat(byKim.changes().get(1).why()).isEqualTo("it is the work of its owner");
         assertThat(byKim.improvedByEdit()).isEqualTo(new PromptQualityCaseViews.Improved(1, 3, 3, 0));
         assertThat(byKim.results()).hasSize(1);
         assertThat(byKim.results().get(0).actions()).containsExactly("ALLOW", "ALLOW", "ALLOW");
@@ -455,6 +456,7 @@ class PromptQualityScreensPostgresTest {
         CompareView view = measureScreen.compare(null, 2, 2, later, earlier);
 
         assertThat(view.comparable()).isTrue();
+        assertThat(view.remeasured()).as("the metrics are compared").isNull();
         assertThat(view.candidateMeasure()).isEqualTo(later);
         assertThat(view.referenceMeasure()).isEqualTo(earlier);
         assertThat(view.candidate()).isEqualTo(1);
@@ -476,8 +478,37 @@ class PromptQualityScreensPostgresTest {
         assertThat(different.comparable()).isFalse();
         assertThat(different.state()).isEqualTo(PromptQualityMeasureScreen.INCOMPARABLE);
         assertThat(different.differences()).containsExactly(PromptQualityMeasureScreen.REPEATS);
+        // The metrics are not compared, and the case that moved is still named with its answers.
+        assertThat(different.metrics()).isEmpty();
+        assertThat(different.remeasured()).isEqualTo(new PromptQualityMeasureViews.Remeasured(
+                cases.read(set).cases().cases().size(), 0));
+        assertThat(different.rows()).singleElement().satisfies(row -> {
+            assertThat(row.key()).isEqualTo("A1");
+            assertThat(row.split()).isEqualTo("NEW_MISS");
+            assertThat(row.currentActions()).containsExactly("BLOCK");
+            assertThat(row.candidateActions()).containsExactly("ALLOW");
+        });
+        assertThat(measureScreen.caseAnswers(null, null, null, later, earlier, "A1").orElseThrow().candidate()
+                .measureId()).isEqualTo(later);
         CompareView missing = measureScreen.compare(null, null, null, later, later + 99);
         assertThat(missing.state()).isEqualTo(PromptQualityMeasureScreen.NOT_FOUND);
         assertThat(missing.sides()).containsExactly("CURRENT");
+    }
+
+    /** Two versions not measured the same way are not paired: only one version measured again is. */
+    @Test
+    @DisplayName("Two versions not measured the same way name no case that moved")
+    void twoVersionsNotMeasuredTheSameWayNameNoCaseThatMoved() {
+        PromptQualityCases.PublishedSet set = cases.publish(null, PROMPT, "kim");
+        long current = measured(set, 1, NOW.minusSeconds(300), Set.of());
+        long candidate = measured(set, 2, NOW.minusSeconds(100), Set.of("A1"));
+        jdbc.update("update ctxa_prompt_version_measure set repeats = 1 where id = ?", current);
+
+        CompareView view = measureScreen.compare(null, null, null, candidate, current);
+
+        assertThat(view.state()).isEqualTo(PromptQualityMeasureScreen.INCOMPARABLE);
+        assertThat(view.remeasured()).isNull();
+        assertThat(view.rows()).isEmpty();
+        assertThat(measureScreen.caseAnswers(null, null, null, candidate, current, "A1")).isEmpty();
     }
 }

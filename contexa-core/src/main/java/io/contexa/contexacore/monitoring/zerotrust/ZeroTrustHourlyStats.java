@@ -52,6 +52,21 @@ public class ZeroTrustHourlyStats {
     /** The item of the requests asked about again after a failure whose analysis failed too, by the cause. */
     public static final String ASKED_AGAIN_FAILED = "ASKED_AGAIN_FAILED";
 
+    /** The item of the reviewed allowed decisions, by what the review found: one of the three names below. */
+    public static final String ALLOWED_REVIEW = "ALLOWED_REVIEW";
+    /** An administrator confirmed that the allowed request was a breach; it counts before an evaluation does. */
+    public static final String ALLOWED_BREACH = "BREACH";
+    /** The latest evaluation found the allowed decision wrong. */
+    public static final String ALLOWED_JUDGED_WRONG = "JUDGED_WRONG";
+    /** The latest evaluation found the allowed decision right. */
+    public static final String ALLOWED_JUDGED_RIGHT = "JUDGED_RIGHT";
+
+    /**
+     * The mark an hour keeps of its last rebuild. An hour without a decision has no other row, so without the mark the
+     * screens could not tell a quiet system from an aggregation that stopped.
+     */
+    public static final String REBUILT = "REBUILT";
+
     /** The rows that are decisions, test runs aside. */
     private static final String DECISION = DecisionConsoleColumns.decisionRows("o") + """
 
@@ -177,6 +192,23 @@ public class ZeroTrustHourlyStats {
                       LEFT(u.value, 64)
             """.formatted(DECIDED);
 
+    /** The allowed decisions an administrator reviewed, each once: a confirmed breach, else the latest evaluation. */
+    private static final String ITEM_ALLOWED_REVIEWS = """
+            INSERT INTO ctxa_zt_item_hourly (bucket_start, tenant_id, decision_boundary_mode, dimension, item, detail,
+                                             counted, computed_at)
+            SELECT ?, r.tenant_id, r.boundary, '%s', r.found, '', COUNT(*), ?
+              FROM (SELECT COALESCE(o.tenant_id, '') AS tenant_id, COALESCE(o.decision_boundary_mode, '') AS boundary,
+                           CASE WHEN BOOL_OR(d.outcome_kind = 'ALLOWED_BREACH_CONFIRMED') THEN '%s'
+                                WHEN %s = 'EVALUATED_INVALID' THEN '%s' ELSE '%s' END AS found
+                      FROM ctxa_ai_security_decision_observation o
+                      JOIN ctxa_zt_decision_outcome d ON d.observation_id = o.observation_id
+                                                     AND d.outcome_kind IN ('ALLOWED_BREACH_CONFIRMED', %s)
+                     WHERE %s AND o.final_action = 'ALLOW'
+                     GROUP BY o.observation_id, COALESCE(o.tenant_id, ''), COALESCE(o.decision_boundary_mode, '')) r
+             GROUP BY r.tenant_id, r.boundary, r.found
+            """.formatted(ALLOWED_REVIEW, ALLOWED_BREACH, ZeroTrustDecisionOutcomes.latestEvaluation("d"),
+            ALLOWED_JUDGED_WRONG, ALLOWED_JUDGED_RIGHT, ZeroTrustDecisionOutcomes.EVALUATIONS_SQL, DECIDED);
+
     /** The decisions by the provider and the model that answered them, as the AI monitor showed. */
     private static final String ITEM_PROVIDERS = """
             INSERT INTO ctxa_zt_item_hourly (bucket_start, tenant_id, decision_boundary_mode, dimension, item, detail,
@@ -260,7 +292,7 @@ public class ZeroTrustHourlyStats {
                            v.stage, v.ms
                       FROM ctxa_ai_security_decision_observation o
                      CROSS JOIN LATERAL (VALUES ('QUEUE', o.queue_wait_ms), ('PREPARE', o.prompt_build_ms),
-                                                ('RAG', o.rag_vector_ms), ('MODEL', o.llm_latency_ms),
+                                                ('RAG', o.rag_vector_ms), ('MODEL', o.openai_call_ms),
                                                 ('PERSIST', o.persist_ms), ('TOTAL', o.total_analysis_ms),
                                                 ('USER_WAIT', o.user_wait_ms)) AS v(stage, ms)
                      WHERE %s AND v.ms IS NOT NULL AND v.ms >= 0) s
@@ -326,7 +358,9 @@ public class ZeroTrustHourlyStats {
                    SUM(COALESCE(o.output_tokens, 0)), SUM(COALESCE(o.model_call_count, 0)),
                    SUM(COALESCE(r.passed, 0)), SUM(COALESCE(r.failed, 0)), SUM(COALESCE(r.expired, 0)),
                    SUM(COALESCE(r.unblock_requested, 0)), SUM(COALESCE(r.released, 0)), SUM(COALESCE(r.kept, 0)),
-                   SUM(COALESCE(r.valid, 0)), SUM(COALESCE(r.invalid, 0)),
+                   -- An evaluation given again takes the place of the one before it.
+                   SUM(CASE WHEN r.evaluated = 'EVALUATED_VALID' THEN 1 ELSE 0 END),
+                   SUM(CASE WHEN r.evaluated = 'EVALUATED_INVALID' THEN 1 ELSE 0 END),
                    -- Console design 6.2: the time from a decision to its release by an administrator, in buckets an hour
                    -- adds to another, so the screen reads the median of any period from this table.
                    SUM(CASE WHEN r.release_minutes <= 15 THEN 1 ELSE 0 END),
@@ -354,8 +388,7 @@ public class ZeroTrustHourlyStats {
                            MAX(CASE WHEN d.outcome_kind = 'UNBLOCK_REQUESTED' THEN 1 ELSE 0 END) AS unblock_requested,
                            MAX(CASE WHEN d.outcome_kind = 'ADMIN_RELEASED' THEN 1 ELSE 0 END) AS released,
                            MAX(CASE WHEN d.outcome_kind = 'BLOCK_KEPT' THEN 1 ELSE 0 END) AS kept,
-                           MAX(CASE WHEN d.outcome_kind = 'EVALUATED_VALID' THEN 1 ELSE 0 END) AS valid,
-                           MAX(CASE WHEN d.outcome_kind = 'EVALUATED_INVALID' THEN 1 ELSE 0 END) AS invalid,
+                           %s AS evaluated,
                            EXTRACT(EPOCH FROM (MIN(CASE WHEN d.outcome_kind = 'ADMIN_RELEASED' THEN d.occurred_at END)
                                                - MIN(od.created_at))) / 60 AS release_minutes
                       FROM ctxa_zt_decision_outcome d
@@ -369,14 +402,16 @@ public class ZeroTrustHourlyStats {
                       COALESCE(o.most_likely_hypothesis, ''), COALESCE(o.resource_class, ''),
                       COALESCE(o.actor_kind, ''), COALESCE(o.enforcement_timing, ''),
                       COALESCE(o.prompt_bundle_version, ''), COALESCE(o.model_id, '')
-            """.formatted(ZeroTrustDecisionOutcomes.REVIEWS_SQL, DECIDED);
+            """.formatted(ZeroTrustDecisionOutcomes.REVIEWS_SQL, ZeroTrustDecisionOutcomes.latestEvaluation("d"),
+            DECIDED);
 
     /**
      * The hours whose rows were kept before a column of them was counted (the unreviewed blocks, the code
      * requests and the release times, columns a database installed before gained at zero), found by their decisions:
      * an hour whose rows count none of one while its decisions hold it (an hour without rows was never built and is
-     * left as it is). The first run after a start rebuilds them with the hours it rebuilds anyway; a rebuilt hour counts
-     * them and is not found again, so each is corrected once.
+     * left as it is). So are the hours that counted a decision evaluated twice as both. The first run after a start
+     * rebuilds them with the hours it rebuilds anyway; a rebuilt hour counts them and is not found again, so each is
+     * corrected once.
      */
     static final String HOURS_TO_CORRECT = """
             SELECT h.hour
@@ -384,14 +419,16 @@ public class ZeroTrustHourlyStats {
                            SUM(CASE WHEN o.final_action = 'BLOCK' AND COALESCE(r.reviewed, 0) = 0 THEN 1 ELSE 0 END)
                                AS unreviewed,
                            SUM(COALESCE(r.code_requested, 0)) AS code_requested,
-                           SUM(COALESCE(r.released, 0)) AS released
+                           SUM(COALESCE(r.released, 0)) AS released,
+                           SUM(CASE WHEN r.evaluated IS NOT NULL THEN 1 ELSE 0 END) AS evaluated
                       FROM ctxa_ai_security_decision_observation o
                       LEFT JOIN (
                             SELECT d.observation_id,
                                    MAX(CASE WHEN d.outcome_kind IN (%s) THEN 1 ELSE 0 END) AS reviewed,
                                    MAX(CASE WHEN d.outcome_kind = 'CHALLENGE_CODE_REQUESTED' THEN 1 ELSE 0 END)
                                        AS code_requested,
-                                   MAX(CASE WHEN d.outcome_kind = 'ADMIN_RELEASED' THEN 1 ELSE 0 END) AS released
+                                   MAX(CASE WHEN d.outcome_kind = 'ADMIN_RELEASED' THEN 1 ELSE 0 END) AS released,
+                                   %s AS evaluated
                               FROM ctxa_zt_decision_outcome d
                              WHERE d.observation_id IS NOT NULL
                              GROUP BY d.observation_id) r ON r.observation_id = o.observation_id
@@ -402,14 +439,17 @@ public class ZeroTrustHourlyStats {
                            SUM(s.challenge_code_requested_count) AS code_requested,
                            SUM(s.release_le_15m + s.release_le_30m + s.release_le_1h + s.release_le_2h
                                + s.release_le_4h + s.release_le_8h + s.release_le_24h + s.release_le_72h
-                               + s.release_le_7d + s.release_gt_7d) AS released
+                               + s.release_le_7d + s.release_gt_7d) AS released,
+                           SUM(s.evaluated_valid_count + s.evaluated_invalid_count) AS evaluated
                       FROM ctxa_zt_stats_hourly s
                      WHERE s.bucket_start >= ? AND s.bucket_start < ?
                      GROUP BY s.bucket_start) s ON s.bucket_start = h.hour
              WHERE (h.unreviewed > 0 AND s.unreviewed = 0)
                 OR (h.code_requested > 0 AND s.code_requested = 0)
                 OR (h.released > 0 AND s.released = 0)
-            """.formatted(ZeroTrustDecisionOutcomes.REVIEWS_SQL, DECIDED);
+                OR s.evaluated > h.evaluated
+            """.formatted(ZeroTrustDecisionOutcomes.REVIEWS_SQL, ZeroTrustDecisionOutcomes.latestEvaluation("d"),
+            DECIDED);
 
     /**
      * The hours kept before a decision the model made when it was asked again was counted, found the same way: an hour
@@ -430,6 +470,39 @@ public class ZeroTrustHourlyStats {
                                  WHERE o.created_at >= h.hour AND o.created_at < h.hour + INTERVAL '1 hour'
                                    AND %s)
             """.formatted(DECIDED, DECISION);
+
+    /** The hours kept before the reviews of their allowed decisions were counted. */
+    static final String HOURS_WITHOUT_ALLOWED_REVIEWS = """
+            SELECT DISTINCT date_trunc('hour', o.created_at)
+              FROM ctxa_ai_security_decision_observation o
+              JOIN ctxa_zt_decision_outcome d ON d.observation_id = o.observation_id
+                                             AND d.outcome_kind IN ('ALLOWED_BREACH_CONFIRMED', %s)
+             WHERE %s
+               AND o.final_action = 'ALLOW'
+               AND EXISTS (SELECT 1 FROM ctxa_zt_stats_hourly s
+                            WHERE s.bucket_start = date_trunc('hour', o.created_at)
+                              AND s.bucket_start >= ? AND s.bucket_start < ?)
+               AND NOT EXISTS (SELECT 1 FROM ctxa_zt_item_hourly i
+                                WHERE i.bucket_start = date_trunc('hour', o.created_at) AND i.dimension = '%s')
+            """.formatted(ZeroTrustDecisionOutcomes.EVALUATIONS_SQL, DECIDED, ALLOWED_REVIEW);
+
+    /**
+     * The hours whose time of the model was read from the time of the whole analysis: their sum differs from the sum
+     * of the times the model took.
+     */
+    static final String HOURS_OF_OTHER_MODEL_TIMES = """
+            SELECT h.hour
+              FROM (SELECT date_trunc('hour', o.created_at) AS hour, SUM(o.openai_call_ms) AS took
+                      FROM ctxa_ai_security_decision_observation o
+                     WHERE %s
+                       AND o.openai_call_ms >= 0
+                     GROUP BY date_trunc('hour', o.created_at)) h
+              JOIN (SELECT l.bucket_start, SUM(l.sum_ms) AS took
+                      FROM ctxa_zt_latency_hourly l
+                     WHERE l.bucket_start >= ? AND l.bucket_start < ? AND l.stage = 'MODEL'
+                     GROUP BY l.bucket_start) l ON l.bucket_start = h.hour
+             WHERE l.took <> h.took
+            """.formatted(DECIDED);
 
     private final Supplier<JdbcOperations> jdbcOperationsSupplier;
     private final SecurityZeroTrustProperties properties;
@@ -506,7 +579,8 @@ public class ZeroTrustHourlyStats {
     }
 
     /**
-     * The hours to rebuild once, as {@link #HOURS_TO_CORRECT} and {@link #HOURS_WITHOUT_LATER_DECISIONS} find them.
+     * The hours to rebuild once, as {@link #HOURS_TO_CORRECT}, {@link #HOURS_WITHOUT_LATER_DECISIONS},
+     * {@link #HOURS_WITHOUT_ALLOWED_REVIEWS} and {@link #HOURS_OF_OTHER_MODEL_TIMES} find them.
      * Only the hours whose decisions are all still kept are read: the decisions of an hour at the end of their
      * retention go a batch at a time, and a rebuild of an hour that lost some would count fewer than its rows do.
      */
@@ -517,12 +591,14 @@ public class ZeroTrustHourlyStats {
                 .truncatedTo(ChronoUnit.HOURS));
         Timestamp to = Timestamp.from(now);
         TreeSet<Instant> hours = new TreeSet<>();
-        for (String kept : List.of(HOURS_TO_CORRECT, HOURS_WITHOUT_LATER_DECISIONS)) {
+        for (String kept : List.of(HOURS_TO_CORRECT, HOURS_WITHOUT_LATER_DECISIONS, HOURS_WITHOUT_ALLOWED_REVIEWS,
+                HOURS_OF_OTHER_MODEL_TIMES)) {
             jdbc.queryForList(kept, Timestamp.class, from, to, from, to).forEach(hour -> hours.add(hour.toInstant()));
         }
         if (!hours.isEmpty()) {
             log.info("[ZeroTrustHourlyStats] Rebuilding {} hours kept before their unreviewed blocks, code requests,"
-                    + " release times or later decisions were counted", hours.size());
+                    + " release times, later decisions, latest evaluations, reviews of allowed decisions or times of the"
+                    + " model were counted as they are now", hours.size());
         }
         return List.copyOf(hours);
     }
@@ -538,11 +614,13 @@ public class ZeroTrustHourlyStats {
         jdbc.update(REBUILD, from, at, from, to, from, to);
         jdbc.update(NO_DECISION, from, at, from, to);
         for (String items : List.of(ITEM_USERS, ITEM_PASSED, ITEM_USER_BASELINES, ITEM_USER_REASONS, ITEM_RESOURCES,
-                ITEM_FIRST_REASONS, ITEM_UNKNOWN_FACTS, ITEM_PROVIDERS, ITEM_TRIGGERS, ITEM_FAILED_PATHS,
-                ITEM_ASKED_AGAIN_FAILED)) {
+                ITEM_FIRST_REASONS, ITEM_UNKNOWN_FACTS, ITEM_ALLOWED_REVIEWS, ITEM_PROVIDERS, ITEM_TRIGGERS,
+                ITEM_FAILED_PATHS, ITEM_ASKED_AGAIN_FAILED)) {
             jdbc.update(items, from, at, from, to);
         }
         jdbc.update(LATENCY, from, at, from, to);
+        jdbc.update("INSERT INTO ctxa_zt_item_hourly (bucket_start, dimension, item, computed_at) VALUES (?, ?, '', ?)",
+                from, REBUILT, at);
     }
 
     /**

@@ -279,7 +279,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
     }
 
     /** How many events found the line full, kept in their sessions and not analysed, since the start. */
-    long analysesLeftOut() {
+    public long analysesLeftOut() {
         return analysesLeftOut.get();
     }
 
@@ -1063,6 +1063,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
         again.getMetadata().remove("deferredCount");
         // The model calls, retries and broken rules listed on the event are those of the attempt that failed.
         again.getMetadata().remove(PromptRuntimeTelemetrySupport.MODEL_CALL_STAGES);
+        again.getMetadata().remove(PromptRuntimeTelemetrySupport.MODEL_CALLS);
         again.getMetadata().remove(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES);
         again.getMetadata().remove(PromptRuntimeTelemetrySupport.RULE_BREACHES);
         try {

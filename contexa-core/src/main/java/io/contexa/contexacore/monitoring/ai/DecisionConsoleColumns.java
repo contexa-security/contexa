@@ -30,6 +30,7 @@ import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputCon
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContractV4;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptSections;
 import io.contexa.contexacore.std.components.prompt.PromptRuntimeTelemetrySupport;
+import io.contexa.contexacore.std.components.prompt.PromptRuntimeTelemetrySupport.ModelCallTotals;
 import io.contexa.contexacore.utils.SensitiveValueSanitizer;
 
 import java.time.DayOfWeek;
@@ -152,7 +153,15 @@ public final class DecisionConsoleColumns {
         // The facts of the prompt the reasons were given on; a result without them names the facts of the context only.
         List<Reason> reasons = reasons(result, facts, result != null && result.getPromptFacts() != null
                 ? result.getPromptFacts() : PromptFactLines.read(null));
-        Long promptTokens = sum(longValue(meta.get("layer1ActualPromptTokens")), longValue(meta.get("layer2ActualPromptTokens")));
+        // The calls of the whole decision; the single fields hold what the last call reported and stand in for a
+        // decision whose calls are not listed.
+        ModelCallTotals calls = PromptRuntimeTelemetrySupport.modelCallTotals(
+                meta.get(PromptRuntimeTelemetrySupport.MODEL_CALLS));
+        Long promptTokens = calls.promptTokens();
+        if (promptTokens == null) {
+            promptTokens = sum(longValue(meta.get("layer1ActualPromptTokens")),
+                    longValue(meta.get("layer2ActualPromptTokens")));
+        }
         if (promptTokens == null) {
             promptTokens = longValue(meta.get("actualPromptTokens"));
         }
@@ -180,8 +189,9 @@ public final class DecisionConsoleColumns {
                 facts != null ? Integer.valueOf(facts.unknown().size())
                         : sizeOf(meta.get("promptEvidenceCompletenessReasons")),
                 promptTokens,
-                longValue(meta.get("cachedPromptTokens")),
-                longValue(meta.get("actualCompletionTokens")),
+                calls.cachedPromptTokens() != null ? calls.cachedPromptTokens()
+                        : longValue(meta.get("cachedPromptTokens")),
+                calls.outputTokens() != null ? calls.outputTokens() : longValue(meta.get("actualCompletionTokens")),
                 modelCalls(meta),
                 waited,
                 throttleWait,
@@ -357,14 +367,18 @@ public final class DecisionConsoleColumns {
         return null;
     }
 
-    /** The model calls of the decision: one per layer and one per corrective retry. */
+    /**
+     * The model calls of the decision: those listed, at least one per layer and one per corrective retry. A retry cut
+     * at its limit is asked once more, a call the list alone holds.
+     */
     static Integer modelCalls(Map<String, Object> meta) {
         Integer stages = sizeOf(meta.get("modelCallStages"));
         Integer retries = sizeOf(meta.get("securityDecisionOutputRetries"));
-        if (stages == null && retries == null) {
+        Integer listed = sizeOf(meta.get(PromptRuntimeTelemetrySupport.MODEL_CALLS));
+        if (stages == null && retries == null && listed == null) {
             return null;
         }
-        return (stages == null ? 0 : stages) + (retries == null ? 0 : retries);
+        return Math.max(listed == null ? 0 : listed, (stages == null ? 0 : stages) + (retries == null ? 0 : retries));
     }
 
     static List<Reason> reasons(ProcessingResult result, DecisionFacts facts, PromptFactLines lines) {
@@ -506,7 +520,7 @@ public final class DecisionConsoleColumns {
             }
             Map<String, Object> unknown = new LinkedHashMap<>();
             for (String name : facts.unknown()) {
-                unknown.put(name, facts.unavailable().containsKey(name) ? "UNAVAILABLE_NOW" : "NOT_INTEGRATED");
+                unknown.put(name, unknownState(facts, name));
             }
             summary.put("unknown", unknown);
             summary.put("policySatisfied", facts.policy() != null ? facts.policy().satisfied() : null);
@@ -526,6 +540,27 @@ public final class DecisionConsoleColumns {
             summary.put("ruleBreaches", breaches);
         }
         return summary;
+    }
+
+    /** Nothing gives the fact. */
+    public static final String UNKNOWN_NOT_INTEGRATED = "NOT_INTEGRATED";
+    /** Its source could not give it for this request, for a reason that has no code of its own. */
+    public static final String UNKNOWN_UNAVAILABLE_NOW = "UNAVAILABLE_NOW";
+
+    /** The reasons a fact is unavailable for, by the code the summary keeps of each. */
+    private static final Map<String, String> UNAVAILABLE_CODES = Map.of(
+            DecisionFacts.NO_LEARNED_BASELINE, "NO_BASELINE",
+            DecisionFacts.NO_DIMENSION_COMPARED, "NOTHING_TO_COMPARE",
+            DecisionFacts.NOTHING_TO_COMPARE, "NOTHING_TO_COMPARE",
+            DecisionFacts.NO_PEERS, "NO_PEERS",
+            DecisionFacts.NO_SCOPE_GROUP_LISTS, "NOT_LEARNED_YET",
+            DecisionFacts.NO_COHORT_DATA, "NOT_LEARNED_YET");
+
+    /** Why the model was not told a fact: nothing gives it, or the reason its source gave for this request. */
+    private static String unknownState(DecisionFacts facts, String name) {
+        String reason = facts.unavailable().get(name);
+        return reason == null ? UNKNOWN_NOT_INTEGRATED
+                : UNAVAILABLE_CODES.getOrDefault(reason, UNKNOWN_UNAVAILABLE_NOW);
     }
 
     /**

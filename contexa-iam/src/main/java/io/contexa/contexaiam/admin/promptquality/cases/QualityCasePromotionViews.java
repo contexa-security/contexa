@@ -53,7 +53,7 @@ public final class QualityCasePromotionViews {
     public static ResponseEntity<Refused> refused(PromptQualityCases.RefusedException refusal) {
         HttpStatus status = switch (refusal.refusal()) {
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case INVALID, PROMPT -> HttpStatus.BAD_REQUEST;
+            case INVALID, CONTRADICTORY, EVALUATION_MISMATCH, PROMPT -> HttpStatus.BAD_REQUEST;
             default -> HttpStatus.CONFLICT;
         };
         return refused(status, refusal.refusal().name(), refusal.getMessage());

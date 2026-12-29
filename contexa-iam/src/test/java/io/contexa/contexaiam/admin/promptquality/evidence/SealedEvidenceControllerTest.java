@@ -134,7 +134,8 @@ class SealedEvidenceControllerTest {
         when(queries.evidence(any(), anyInt(), anyInt())).thenReturn(new JdbcPromptInspectionQueries.EvidencePage(1, 2,
                 20, List.of(new JdbcPromptInspectionQueries.EvidenceRow("p-1", NOW, "alice", "GET", "/a", "BLOCK",
                 "v1.0", "MISMATCH", "OK", "UNCHECKED", "FAIL", 1, 2, "prompt-inspector/31", NOW)),
-                new JdbcPromptInspectionQueries.EvidenceTotals(1, 1, 0, 1, 0, 0), List.of("v1.0")));
+                new JdbcPromptInspectionQueries.EvidenceTotals(1, 1, 0, 1, 0, 0, 1, 1), List.of("v1.0"),
+                "prompt-inspector/32"));
 
         mvc.perform(get(SealedEvidenceController.API).param("from", "2026-11-01T00:00:00Z")
                         .param("to", "2026-11-08T00:00:00Z").param("action", "BLOCK").param("version", "v1.0")
@@ -148,6 +149,9 @@ class SealedEvidenceControllerTest {
                 .andExpect(jsonPath("$.rows[0].mismatchCount").value(1))
                 .andExpect(jsonPath("$.rows[0].unverifiableCount").value(2))
                 .andExpect(jsonPath("$.rows[0].inspectorVersion").value("prompt-inspector/31"))
+                .andExpect(jsonPath("$.inspectorVersion").value("prompt-inspector/32"))
+                .andExpect(jsonPath("$.totals.earlier").value(1))
+                .andExpect(jsonPath("$.totals.earlierMismatched").value(1))
                 .andExpect(jsonPath("$.rows[0].inspectedAt").exists())
                 .andExpect(jsonPath("$.totals.sealed").value(1))
                 .andExpect(jsonPath("$.versions[0]").value("v1.0"));

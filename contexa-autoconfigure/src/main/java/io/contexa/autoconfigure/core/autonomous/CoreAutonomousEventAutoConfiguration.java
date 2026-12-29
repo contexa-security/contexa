@@ -55,7 +55,9 @@ import io.contexa.contexacore.autonomous.service.VerificationLearningService;
 import io.contexa.contexacore.autonomous.service.SecurityLearningService;
 import io.contexa.contexacore.monitoring.ai.AiSecurityDecisionObservationWriter;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustConsoleRetention;
+import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
+import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionMetrics;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustHourlyStats;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustReviewSampler;
@@ -71,6 +73,8 @@ import io.contexa.contexacore.properties.TieredStrategyProperties;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -399,6 +403,24 @@ public class CoreAutonomousEventAutoConfiguration {
                 objectMapper,
                 defaultModelProvider(environment),
                 defaultModelId(environment));
+    }
+
+    /** The decisions, the failures and the line of the analyses, for the application's own monitoring. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(MeterRegistry.class)
+    static class DecisionMetricsConfiguration {
+
+        /** Binds once every singleton exists; without a registry nothing is bound. */
+        @Bean(name = "contexaZeroTrustDecisionMetrics")
+        @ConditionalOnMissingBean(name = "contexaZeroTrustDecisionMetrics")
+        public SmartInitializingSingleton zeroTrustDecisionMetrics(
+                ObjectProvider<MeterRegistry> registry,
+                ObjectProvider<AiSecurityDecisionObservationWriter> aiSecurityDecisionObservationWriter,
+                ObjectProvider<SecurityPlaneAgent> securityPlaneAgent) {
+            return () -> registry.ifAvailable(meters -> new ZeroTrustDecisionMetrics(
+                    aiSecurityDecisionObservationWriter.getIfAvailable(), securityPlaneAgent.getIfAvailable())
+                    .bindTo(meters));
+        }
     }
 
     /**

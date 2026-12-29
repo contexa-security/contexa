@@ -98,10 +98,12 @@ class V21RetryRecordTest {
         assertThat(kept.present()).isZero();
         assertThat(kept.flagged()).isZero();
         assertThat(kept.unsupported()).isTrue();
-        // The model calls of the run in their order, each with the times its call left.
+        // The model calls of the run in their order, each with the times and the tokens its call left.
         assertThat(context.getMetadata(PromptRuntimeTelemetrySupport.MODEL_CALLS, List.class)).isEqualTo(List.of(
-                Map.of("callMs", 40L, "gateWaitMs", 5L, "timeoutMs", 90_000L, "failed", false),
-                Map.of("callMs", 80L, "gateWaitMs", 5L, "timeoutMs", 90_000L, "failed", false)));
+                Map.of("callMs", 40L, "gateWaitMs", 5L, "timeoutMs", 90_000L, "promptTokens", 5_000L,
+                        "outputTokens", 90L, "failed", false),
+                Map.of("callMs", 80L, "gateWaitMs", 5L, "timeoutMs", 90_000L, "promptTokens", 10_000L,
+                        "outputTokens", 180L, "failed", false)));
     }
 
     /**
@@ -330,10 +332,12 @@ class V21RetryRecordTest {
         @Override
         public Mono<String> execute(ExecutionContext context) {
             calls++;
-            // The times a provider call leaves on its execution context, as the orchestrator leaves them.
+            // The times and the tokens a provider call leaves on its execution context, as the orchestrator does.
             context.addMetadata("providerCallMs", 40L * calls);
             context.addMetadata(UnifiedLLMOrchestrator.MODEL_SERVER_WAIT_MS, 5L);
             context.addMetadata("providerCallTimeoutMs", 90_000L);
+            context.addMetadata("actualPromptTokens", 5_000 * calls);
+            context.addMetadata("actualCompletionTokens", 90 * calls);
             return Mono.just(answer);
         }
 

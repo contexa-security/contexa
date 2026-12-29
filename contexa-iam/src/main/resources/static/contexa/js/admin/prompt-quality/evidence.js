@@ -136,6 +136,28 @@
         return el('div', {class: 'filter-container zt-filter-box'}, formNode);
     }
 
+    /** When the row's result was made and by which inspector; an earlier one's is told apart from this build's. */
+    function inspectedCell(row, inspector) {
+        if (!row.inspectedAt) {
+            return el('td', {class: 'zt-num zt-wide', text: '—'});
+        }
+        const earlier = Boolean(inspector) && row.inspectorVersion !== inspector;
+        return el('td', {class: 'zt-num zt-wide', 'data-earlier-inspector': earlier ? '' : null,
+            title: ZT.time(row.inspectedAt) + ' · ' + (row.inspectorVersion || '—')
+                + (earlier ? ' · ' + m('list.earlierTip', inspector) : '')},
+        el('div', {text: ZT.shortTime(row.inspectedAt)}),
+        el('div', {class: 'zt-muted', text: earlier ? m('list.earlier') : row.inspectorVersion || '—'}));
+    }
+
+    /** Results of an earlier inspector stand in the period: how many, and that this build's inspector is on its way. */
+    function earlierNote(page) {
+        const totals = page.totals;
+        return totals.earlier > 0 ? el('div', {class: 'zt-alert max-sm:!grid-cols-1', role: 'note',
+            'data-form': 'earlier-inspector'}, ZT.statusChip('INFO', m('list.earlier')),
+        el('span', {text: m('list.earlierNote', ZT.count(totals.earlier), ZT.count(totals.earlierMismatched),
+            page.inspectorVersion)})) : null;
+    }
+
     function listTable(page) {
         const result = (value) => el('td', {class: 'zt-cell-chips zt-wide'}, resultChip(value));
         const rows = page.rows.map(row => {
@@ -143,22 +165,20 @@
             const href = detailHref(row.packageId);
             const line = el('tr', {tabindex: '0', 'data-selectable': true, 'data-package': row.packageId},
                 // The sealed prompt list named a decision by its package id: it is in the link's title.
+                // When and who stand on lines of their own, so the many columns beside them never cut the user.
                 el('td', {title: who + ' · ' + row.packageId}, el('a', {class: 'zt-link', href},
-                    el('span', {class: 'zt-long', text: who}),
-                    el('span', {class: 'zt-short'}, el('span', {class: 'zt-line', text: ZT.shortTime(row.capturedAt)}),
-                        el('span', {class: 'zt-line', text: row.userId || '—'})))),
-                el('td', {class: 'zt-fill', title: target(row), text: target(row)}),
+                    el('span', {class: 'zt-line', text: ZT.shortTime(row.capturedAt)}),
+                    el('span', {class: 'zt-line', text: row.userId || '—'}))),
+                el('td', {class: 'zt-fill zt-fill-room', title: target(row), text: target(row)}),
                 el('td', {class: 'zt-cell-chips'}, actionChip(row.action)),
                 el('td', {class: 'zt-wide', title: row.version || '—', text: row.version || '—'}),
                 result(row.integrity), result(row.trace), result(row.source),
                 el('td', {class: 'zt-cell-chips zt-wide'}, verdictChip(row.verdict)),
-                el('td', {class: 'zt-num zt-wide',
-                    text: row.mismatchCount != null ? ZT.count(row.mismatchCount) : '—'}),
-                el('td', {class: 'zt-num zt-wide',
-                    text: row.unverifiableCount != null ? ZT.count(row.unverifiableCount) : '—'}),
-                el('td', {class: 'zt-wide', title: row.inspectorVersion || '—', text: row.inspectorVersion || '—'}),
-                el('td', {class: 'zt-num zt-wide', title: row.inspectedAt ? ZT.time(row.inspectedAt) : null,
-                    text: row.inspectedAt ? ZT.shortTime(row.inspectedAt) : '—'}));
+                el('td', {class: 'zt-num zt-wide', title: row.mismatchCount != null ? m('list.countsTip',
+                    ZT.count(row.mismatchCount), ZT.count(row.unverifiableCount)) : null,
+                text: row.mismatchCount != null ? ZT.count(row.mismatchCount) + ' · ' + ZT.count(row.unverifiableCount)
+                    : '—'}),
+                inspectedCell(row, page.inspectorVersion));
             line.addEventListener('keydown', event => {
                 if (event.key === 'Enter') {
                     global.location.assign(href);
@@ -168,8 +188,8 @@
         });
         const columns = [m('column.who'), m('column.target'), m('column.action'), m('column.version'),
             m('check.SEAL_INTEGRITY'), m('check.BUNDLE_TRACE'), m('check.SOURCE_TRUTH'), m('history.verdict'),
-            m('history.mismatch'), m('history.unverifiable'), m('history.inspector'), m('history.inspectedAt')];
-        const numbers = [8, 9, 11];
+            m('list.counts'), m('list.inspected')];
+        const numbers = [8, 9];
         return el('div', {class: 'modern-table zt-table-wrap'}, el('table', {class: 'zt-table'},
             el('caption', {class: 'zt-sr-only', text: m('list.title')}),
             el('thead', {}, el('tr', {}, columns.map((label, index) => el('th', {scope: 'col',
@@ -217,7 +237,8 @@
         if (page.rows.length) {
             list.append(pager(page));
         }
-        content.replaceChildren(listKpis(page.totals), filterBox(page), P.grid(P.span(list, 12)));
+        content.replaceChildren(...[earlierNote(page), listKpis(page.totals), filterBox(page), P.grid(P.span(list, 12))]
+            .filter(Boolean));
     }
 
     /** The automatic round inspects the period again; its progress is how many of the period's decisions are left. */
@@ -566,7 +587,8 @@
 
     /** The right answer of the decision as a labelled case; a decision that is not sealed is refused. */
     async function promoteDecision(detail) {
-        const answer = global.PQA_CASE_ANSWER.fields({action: detail.action});
+        // Nothing says yet whether the decision was right, so its action is shown and not chosen.
+        const answer = global.PQA_CASE_ANSWER.fields({});
         const asked = await P.dialog({title: m('promote.title'),
             rows: [[m('column.who'), ZT.time(detail.capturedAt) + ' · ' + (detail.userId || '—')],
                 [m('replay.original'), detail.action ? ZT.t('zt.console.ui.action.' + detail.action) : '—']],

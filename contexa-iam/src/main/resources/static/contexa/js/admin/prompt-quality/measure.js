@@ -505,7 +505,9 @@
         c.same ? PQA.muted(m('compare.same', String(c.same.caseSetVersion).slice(0, 8), modelOf(c.same.model),
             c.same.repeats)) : null);
         if (!c.comparable) {
-            content.replaceChildren(pick, stateNote(c));
+            // One version measured twice, not the same way: the cases that moved are still told, without the metrics.
+            content.replaceChildren(...[pick, stateNote(c), c.remeasured ? changedCases(c) : null].filter(Boolean));
+            PQA.fitChips();
             return;
         }
         const metricRows = c.metrics.filter(row => row.key !== 'CONSISTENCY' || c.same.repeats > 1);
@@ -517,8 +519,7 @@
             tile('NEW_CATCH', c.splits.newCatch, 'green', 'fa-shield-alt'),
             tile('NEW_STOP', c.splits.newStop, 'amber', 'fa-hand-paper'),
             tile('NEW_PASS', c.splits.newPass, 'teal', 'fa-door-open'));
-        const current = c.currentSide.version;
-        const candidate = c.candidateSide.version;
+        const [current, candidate] = sideNames(c);
         // The adoption screen's criteria rows: a name, the two versions' bars one over the other, the values, the verdict.
         const criteria = el('div', {class: 'zt-criteria'},
             el('span', {class: 'zt-muted', text: m('column.metric')}),
@@ -567,6 +568,21 @@
         const metrics = PQA.tipped(ZT.card(m('compare.metrics'), m('compare.metricsAside'),
             PQA.form('compare-criteria', criteria), ZT.subhead(m('compare.byGrade'), m('compare.byGradeTip')),
             PQA.form('grade-criteria', byGrade)), m('compare.metricsTip', noiseText(c)));
+        content.replaceChildren(pick, summary, splits, PQA.grid(PQA.span(metrics, 12)), changedCases(c));
+        PQA.fitChips();
+    }
+
+    /** What heads the two sides: their versions, or, for one version measured twice, the measurements. */
+    function sideNames(c) {
+        const sides = [c.currentSide, c.candidateSide];
+        return c.currentSide.version === c.candidateSide.version
+            ? sides.map(side => side.measureId == null ? side.version : m('compare.measureId', side.measureId))
+            : sides.map(side => side.version);
+    }
+
+    /** The cases the two sides answer otherwise, and the two answers of the one chosen beside them. */
+    function changedCases(c) {
+        const [current, candidate] = sideNames(c);
         const answers = ZT.card(m('compare.answers'), null, PQA.form('empty-state',
             PQA.emptyState(m('compare.pickCase'))));
         const list = ZT.card(m('compare.list'), m('compare.listAside'));
@@ -597,13 +613,11 @@
         } else {
             list.querySelector('.zt-card-body').append(PQA.form('empty-state', PQA.emptyState(m('compare.noSplit'))));
         }
-        content.replaceChildren(pick, summary, splits, PQA.grid(PQA.span(metrics, 12)),
-            PQA.grid(PQA.span(list, 6), PQA.span(answers, 6)));
         const first = list.querySelector('tr[data-case]');
         if (first) {
             first.click();
         }
-        PQA.fitChips();
+        return PQA.grid(PQA.span(list, 6), PQA.span(answers, 6));
     }
 
     function share(value) {
@@ -630,10 +644,13 @@
         if (c.state === 'MEASURED') {
             lines.push(m('compare.empty'));
         }
+        if (c.remeasured) {
+            lines.push(m('compare.remeasured', ZT.count(c.remeasured.sharedCases), ZT.count(c.remeasured.addedCases)));
+        }
         return el('div', {class: 'zt-stack'}, el('div', {class: 'zt-alert max-sm:!grid-cols-1', role: 'note',
             'data-compare-state': c.state}, ZT.statusChip(STATE_STATUS[c.state], m('compare.state.' + c.state)),
         el('div', {class: 'zt-item'}, ...lines.map(line => el('span', {text: line})))),
-        PQA.emptyState(m('compare.empty'), 'fa-balance-scale'));
+        c.remeasured ? null : PQA.emptyState(m('compare.empty'), 'fa-balance-scale'));
     }
 
     /** One sentence: what happened to the misses, and a grade that got worse where the whole did not. */
@@ -682,12 +699,15 @@
             body.replaceChildren(PQA.failed());
             return;
         }
-        const side = (answer, label) => {
+        // Two versions are the one in use and the new one; one version measured twice is told apart by its measurements.
+        const names = sideNames(c);
+        const twice = c.currentSide.version === c.candidateSide.version;
+        const side = (answer, label, name) => {
             const distinct = [...new Set(answer.actions.filter(Boolean))];
             const reasons = answer.findings.map(finding => finding.code ? PQA.word('zt.console.reasonCode.' + finding.code,
                 finding.code) : null).filter(Boolean);
             return el('div', {class: 'zt-item', style: {gap: '0.75rem'}},
-                el('span', {class: 'zt-muted', text: m(label, answer.version)}),
+                el('span', {class: 'zt-muted', text: twice ? name : m(label, answer.version)}),
                 el('div', {class: 'zt-conclusion'}, distinct.length ? distinct.map(action => ZT.chip(action))
                     : PQA.muted('—')),
                 el('figure', {class: 'zt-quote'}, el('figcaption', {text: m('compare.reason')}),
@@ -698,7 +718,8 @@
                         : null, finding.outcome ? m('finding.' + finding.outcome) : null].filter(Boolean).join(' · ')})));
         };
         body.replaceChildren(PQA.form('answers-side-by-side', el('div', {class: 'pv-compare'},
-            side(answers.current, 'compare.currentLabel'), side(answers.candidate, 'compare.candidateLabel'))));
+            side(answers.current, 'compare.currentLabel', names[0]),
+            side(answers.candidate, 'compare.candidateLabel', names[1]))));
     }
 
     // ----- the views -----

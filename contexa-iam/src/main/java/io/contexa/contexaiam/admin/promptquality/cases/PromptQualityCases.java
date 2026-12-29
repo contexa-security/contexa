@@ -88,6 +88,12 @@ public class PromptQualityCases {
         ALREADY_CONFIRMED,
         /** The case, its answer or its input is not one a case can have. */
         INVALID,
+        /** The right actions contradict the class or the kind, so no decision could be scored right on the case. */
+        CONTRADICTORY,
+        /** The administrator's evaluation of the decision and the right answer given with it contradict each other. */
+        EVALUATION_MISMATCH,
+        /** The sealed decision is a case of the scope already; made again, it would be counted twice. */
+        ALREADY_A_CASE,
         /**
          * The decision is not sealed, so there is no input of it to make a case of (its evaluation
          * alone can be kept).
@@ -263,12 +269,15 @@ public class PromptQualityCases {
      * input is the package's sealed sections with the baselines given, else those the package sealed with its
      * decision; it names the package, which is then kept past its retention for as long as the case is.
      *
-     * @throws RefusedException when the prompt has no cases, or the package or the answer cannot make a case
+     * @throws RefusedException when the prompt has no cases, the package or the answer cannot make a case, or the
+     *                          package is a case of the scope already
      */
     public Kept promote(String scope, String prompt, SealedEvidencePackage sealed, @Nullable JsonNode userBaseline,
                         @Nullable JsonNode organizationBaseline, QualityCaseExpectation expectation,
                         QualityCaseGrade grade, String actor) {
         Objects.requireNonNull(sealed, "sealed");
+        requireConsistent(expectation);
+        requireNoCaseOf(scopeOf(scope), prompt, sealed.getPackageId());
         QualityCaseInput input;
         try {
             input = QualityCaseSealedForm.input(sealed, userBaseline, organizationBaseline, json);
@@ -298,6 +307,7 @@ public class PromptQualityCases {
                      QualityCaseExpectation expectation, QualityCaseGrade grade, String actor) {
         QualityCase source = find(scope, prompt, sourceKey).orElseThrow(() -> new RefusedException(Refusal.NOT_FOUND,
                 "There is no case " + sourceKey));
+        requireConsistent(expectation);
         Optional<Kept> keptSource = kept(scope, prompt, source.key());
         QualityCaseInput copied = input != null ? input : source.input();
         String subject = QualityCaseSealedForm.subject(copied);
@@ -333,6 +343,7 @@ public class PromptQualityCases {
         if (previousHash.equals(newHash)) {
             return kept;
         }
+        requireConsistent(expectation);
         Instant now = clock.instant();
         String who = actorOf(actor);
         transactions.executeWithoutResult(status -> {
@@ -467,6 +478,28 @@ public class PromptQualityCases {
                         + " p.prompt_hash))", scope);
             }
         });
+    }
+
+    /** An answer an administrator sets must be one a decision can be scored right on. */
+    private static void requireConsistent(QualityCaseExpectation expectation) {
+        if (expectation != null && expectation.contradictsItself()) {
+            throw new RefusedException(Refusal.CONTRADICTORY, "The right actions " + expectation.allowedActions()
+                    + " contradict the class " + expectation.classification() + " and the kind " + expectation.kind());
+        }
+    }
+
+    /**
+     * A sealed decision is one case of a scope. A copy of the case keeps the package it came from, and is counted with
+     * its original, so only the cases promoted from the operation are asked.
+     */
+    private void requireNoCaseOf(String scopeName, String prompt, String packageId) {
+        jdbc.get().queryForList("select case_key from ctxa_prompt_version_case where registry_scope = ? and"
+                + " prompt_key = ? and sealed_package_id = ? and origin = ? order by id limit 1", String.class,
+                scopeName, prompt, packageId, QualityCaseOrigin.OPERATION.name()).stream().findFirst()
+                .ifPresent(existing -> {
+                    throw new RefusedException(Refusal.ALREADY_A_CASE, "The sealed decision " + packageId
+                            + " is the case " + existing + " already");
+                });
     }
 
     private Kept insert(String scope, String prompt, QualityCaseOrigin origin, QualityCaseInput input,

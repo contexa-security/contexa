@@ -211,7 +211,7 @@ class ZeroTrustConsoleControllerTest {
     void theCsvDefusesFormulasAndQuotesSeparators() throws Exception {
         when(records.export(any(), isNull(), any())).thenReturn(List.of(new DecisionRow("obs-1", "2026-11-15T10:00:00Z",
                 "=cmd()", "/api/a,b", "GET", "SENSITIVE", "BLOCK", "MODEL", "H2", "DEVIATION_DEVICE", "DEVIATION", null,
-                1500L, "ENFORCE", "HUMAN")));
+                1500L, "ENFORCE", "HUMAN", "/api/a,b?id=1")));
 
         String csv = mvc.perform(get("/contexa/admin/api/zero-trust/decisions.csv").principal(admin))
                 .andExpect(status().isOk())
@@ -219,6 +219,10 @@ class ZeroTrustConsoleControllerTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         assertThat(csv).contains("'=cmd()").contains("\"/api/a,b\"").doesNotContain(",=cmd()");
+        assertThat(csv.lines().toList()).hasSize(2).satisfies(lines -> {
+            assertThat(lines.get(0)).endsWith(",observation_id,request_path");
+            assertThat(lines.get(1)).as("the request beside the method it asked for").endsWith("\"/api/a,b?id=1\"");
+        });
         assertThat(ZeroTrustConsoleController.cell("@SUM(A1)")).isEqualTo("'@SUM(A1)");
         assertThat(ZeroTrustConsoleController.cell(null)).isEmpty();
     }

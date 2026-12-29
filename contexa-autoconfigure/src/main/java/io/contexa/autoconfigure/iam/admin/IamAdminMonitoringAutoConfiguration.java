@@ -52,9 +52,12 @@ import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleController;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleService;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustDecisionRecords;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
+import io.contexa.contexacore.autonomous.baseline.BaselineLearningService;
 import io.contexa.contexacore.autonomous.repository.ShadowDecisionMemory;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.service.RecordedDecisionLearning;
+import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
+import io.contexa.contexacore.std.components.prompt.version.PromptVersionCatalog;
 import io.contexa.contexacommon.store.ContexaStores;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
 import io.contexa.contexacommon.json.ContexaJsonMappers;
@@ -136,6 +139,8 @@ public class IamAdminMonitoringAutoConfiguration {
             @Qualifier("contexaObjectMapper") ObjectProvider<ObjectMapper> objectMapper,
             ObjectProvider<SecurityPlaneAgent> securityPlaneAgent,
             ObjectProvider<ContexaStores> contexaStores,
+            ObjectProvider<BaselineLearningService> baselineLearningService,
+            ObjectProvider<PromptVersionCatalog> promptVersionCatalog,
             Environment environment) {
         // The standalone mode keeps the decisions in force and the baselines in memory.
         boolean standalone = !"distributed".equalsIgnoreCase(environment.getProperty("contexa.infrastructure.mode"));
@@ -144,6 +149,14 @@ public class IamAdminMonitoringAutoConfiguration {
                 standalone, null);
         // Whether the store of the decisions in force answers, as the request path finds it.
         service.setStores(contexaStores::getIfAvailable);
+        // How far each user's baseline is from an established one.
+        service.setBaselines(baselineLearningService::getIfAvailable);
+        // The version decisions are made with now, beside those that decided in the period.
+        service.setVersionInUse(tenant -> {
+            PromptVersionCatalog versions = promptVersionCatalog.getIfAvailable();
+            return versions == null ? null
+                    : versions.deciding(tenant, SecurityDecisionPromptDocument.PROMPT).orElse(null);
+        });
         return service;
     }
 

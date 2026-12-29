@@ -20,9 +20,11 @@ import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
+import io.contexa.contexacore.monitoring.ai.AiSecurityDecisionObservationWriter.AnalysisFailure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcOperations;
 
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContract;
@@ -206,7 +208,7 @@ class AiSecurityDecisionObservationWriterTest {
         assertThat(args.get("final_action")).isEqualTo("CHALLENGE");
         assertThat(args.get("llm_risk_score")).isEqualTo(0.32d);
         assertThat(args.get("llm_confidence")).isEqualTo(0.82d);
-        assertThat(args.get("llm_latency_ms")).isEqualTo(123L);
+        assertThat(args.get("llm_latency_ms")).as("the time to handle the request is not the model's").isNull();
         assertThat(args.get("metadata_json")).asString().contains("\"contextBindingHash\"");
         assertThat(args.get("outcome_class")).isEqualTo("NOT_APPLICABLE");
         assertThat(args.get("success")).isEqualTo(true);
@@ -324,7 +326,7 @@ class AiSecurityDecisionObservationWriterTest {
 
         Map<String, Object> args = firstInsertArgs(jdbcOperations);
         assertThat(args.get("final_action")).isEqualTo("PENDING_ANALYSIS");
-        assertThat(args.get("llm_latency_ms")).isEqualTo(17L);
+        assertThat(args.get("llm_latency_ms")).as("no call of the model was reported").isNull();
         assertThat(args.get("failure_type")).isEqualTo("PARSER_FAILURE");
         assertThat(args.get("fallback_category")).isEqualTo("JSON_PARSE_ERROR");
         assertThat(args.get("outcome_class")).isEqualTo("NOT_APPLICABLE");
@@ -461,9 +463,98 @@ class AiSecurityDecisionObservationWriterTest {
 
         Map<String, Object> args = firstInsertArgs(jdbcOperations);
         assertThat(args.get("openai_call_ms")).isEqualTo(321L);
+        assertThat(args.get("llm_latency_ms")).isEqualTo(321L);
         assertThat(String.valueOf(args.get("metadata_json")))
                 .doesNotContain("latencyOpenAiCallMs")
                 .doesNotContain("latencyProviderCallMs");
+    }
+
+    /** Two calls of a decision: the model took both, while the single field holds the last one. */
+    @Test
+    @DisplayName("The model time of a decision is that of all its calls")
+    void theModelTimeOfADecisionIsThatOfAllItsCalls() {
+        JdbcOperations jdbcOperations = jdbcOperations();
+        AiSecurityDecisionObservationWriter writer =
+                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, ContexaJsonMappers.mapper());
+        Map<String, Object> metadata = new LinkedHashMap<>(Map.of("requestId", "request-two-calls",
+                "providerCallMs", 1_682L));
+        PromptRuntimeTelemetrySupport.appendModelCalls(metadata, "Layer1", PromptRuntimeTelemetrySupport.withModelCall(
+                PromptRuntimeTelemetrySupport.withModelCall(null, 2_678L, 0L, 30_000L, 5_580, null, 89, false),
+                1_682L, 0L, 30_000L, 5_622, null, 91, false));
+        SecurityEvent event = SecurityEvent.builder().eventId("event-two-calls").userId("user-two-calls")
+                .metadata(metadata).build();
+
+        writer.recordDecision(event, modelDecision(ZeroTrustAction.ALLOW), ZeroTrustAction.ALLOW);
+
+        Map<String, Object> args = firstInsertArgs(jdbcOperations);
+        assertThat(args.get("openai_call_ms")).isEqualTo(4_360L);
+        assertThat(args.get("llm_latency_ms")).isEqualTo(4_360L);
+        assertThat(args.get("prompt_tokens")).isEqualTo(11_202L);
+        assertThat(args.get("output_tokens")).isEqualTo(180L);
+        assertThat(args.get("model_call_count")).isEqualTo(2);
+    }
+
+    /**
+     * The counts of this node, as the console counts decisions: a decision by its action and mode, a decision the
+     * engine set without the model also as a failure, and an analysis that ended without a decision only as one.
+     */
+    @Test
+    @DisplayName("The writer counts the decisions it stored and the analyses without one")
+    void theWriterCountsTheDecisionsItStoredAndTheAnalysesWithoutOne() {
+        JdbcOperations jdbcOperations = jdbcOperations();
+        AiSecurityDecisionObservationWriter writer =
+                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, ContexaJsonMappers.mapper());
+
+        writer.recordDecision(counted("allowed", "ENFORCE", Map.of()), modelDecision(ZeroTrustAction.ALLOW),
+                ZeroTrustAction.ALLOW);
+        writer.recordDecision(counted("blocked", "ENFORCE", Map.of()), modelDecision(ZeroTrustAction.BLOCK),
+                ZeroTrustAction.BLOCK);
+        writer.recordDecision(counted("not-enforced", "SHADOW", Map.of()), modelDecision(ZeroTrustAction.BLOCK),
+                ZeroTrustAction.BLOCK);
+        writer.recordDecision(counted("no-model", "ENFORCE", Map.of()), ProcessingResult.builder().success(true)
+                .technicalFallbackApplied(true).technicalFallbackCategory("MODEL_TIMEOUT").build(),
+                ZeroTrustAction.CHALLENGE);
+        writer.recordDecision(counted("timed-out", "ENFORCE", Map.of("decisionFailureCategory", "EVENT_TIMEOUT")), null,
+                ZeroTrustAction.PENDING_ANALYSIS);
+        writer.recordDecision(counted("refused", "ENFORCE", Map.of("decisionFailureCategory",
+                "REJECTED_BACKPRESSURE")), null, ZeroTrustAction.PENDING_ANALYSIS);
+
+        assertThat(writer.decisions("ENFORCE", ZeroTrustAction.ALLOW)).isEqualTo(1);
+        assertThat(writer.decisions("ENFORCE", ZeroTrustAction.BLOCK)).isEqualTo(1);
+        assertThat(writer.decisions("SHADOW", ZeroTrustAction.BLOCK)).isEqualTo(1);
+        assertThat(writer.decisions("ENFORCE", ZeroTrustAction.CHALLENGE)).isEqualTo(1);
+        assertThat(writer.decisions("ENFORCE", ZeroTrustAction.ESCALATE)).isZero();
+        assertThat(writer.failures(AnalysisFailure.MODEL_LESS)).isEqualTo(1);
+        assertThat(writer.failures(AnalysisFailure.TIMEOUT)).isEqualTo(1);
+        assertThat(writer.failures(AnalysisFailure.REJECTED)).isEqualTo(1);
+        assertThat(writer.failures(AnalysisFailure.NOT_STORED)).isZero();
+    }
+
+    @Test
+    @DisplayName("A decision that could not be stored counts as such and as no decision")
+    void aDecisionThatCouldNotBeStoredCountsAsSuch() {
+        JdbcOperations jdbcOperations = mock(JdbcOperations.class);
+        when(jdbcOperations.update(anyString(), any(Object[].class)))
+                .thenThrow(new DataAccessResourceFailureException("database down"));
+        AiSecurityDecisionObservationWriter writer =
+                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, ContexaJsonMappers.mapper());
+
+        writer.recordDecision(counted("lost", "ENFORCE", Map.of()), modelDecision(ZeroTrustAction.BLOCK),
+                ZeroTrustAction.BLOCK);
+
+        assertThat(writer.failures(AnalysisFailure.NOT_STORED)).isEqualTo(1);
+        assertThat(writer.decisions("ENFORCE", ZeroTrustAction.BLOCK)).isZero();
+    }
+
+    private static ProcessingResult modelDecision(ZeroTrustAction action) {
+        return ProcessingResult.builder().success(true).action(action.name()).llmDecisionPresent(true).build();
+    }
+
+    private static SecurityEvent counted(String id, String mode, Map<String, Object> more) {
+        Map<String, Object> metadata = new LinkedHashMap<>(Map.of("requestId", "request-" + id,
+                "decisionBoundaryMode", mode));
+        metadata.putAll(more);
+        return SecurityEvent.builder().eventId("event-" + id).userId("user-" + id).metadata(metadata).build();
     }
 
     /** A row stored while the event is still analysed (a timeout) finds the prompt on the event and leaves it out. */

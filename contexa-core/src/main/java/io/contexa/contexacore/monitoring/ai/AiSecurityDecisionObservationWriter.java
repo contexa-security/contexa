@@ -46,6 +46,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Supplier;
 
 @Slf4j
@@ -71,6 +73,24 @@ public class AiSecurityDecisionObservationWriter {
     private final ObjectMapper objectMapper;
     private final String defaultModelProvider;
     private final String defaultModelId;
+    /** The decisions this node stored, by the mode they were made in and their action. */
+    private final Map<String, LongAdder> decisionCounts = new ConcurrentHashMap<>();
+    /** The analyses of this node the model gave no decision to, by what became of them. */
+    private final Map<AnalysisFailure, LongAdder> failureCounts = new ConcurrentHashMap<>();
+
+    /** What became of an analysis the model gave no decision to. */
+    public enum AnalysisFailure {
+        /** The engine set the action without the model. */
+        MODEL_LESS,
+        /** The analysis ended at its time limit, without a decision. */
+        TIMEOUT,
+        /** The analysis was refused its turn, without a decision. */
+        REJECTED,
+        /** The model was asked about the request again after a failure and gave no answer either. */
+        ASKED_AGAIN,
+        /** The decision was made and could not be stored. */
+        NOT_STORED
+    }
 
     public record PersistedFinalDecision(
             String observationId,
@@ -123,6 +143,46 @@ public class AiSecurityDecisionObservationWriter {
      */
     public boolean isStoreConfigured() {
         return jdbcOperations() != null;
+    }
+
+    /**
+     * The decisions of an action this node stored since its start, as the console counts decisions, a test run left
+     * out.
+     *
+     * @param mode {@code SHADOW} or {@code ENFORCE}
+     */
+    public long decisions(String mode, ZeroTrustAction action) {
+        LongAdder counted = decisionCounts.get(mode + ' ' + action);
+        return counted == null ? 0 : counted.sum();
+    }
+
+    /** The analyses since this node's start the model gave no decision to, a test run left out. */
+    public long failures(AnalysisFailure failure) {
+        LongAdder counted = failureCounts.get(failure);
+        return counted == null ? 0 : counted.sum();
+    }
+
+    private void countStored(DecisionConsoleColumns.Values console, String mode, ZeroTrustAction action) {
+        String attempt = console.attemptKind();
+        String source = console.decisionSource();
+        if (DecisionConsoleColumns.isDecision(attempt, source)) {
+            if (action != null) {
+                decisionCounts.computeIfAbsent(mode + ' ' + action, key -> new LongAdder()).increment();
+            }
+            if (DecisionConsoleColumns.SOURCE_MODEL_LESS.equals(source)) {
+                countFailure(AnalysisFailure.MODEL_LESS);
+            }
+        } else if (DecisionConsoleColumns.ATTEMPT_TIMEOUT.equals(attempt)) {
+            countFailure(AnalysisFailure.TIMEOUT);
+        } else if (DecisionConsoleColumns.ATTEMPT_REJECTED.equals(attempt)) {
+            countFailure(AnalysisFailure.REJECTED);
+        } else if (DecisionConsoleColumns.ATTEMPT_AGAIN.equals(attempt)) {
+            countFailure(AnalysisFailure.ASKED_AGAIN);
+        }
+    }
+
+    private void countFailure(AnalysisFailure failure) {
+        failureCounts.computeIfAbsent(failure, key -> new LongAdder()).increment();
     }
 
     public String recordDecision(SecurityEvent event, ProcessingResult result, ZeroTrustAction finalAction) {
@@ -210,6 +270,8 @@ public class AiSecurityDecisionObservationWriter {
             storedMetadata.put("contextBindingHash", contextBindingHash);
         }
         Map<String, Object> latencyBreakdown = latencyBreakdownMetadata(storedMetadata);
+        // How long the model took: every call of the decision together, not the last one alone.
+        Long modelMs = longValue(latencyBreakdown.get("providerCallMs"));
         LocalDateTime now = LocalDateTime.now();
         String requestId = firstText(metadata, "requestId", "correlationId");
         String correlationId = firstText(firstText(metadata, "correlationId", "requestId"), requestId);
@@ -265,11 +327,11 @@ public class AiSecurityDecisionObservationWriter {
                     result != null ? result.getProposedAction() : null,
                     result != null ? result.resolveAuditRiskScore() : null,
                     result != null ? result.resolveAuditConfidence() : null,
-                    result != null && result.getProcessingTimeMs() > 0 ? result.getProcessingTimeMs() : null,
+                    modelMs,
                     longValue(latencyBreakdown.get("queueWaitMs")),
                     longValue(latencyBreakdown.get("promptBuildMs")),
                     longValue(latencyBreakdown.get("ragVectorMs")),
-                    longValue(latencyBreakdown.get("providerCallMs")),
+                    modelMs,
                     longValue(latencyBreakdown.get("parseMs")),
                     longValue(latencyBreakdown.get("persistMs")),
                     longValue(latencyBreakdown.get("totalAnalysisMs")),
@@ -324,6 +386,9 @@ public class AiSecurityDecisionObservationWriter {
             String review = reviewReason(console, testRunId, metadata, finalAction);
             jdbcOperations.update(observationInsert(console.reasons().size(), review != null),
                     observationArguments(observationArgs, console.reasons(), now, review));
+            if (testRunId == null) {
+                countStored(console, zeroTrustBoundary(metadata), finalAction);
+            }
 
             long observationInsertMs = System.currentTimeMillis() - persistStart;
             log.info("[AiSecurityDecisionObservationWriter.timing] eventId={} observationId={} insertMs={} totalPersistMs={}",
@@ -336,6 +401,9 @@ public class AiSecurityDecisionObservationWriter {
         } catch (DataAccessException ex) {
             log.error("[AiSecurityDecisionObservationWriter] Failed to record AI security decision observation: eventId={}",
                     event.getEventId(), ex);
+            if (testRunId == null) {
+                countFailure(AnalysisFailure.NOT_STORED);
+            }
             return null;
         }
     }
@@ -630,7 +698,9 @@ public class AiSecurityDecisionObservationWriter {
                 "semanticEvidenceLookupMs",
                 "contextRetrievalMs",
                 "layer1RagSearchMs"));
-        breakdown.put("providerCallMs", firstLong(metadata, "providerCallMs"));
+        Long modelCallsMs = PromptRuntimeTelemetrySupport.modelCallTotals(
+                metadata.get(PromptRuntimeTelemetrySupport.MODEL_CALLS)).callMs();
+        breakdown.put("providerCallMs", modelCallsMs != null ? modelCallsMs : firstLong(metadata, "providerCallMs"));
         breakdown.put("providerCallTimeoutMs", firstLong(metadata,
                 "providerCallTimeoutMs",
                 "layer1ProviderCallTimeoutMs",
