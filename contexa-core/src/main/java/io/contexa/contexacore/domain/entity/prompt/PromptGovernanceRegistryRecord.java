@@ -57,6 +57,13 @@ public class PromptGovernanceRegistryRecord {
     @Column(name = "prompt_artifact_hash_sha256", nullable = false, length = 64)
     private String promptArtifactHashSha256;
 
+    /**
+     * The artifact hashes this version had before the one in effect, comma separated: a prompt sealed under one of them
+     * names a content the version was published with.
+     */
+    @Column(name = "earlier_artifact_hashes", columnDefinition = "text")
+    private String earlierArtifactHashes;
+
     @Column(name = "release_status", nullable = false, length = 64)
     private String releaseStatus;
 

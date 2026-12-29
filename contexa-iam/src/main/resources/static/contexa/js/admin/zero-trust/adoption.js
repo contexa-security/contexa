@@ -135,7 +135,7 @@
 
     // ----- the four key cards -----
 
-    const VERDICT_TONES = {RECOMMENDED: 'green', CONDITIONS_UNMET: 'amber', DATA_INSUFFICIENT: 'red'};
+    const VERDICT_TONES = {ENFORCING: 'green', RECOMMENDED: 'green', CONDITIONS_UNMET: 'amber', DATA_INSUFFICIENT: 'red'};
 
     function keyCards(adoption, weighed) {
         const verdict = adoption.verdict || 'DATA_INSUFFICIENT';
@@ -150,14 +150,19 @@
             ZT.kpi({tone: 'indigo', icon: 'fa-tasks', label: t(P + 'gauge.title'),
                 value: t(P + 'gauge.centre', met, weighed.length),
                 sub: t(P + 'kpi.criteriaSub', ZT.count(unmet), ZT.count(insufficient))}),
-            ZT.kpi({tone: 'purple', icon: 'fa-hand-paper', label: t(P + 'wouldHave.stopped'),
-                value: would.stopped == null ? null : ZT.count(would.stopped),
-                sub: t(P + 'kpi.usersSub', would.users == null ? '—' : ZT.count(would.users)),
-                title: t(P + 'wouldHave.stoppedDefinition'), href: stoppedUrl(adoption)}),
+            ZT.kpi({tone: 'purple', icon: 'fa-hand-paper', label: t(P + 'kpi.stopped'),
+                value: would.stopped == null ? null : ZT.count(would.stopped + followed(would)),
+                sub: t(P + 'kpi.stoppedSub', ZT.count(would.stopped || 0), ZT.metricText(would.followed || {})),
+                title: t(P + 'kpi.stoppedDefinition')}),
             ZT.kpi({tone: 'red', icon: 'fa-user-lock', label: t(P + 'wouldHave.blockedAccounts'),
                 value: would.blockedAccounts == null ? null : ZT.count(would.blockedAccounts),
                 sub: t(P + 'links.shadowBlocks'), href: shadowBlocksUrl(adoption),
                 title: t(P + 'wouldHave.blockedAccountsDefinition')}));
+    }
+
+    /** The requests a standing block would have stopped, 0 where they are not counted (a tenant is chosen). */
+    function followed(would) {
+        return would.followed && would.followed.value != null ? would.followed.value : 0;
     }
 
     // ----- the verdict and the gauge of the criteria -----
@@ -196,7 +201,10 @@
             el('div', {class: 'zt-verdict'}, el('div', {class: 'zt-toolbar'}, ZT.statusChip(verdict)),
                 el('p', {text: t(P + 'verdict.' + verdict, ZT.count(adoption.unmet))})),
             unmet.length ? el('div', {text: t(P + 'verdict.unmetList', unmet.join(' · '))}) : null,
-            insufficient.length ? el('div', {text: t(P + 'verdict.insufficientList', insufficient.join(' · '))}) : null);
+            insufficient.length ? el('div', {text: t(P + 'verdict.insufficientList', insufficient.join(' · '))}) : null,
+            // The trial counts from the change of the prompt version or the model
+            adoption.versionChange ? el('div', {class: 'zt-warning', text: t(P + 'verdict.versionChange',
+                ZT.time(adoption.versionChange.since), ZT.count(adoption.versionChange.earlierDecisions))}) : null);
         card.append(foot(link(PAGES + '/decisions?view=review', t(P + 'links.review')),
             link(SETTINGS, t(P + 'links.switchMode'))));
         return ZT.withTip(card, t(P + 'verdict.recommendation'));
@@ -299,7 +307,9 @@
         const median = would.burdenMedianPerWeek || {};
         const top = would.burdenP95PerWeek || {};
         return ZT.card(t(P + 'wouldHave.title'), t(P + 'wouldHave.aside'), ZT.valueRows([
-            Object.assign(count('stopped', would.stopped), {href: stoppedUrl(adoption)}), count('users', would.users),
+            Object.assign(count('stopped', would.stopped), {href: stoppedUrl(adoption)}),
+            {label: t(P + 'wouldHave.followed'), value: ZT.metricText(would.followed || {}),
+                title: t(P + 'wouldHave.followedDefinition')}, count('users', would.users),
             Object.assign(count('blockedAccounts', would.blockedAccounts), {href: shadowBlocksUrl(adoption)}),
             {label: median.label || '', value: ZT.metricText(median), title: median.description || null},
             {label: top.label || t(P + 'wouldHave.burdenP95', ''), value: ZT.metricText(top),

@@ -306,3 +306,134 @@ select.system-settings-input {
         font-size: 1.45rem;
     }
 }
+
+/* The confirmation of a mode change, as the policy center draws its confirmation */
+.system-settings-confirm {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+}
+
+.system-settings-confirm[hidden],
+.system-settings-confirm [hidden] {
+    display: none;
+}
+
+.system-settings-confirm-box {
+    display: grid;
+    gap: 0.9rem;
+    width: 90%;
+    max-width: 36rem;
+    max-height: 86vh;
+    overflow-y: auto;
+    padding: 2rem;
+    border-radius: 0.75rem;
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    background: rgba(15, 23, 42, 0.95);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    color: #e2e8f0;
+    font-size: 0.9rem;
+    line-height: 1.55;
+}
+
+.system-settings-confirm-box h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.system-settings-confirm-box p {
+    margin: 0;
+}
+
+.system-settings-confirm-box a {
+    color: #a5b4fc;
+}
+
+.system-settings-confirm-box label {
+    color: #cbd5e1;
+    font-weight: 700;
+}
+
+.system-settings-confirm-change {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    color: #94a3b8;
+}
+
+.system-settings-confirm-change strong {
+    color: #e2e8f0;
+}
+
+.system-settings-confirm-back {
+    color: #94a3b8;
+}
+
+.system-settings-confirm-facts {
+    margin: 0;
+}
+
+.system-settings-confirm-facts > div {
+    display: flex;
+    gap: 1rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid rgba(71, 85, 105, 0.3);
+}
+
+.system-settings-confirm-facts dt {
+    flex: 0 0 11rem;
+    color: #94a3b8;
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.system-settings-confirm-facts dd {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.system-settings-confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+}
+
+.system-settings-confirm-actions button {
+    width: auto;
+    min-height: 2.75rem;
+    padding: 0 1.25rem;
+}
+
+.system-settings-confirm-cancel {
+    border: 1px solid rgba(71, 85, 105, 0.6);
+    border-radius: 0.55rem;
+    color: #cbd5e1;
+    background: rgba(30, 41, 59, 0.6);
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+@media (max-width: 720px) {
+    .system-settings-confirm-box {
+        padding: 1.25rem;
+    }
+
+    .system-settings-confirm-facts > div {
+        flex-direction: column;
+        gap: 0.2rem;
+    }
+
+    .system-settings-confirm-facts dt {
+        flex-basis: auto;
+    }
+}

@@ -140,9 +140,13 @@ public class SynchronousProtectableDecisionService {
     }
 
     private void settled(String outcome) {
+        settled(outcome, null);
+    }
+
+    private void settled(String outcome, ZeroTrustAction action) {
         ZeroTrustCoverageCounter counter = coverageCounter;
         if (counter != null) {
-            counter.settled(outcome);
+            counter.settled(outcome, action);
         }
     }
 
@@ -241,7 +245,8 @@ public class SynchronousProtectableDecisionService {
         // Only a restriction in force answers a synchronous request; without one it was the decision of the same
         // context waiting for its audit record that held the analysis back.
         settled(result.action() != null && result.action().isAccessRestricted()
-                ? ZeroTrustCoverageCounter.REUSED_OUTCOME : ZeroTrustCoverageCounter.DECISION_AUDIT_PENDING);
+                ? ZeroTrustCoverageCounter.REUSED_OUTCOME : ZeroTrustCoverageCounter.DECISION_AUDIT_PENDING,
+                result.action());
         return result;
     }
 
@@ -421,7 +426,7 @@ public class SynchronousProtectableDecisionService {
                     if (storedAfterRemoteFailure != null && storedAfterRemoteFailure.isAccessRestricted()) {
                         SyncDecisionResult restricted = currentResult(event, userId, contextBindingHash, null);
                         recordUnanalysed(event, restricted.action());
-                        settled(ZeroTrustCoverageCounter.REUSED_OUTCOME);
+                        settled(ZeroTrustCoverageCounter.REUSED_OUTCOME, restricted.action());
                         return restricted;
                     }
                     settled(ZeroTrustCoverageCounter.ANALYSIS_BUSY);
@@ -443,7 +448,7 @@ public class SynchronousProtectableDecisionService {
                 SyncDecisionResult answered = currentResult(event, userId, contextBindingHash, null);
                 if (!result.analysed()) {
                     recordUnanalysed(event, answered.action());
-                    settled(ZeroTrustCoverageCounter.REUSED_OUTCOME);
+                    settled(ZeroTrustCoverageCounter.REUSED_OUTCOME, answered.action());
                 }
                 return answered;
         }

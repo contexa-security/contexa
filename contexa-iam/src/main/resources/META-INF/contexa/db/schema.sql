@@ -2389,6 +2389,9 @@ alter table ctxa_prompt_governance_registry add column if not exists canary_reso
 -- empty, the shadow runner keeps the values of its configuration.
 alter table ctxa_prompt_governance_registry add column if not exists shadow_sample_percent integer check (shadow_sample_percent between 0 and 100);
 alter table ctxa_prompt_governance_registry add column if not exists shadow_daily_limit integer check (shadow_daily_limit >= 0);
+-- The artifact hashes this version had before the one in effect (comma separated): a prompt sealed under one of them
+-- names a content the version was published with.
+alter table ctxa_prompt_governance_registry add column if not exists earlier_artifact_hashes text;
 
 create unique index if not exists ctxa_idx_prompt_governance_registry_identity
     on ctxa_prompt_governance_registry (registry_scope, prompt_key, prompt_version);

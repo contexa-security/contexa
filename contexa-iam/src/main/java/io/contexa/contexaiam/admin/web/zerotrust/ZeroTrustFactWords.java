@@ -107,6 +107,9 @@ final class ZeroTrustFactWords {
             + " request)?)?$");
     private static final Pattern POLICY = Pattern.compile("^(.+?) requires (a covering approval"
             + "|a covering (?:([A-Z][A-Z0-9_]*) )?ticket|a covering record \\((.+?)\\))(?: \\(exceptions: (.+)\\))?$");
+    private static final String POLICY_WORDS = "as the company wrote it: ";
+    private static final Pattern NO_POLICY = Pattern.compile(
+            "^none of the company's ([0-9,]+) rules? is about ([A-Z_]+) of ([A-Z][A-Z0-9_]*)$");
     private static final Pattern ASSIGNED_UP_TO = Pattern.compile("^assigned target up to ([0-9,]+) items$");
     private static final Pattern COVERING_TICKET = Pattern.compile("^covering (?:([A-Z][A-Z0-9_]*) )?ticket$");
     private static final Pattern RECENT_WORK = Pattern.compile("^worked on the target in the last ([0-9]+) days$");
@@ -210,11 +213,26 @@ final class ZeroTrustFactWords {
     private final MessageSource messages;
     private final Locale locale;
     private final ZeroTrustDeviationWords values;
+    private final ZeroTrustPromptLineWords promptLines;
 
     ZeroTrustFactWords(MessageSource messages, Locale locale) {
         this.messages = messages;
         this.locale = locale == null ? Locale.ENGLISH : locale;
         this.values = new ZeroTrustDeviationWords(messages, this.locale);
+        this.promptLines = new ZeroTrustPromptLineWords(this);
+    }
+
+    /** What a cited fact the prompt did not know, or a cited ID the prompt numbered no fact with, says; null else. */
+    String missing(String unknown, String reason, boolean notDrawn) {
+        if (notDrawn) {
+            return message(F + "notDrawn", null);
+        }
+        if (unknown == null) {
+            return null;
+        }
+        String text = message(F + "unknown." + unknown, unknown);
+        return reason == null || reason.isBlank() ? text
+                : message(F + "unknown.reason", text, text, promptLines.unknownReason(reason));
     }
 
     /** The fact's value in words; null for none. */
@@ -226,7 +244,8 @@ final class ZeroTrustFactWords {
         boolean cut = value.length() == KEPT_LENGTH;
         return switch (factName) {
             case DecisionFactsResolver.ROLE_SCOPE -> parts(value, PART_SEPARATOR, cut, this::roleScopePart);
-            case DecisionFactsResolver.DEVIATIONS_FROM_BASELINE -> deviations(value, cut);
+            // The conclusions notation names the same comparison by another line name.
+            case DecisionFactsResolver.DEVIATIONS_FROM_BASELINE, "DeviationsExplained" -> deviations(value, cut);
             case DecisionFactsResolver.SAME_AS_BASELINE -> "none".equals(value) ? message(F + "same.none", value)
                     : parts(value, PART_SEPARATOR, cut, this::deviation);
             case DecisionFactsResolver.REPEAT_IN_SESSION -> whole(value, cut, this::repeat);
@@ -243,7 +262,10 @@ final class ZeroTrustFactWords {
             case DecisionFactsResolver.SESSION_DEVICE_CHANGE -> whole(value, cut, change -> sessionChange(change, true));
             case DecisionFactsResolver.SESSION_NETWORK_CHANGE -> whole(value, cut, change -> sessionChange(change, false));
             case DecisionFactsResolver.ARGUMENT_ORIGIN -> parts(value, " | ", cut, this::origin);
-            default -> cut ? codes(value) + CUT : codes(value);
+            default -> {
+                String words = promptLines.words(factName, value.trim(), cut);
+                yield words != null ? words : cut ? codes(value) + CUT : codes(value);
+            }
         };
     }
 
@@ -453,23 +475,17 @@ final class ZeroTrustFactWords {
     }
 
     /** {@code 11-18 Wed (19 min before this request)}. */
-    private String date(String text) {
+    String date(String text) {
         Matcher m = DATE.matcher(text.trim());
         if (!m.matches()) {
             return codes(text);
         }
-        String day = m.group(2);
-        for (DayOfWeek week : DayOfWeek.values()) {
-            if (week.getDisplayName(TextStyle.SHORT, Locale.ROOT).equals(m.group(2))) {
-                day = week.getDisplayName(TextStyle.SHORT, locale);
-            }
-        }
-        String date = message(F + "date", text, m.group(1), day);
+        String date = message(F + "date", text, m.group(1), day(m.group(2)));
         return m.group(3) != null ? message(F + "dated", text, date, relative(m.group(3))) : date;
     }
 
     /** {@code 11-18 09:30 (4 h before this request)}. */
-    private String wallClock(String text) {
+    String wallClock(String text) {
         Matcher m = WALL_CLOCK.matcher(text.trim());
         if (!m.matches()) {
             return codes(text);
@@ -478,7 +494,7 @@ final class ZeroTrustFactWords {
     }
 
     /** {@code 19 min before this request}. */
-    private String relative(String text) {
+    String relative(String text) {
         Matcher point = UNTIL.matcher("until " + text);
         return point.matches() ? message(F + "relative.point", text, distance(point.group(1))) : text;
     }
@@ -557,15 +573,18 @@ final class ZeroTrustFactWords {
 
     // ----- the company's policy
 
-    /** Policies joined by "; " outside the parentheses of their exceptions. */
+    /** Policies joined by "; " outside the parentheses of their exceptions and the company's own words. */
     private String policies(String value, boolean cut) {
         List<String> pieces = new ArrayList<>();
         int depth = 0;
         int start = 0;
+        boolean quoted = false;
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            depth += c == '(' ? 1 : c == ')' ? -1 : 0;
-            if (depth == 0 && value.startsWith(PART_SEPARATOR, i)) {
+            // The rule in the company's own words is quoted, and no quotation mark is left inside it.
+            quoted ^= c == '"';
+            depth += quoted ? 0 : c == '(' ? 1 : c == ')' ? -1 : 0;
+            if (!quoted && depth == 0 && value.startsWith(PART_SEPARATOR, i)) {
                 pieces.add(value.substring(start, i));
                 start = i + PART_SEPARATOR.length();
             }
@@ -580,6 +599,16 @@ final class ZeroTrustFactWords {
     }
 
     private String policy(String part) {
+        if (part.startsWith(POLICY_WORDS)) {
+            String words = part.substring(POLICY_WORDS.length());
+            return message(F + "policy.words", part, words.startsWith("\"") ? words.substring(1).replaceFirst("\"(?= \\(|$)", "")
+                    : words);
+        }
+        Matcher none = NO_POLICY.matcher(part);
+        if (none.matches()) {
+            return message(F + "policy.noneAbout", part, none.group(1), action(none.group(2)),
+                    category(none.group(3)));
+        }
         Matcher m = POLICY.matcher(part);
         if (!m.matches()) {
             return null;
@@ -1062,13 +1091,13 @@ final class ZeroTrustFactWords {
     }
 
     /** A network of the session with its zone: {@code 10.40.12.0/24 (CORPORATE)} with the zone's word. */
-    private String network(String network) {
+    String network(String network) {
         Matcher m = ZONED.matcher(network);
         return m.matches() ? message(F + "session.zoned", network, m.group(1), word(ZONE_WORD, m.group(2))) : network;
     }
 
     /** A client of the session: {@code Chrome/140 on WINDOWS} as the comparison reads a device. */
-    private String client(String client) {
+    String client(String client) {
         return "a client that names no browser or operating system".equals(client)
                 ? message(F + "session.noClient", client) : values.current("DEVICE", client);
     }
@@ -1088,7 +1117,7 @@ final class ZeroTrustFactWords {
     // ----- codes
 
     /** The text with the engine's codes in words: an action, a resource class, an operating system or a login. */
-    private String codes(String text) {
+    String codes(String text) {
         if (text == null) {
             return null;
         }
@@ -1099,6 +1128,26 @@ final class ZeroTrustFactWords {
         }
         m.appendTail(out);
         return out.toString();
+    }
+
+    /** A resource class by its word. */
+    String resourceClass(String code) {
+        return word(CLASS_WORD, code);
+    }
+
+    /** A network zone by its word. */
+    String zone(String code) {
+        return word(ZONE_WORD, code);
+    }
+
+    /** A day of the week as the engine writes it ({@code Sun}) in the request's language. */
+    String day(String text) {
+        for (DayOfWeek week : DayOfWeek.values()) {
+            if (week.getDisplayName(TextStyle.SHORT, Locale.ROOT).equals(text)) {
+                return week.getDisplayName(TextStyle.SHORT, locale);
+            }
+        }
+        return text;
     }
 
     private String codeWord(String code) {
@@ -1127,7 +1176,7 @@ final class ZeroTrustFactWords {
      * A name of the host's record, policy, cohort or trip: as the host wrote it, or, when the host wrote it as a
      * code, in words set apart as a name ({@code EXPORT_APPROVAL} reads as "export approval").
      */
-    private String hostName(String name) {
+    String hostName(String name) {
         return CODE_NAME.matcher(name).matches() ? message(F + "name", name, hostWords(name)) : name;
     }
 
@@ -1136,11 +1185,11 @@ final class ZeroTrustFactWords {
         return CODE_NAME.matcher(name).matches() ? name.toLowerCase(Locale.ROOT).replace('_', ' ') : name;
     }
 
-    private String action(String code) {
+    String action(String code) {
         return word(ACTION_WORD, code);
     }
 
-    private String category(String code) {
+    String category(String code) {
         return word(CATEGORY_WORD, code);
     }
 
@@ -1148,7 +1197,7 @@ final class ZeroTrustFactWords {
      * A code by the word a message gives it, else in words: {@code CUSTOMER_RECORDS} reads as customer records. A code
      * of the host (a business category, a record state, a ticket kind) has no word of the product's for every value.
      */
-    private String word(String prefix, String code) {
+    String word(String prefix, String code) {
         String word = known(prefix, code);
         if (word != null) {
             return word;
@@ -1164,7 +1213,7 @@ final class ZeroTrustFactWords {
         return word == null || word.isEmpty() ? null : word;
     }
 
-    private String message(String key, String fallback, Object... args) {
+    String message(String key, String fallback, Object... args) {
         return messages == null ? fallback : messages.getMessage(key, args, fallback, locale);
     }
 }

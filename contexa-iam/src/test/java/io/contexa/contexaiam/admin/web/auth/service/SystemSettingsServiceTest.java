@@ -395,6 +395,7 @@ class SystemSettingsServiceTest {
         private void saved(String mode) {
             SystemSettingsForm form = validForm();
             form.setSecurityZeroTrustMode(mode);
+            form.setModeChangeReason("trial");
             service.updateSettings(form);
         }
 
@@ -473,6 +474,26 @@ class SystemSettingsServiceTest {
             saved("SHADOW");
 
             assertThat(row.getSecurityZeroTrustMode()).isEqualTo("SHADOW");
+        }
+
+        /** The mode starts or ends the stopping of requests at once: the change says why, or nothing of the form is saved. */
+        @ParameterizedTest
+        @NullSource
+        @ValueSource(strings = {"", "   "})
+        @DisplayName("A change of the mode without a reason is refused, and no other value of the form is saved")
+        void aChangeWithoutAReasonIsRefused(String reason) {
+            running(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
+            SystemSettings row = aRowWithMode(null);
+            SystemSettingsForm form = validForm();
+            form.setSecurityZeroTrustMode("ENFORCE");
+            form.setModeChangeReason(reason);
+            form.setMvcResourceScannerBasePackages("com.example.");
+
+            assertThatThrownBy(() -> service.updateSettings(form)).isInstanceOf(SystemSettingsService.SettingRefusedException.class);
+
+            verify(repository, never()).save(any());
+            assertThat(row.getSecurityZeroTrustMode()).isNull();
+            assertThat(row.getMvcResourceScannerBasePackages()).isNotEqualTo("com.example.");
         }
 
         @Test
@@ -586,6 +607,7 @@ class SystemSettingsServiceTest {
 
         SystemSettingsForm modeOnly = validForm();
         modeOnly.setSecurityZeroTrustMode("ENFORCE");
+        modeOnly.setModeChangeReason("The trial met its criteria");
         service.updateSettings(modeOnly);
         verify(audit, never()).recordAsync(any());
 

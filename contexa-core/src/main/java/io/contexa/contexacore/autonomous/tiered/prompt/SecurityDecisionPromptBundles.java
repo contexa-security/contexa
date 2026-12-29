@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.tiered.prompt;
 import io.contexa.contexacore.std.components.prompt.PromptGovernanceDescriptor;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -50,7 +51,25 @@ public final class SecurityDecisionPromptBundles {
 
     public static final List<Bundle> ALL = List.of(V1);
 
+    /**
+     * The artifact hashes earlier product releases published a bundle version with. A release may change the content of
+     * the version it carries, and the registry keeps what it replaces from then on; these are the ones a registry
+     * replaced before it kept them.
+     */
+    private static final Map<String, List<String>> PUBLISHED_ARTIFACT_HASHES = Map.of(V1.version(), List.of(
+            // 0.2.0 and 0.2.1
+            "8d58989d8480afa4a9e6e347dae5ef8ee39cd7fad2f28d1cc49b4be10d173af0",
+            // 0.3.0
+            "8391f298bb2c624ae656ebf6074891cf3ec6b36fee5e90e3bc80c4c176cb2da0",
+            // 0.4.0
+            "ad247f7e8abcde5b4eb93bfaa43203dd64ee95e293f25c5e24ce57004a225f29"));
+
     private SecurityDecisionPromptBundles() {
+    }
+
+    /** The artifact hashes earlier product releases published the bundle version with; none for another version. */
+    public static List<String> publishedArtifactHashes(String bundleVersion) {
+        return bundleVersion == null ? List.of() : PUBLISHED_ARTIFACT_HASHES.getOrDefault(bundleVersion.trim(), List.of());
     }
 
     /** The bundle of the given version, when this build runs it. */

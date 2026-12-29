@@ -281,7 +281,7 @@ public final class ZeroTrustConsoleDtos {
     public record Evaluation(Boolean valid, String reason, String note) {
     }
 
-    public record EvaluationSaved(String outcomeId, String observationId, String kind) {
+    public record EvaluationSaved(String outcomeId, String observationId, String kind, boolean observedAgain) {
     }
 
     /**
@@ -298,10 +298,19 @@ public final class ZeroTrustConsoleDtos {
      * @param trend the SHADOW decisions of each day: what would have been stopped, and the share with an established
      *              baseline, from which the screen reads how the baseline grows
      */
-    /** @param pastWindows the measuring windows the AI monitor's reset closed, newest first */
+    /**
+     * @param verdict       ENFORCING while decisions are enforced; the criteria then show the SHADOW trial before it
+     * @param versionChange the change of the prompt version or the model the trial counts from; null for none
+     * @param pastWindows   the measuring windows the AI monitor's reset closed, newest first
+     */
     public record Adoption(Header header, String verdict, int unmet, String observedMode, String observedSince,
-                           long observedDays, List<Criterion> criteria, WouldHave wouldHave, List<DayPoint> trend,
-                           List<ModeChange> modeHistory, List<PastWindow> pastWindows) {
+                           long observedDays, TrialRestart versionChange, List<Criterion> criteria,
+                           WouldHave wouldHave, List<DayPoint> trend, List<ModeChange> modeHistory,
+                           List<PastWindow> pastWindows) {
+    }
+
+    /** When the prompt version or the model of a SHADOW trial was replaced, and the decisions before it, not counted. */
+    public record TrialRestart(String since, long earlierDecisions) {
     }
 
     /**
@@ -317,8 +326,14 @@ public final class ZeroTrustConsoleDtos {
     public record Criterion(String key, MetricValue current, String threshold, String status) {
     }
 
-    /** What SHADOW would have stopped had it been ENFORCE. */
-    public record WouldHave(long stopped, long users, long blockedAccounts, MetricValue burdenMedianPerWeek,
+    /**
+     * What SHADOW would have stopped had it been ENFORCE.
+     *
+     * @param stopped  the decisions that would have stopped their request
+     * @param followed the later requests of a user a block stood on: ENFORCE stops them by that block, without a
+     *                 decision of their own (the nodes' count over every tenant)
+     */
+    public record WouldHave(long stopped, MetricValue followed, long users, long blockedAccounts, MetricValue burdenMedianPerWeek,
                             MetricValue burdenP95PerWeek) {
     }
 

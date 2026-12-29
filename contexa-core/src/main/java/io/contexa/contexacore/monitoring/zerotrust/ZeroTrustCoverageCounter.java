@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.monitoring.zerotrust;
 
+import io.contexa.contexacommon.enums.ZeroTrustAction;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcOperations;
@@ -27,13 +28,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
  * The coverage counts of this node: the protected calls, the calls a valid decision answered
  * without a new analysis, and the calls the analysis skipped, by reason. Nothing else counts these: an answer of a
  * decision in force and a skip in the line leave no decision row. Each protected call ends in at most one count
- * of a kind other than {@link Kind#PROTECTED_CALL}, at the place that settles it; a call that reaches an analysis is
+ * of {@link Kind#REUSED} and {@link Kind#SKIPPED}, at the place that settles it; a call that reaches an analysis is
  * counted by its decision row instead.
  * <p>
  * The counts are the node's, over every tenant: the protected call is counted before its facts, the tenant among them,
@@ -86,7 +88,13 @@ public class ZeroTrustCoverageCounter {
         /** A call a valid decision answered without a new analysis. */
         REUSED,
         /** A call the analysis skipped; the reason says why. */
-        SKIPPED
+        SKIPPED,
+        /**
+         * A call the BLOCK SHADOW remembers answered, which ENFORCE would have stopped; the reason names the action.
+         * It is counted beside its {@link #REUSED}, so it adds no call to the coverage. A CHALLENGE is not counted:
+         * whether it would have been passed is not known.
+         */
+        WOULD_STOP
     }
 
     private record Key(Instant hour, Kind kind, String reason) {
@@ -96,6 +104,7 @@ public class ZeroTrustCoverageCounter {
     private final String nodeId;
     private final Clock clock;
     private final Map<Key, LongAdder> counts = new ConcurrentHashMap<>();
+    private volatile BooleanSupplier observing = () -> false;
 
     public ZeroTrustCoverageCounter(Supplier<JdbcOperations> jdbcOperationsSupplier, String nodeId, Clock clock) {
         this.jdbcOperationsSupplier = jdbcOperationsSupplier == null ? () -> null : jdbcOperationsSupplier;
@@ -116,6 +125,11 @@ public class ZeroTrustCoverageCounter {
             return "local";
         }
         return host.trim().replaceAll("[^A-Za-z0-9._-]", "_");
+    }
+
+    /** Whether decisions are observed and not enforced (SHADOW), when the calls ENFORCE would stop are counted. */
+    public void setObserving(BooleanSupplier observing) {
+        this.observing = observing != null ? observing : () -> false;
     }
 
     public void protectedCall() {
@@ -142,6 +156,17 @@ public class ZeroTrustCoverageCounter {
             reused();
         } else {
             skipped(outcome);
+        }
+    }
+
+    /**
+     * {@link #settled(String)}, with the action in force that settled the call: a valid BLOCK that answers a call while
+     * decisions are only observed is a call ENFORCE would have stopped.
+     */
+    public void settled(String outcome, ZeroTrustAction action) {
+        settled(outcome);
+        if (REUSED_OUTCOME.equals(outcome) && action == ZeroTrustAction.BLOCK && observing.getAsBoolean()) {
+            count(Kind.WOULD_STOP, action.name());
         }
     }
 

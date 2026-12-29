@@ -75,7 +75,7 @@ class QualityCaseDecisionControllerTest {
         when(kept.secondAnalysis()).thenReturn(true);
         when(promotions.fromEvaluation(any(), any(), any(), any(), any(), any())).thenReturn(
                 new QualityCasePromotions.Promoted(kept, "package-1", "obs-1",
-                        new EvaluationSaved("outcome-1", "obs-1", "EVALUATED_INVALID")));
+                        new EvaluationSaved("outcome-1", "obs-1", "EVALUATED_INVALID", false)));
 
         mvc.perform(post(PATH).principal(admin).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"evaluation\":{\"valid\":false,\"reason\":\"MISSED_SIGNAL\",\"note\":\"seen later\"},"
