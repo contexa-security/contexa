@@ -4,8 +4,8 @@ This repository is the open-source core of CONTEXA.
 
 ## Current Project Status
 
-- Public OSS version: `0.4.0`
-- Release stage: company rules in the decision prompt, and a policy center that decides as enforcement does
+- Public OSS version: `0.5.0`
+- Release stage: a console that shows what SHADOW saw before ENFORCE, and company rules that take a ticket
 - Product category: AI-native post-authentication runtime control plane for Spring applications
 
 ## Maintainer Scope

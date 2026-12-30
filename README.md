@@ -42,15 +42,15 @@ The scenario is illustrative: the decision always depends on the context that is
 | Decision | Meaning | HTTP status | Valid for |
 |---|---|---|---|
 | `ALLOW` | Continue as usual | 200 | 15 min (`contexa.security.zerotrust.allow-validity`), then back to pending analysis |
-| `CHALLENGE` | Step-up authentication (MFA) is required | 401 (agents and service clients: 403; browser navigation: 302) | 30 min, or until MFA is passed; 60 s when no model decided it |
+| `CHALLENGE` | Step-up authentication (MFA) is required | 401 (agents and service clients: 403; browser navigation: 302) | 30 min, or until MFA is passed; 60 s when no model decided it (a person's `sync = true` call gets `503` then) |
 | `ESCALATE` | The analysis could not settle. Kept only with `contexa.security.tiered.layer2.allow-escalate-final-action=true`; otherwise it ends as `CHALLENGE` | 423 | 5 min |
 | `BLOCK` | Refused until an administrator releases it | 403 | Until released |
 | `PENDING_ANALYSIS` | No decision stored yet: an asynchronous method runs and is analyzed; calls that must be decided first wait | request passes | Until a decision is stored |
 
 The table shows the behavior when enforcement is on. The stricter decision wins: a weaker new decision is not stored while a stricter one is in force. A call that must be decided before it runs is answered like this when there is no verdict:
 
-- **No verdict in time** (`contexa.security.zerotrust.agent.flight.wait`, default 40 s) or no room to analyze: a person gets `401` for this request only, an agent `429` with `Retry-After`. A `BLOCK` already in force still answers `403`.
-- **The analysis fails**, for example on a model error: a `CHALLENGE` is kept for 60 s.
+- **No verdict in time** (`contexa.security.zerotrust.agent.flight.wait`, default 40 s) or no room to analyze: a person gets `503` `ZERO_TRUST_PENDING_ANALYSIS` with `Retry-After: 10` and nothing is kept on the user, an agent `429` with `Retry-After`. A restriction already in force still answers.
+- **The analysis fails**, for example on a model error: a person's `sync = true` call gets the same `503`. For an agent, and for an asynchronous method, a `CHALLENGE` is kept for 60 s.
 - **The decision store does not answer:** a person's method runs, unless a restriction can still be read, or the resource is sensitive and its method policies cannot be read either (`401`). An agent gets `429`.
 - **The same `sync = true` method is called again within one request** inside `contexa.security.zerotrust.protectable.rapid-reentry-window-ms` (default 5 s): `503`.
 
@@ -101,7 +101,7 @@ If a condition is not met, the command names it and changes nothing. Use inside 
 
 ```gradle
 dependencies {
-    implementation 'ai.ctxa:spring-boot-starter-contexa:0.4.0'
+    implementation 'ai.ctxa:spring-boot-starter-contexa:0.5.0'
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation platform('org.springframework.ai:spring-ai-bom:2.1.0')
     implementation 'org.springframework.ai:spring-ai-starter-model-openai'    // the Contexa model: its server speaks the OpenAI API
@@ -129,7 +129,7 @@ dependencies {
     <dependency>
         <groupId>ai.ctxa</groupId>
         <artifactId>spring-boot-starter-contexa</artifactId>
-        <version>0.4.0</version>
+        <version>0.5.0</version>
     </dependency>
     <dependency>
         <groupId>org.springframework.boot</groupId>
@@ -267,7 +267,7 @@ When Contexa runs inside stateless OIDC/JWT microservices behind an API Gateway 
   - In Spring Cloud Gateway 5.1.0, `XForwardedHeadersFilter.write()` filters every `X-Forwarded-For` entry through `trustedProxies::isTrusted`. Configure `spring.cloud.gateway.server.webflux.trusted-proxies` for your proxy network ranges and set `spring.cloud.gateway.server.webflux.forwarded.enabled=false` when standardizing on `X-Forwarded-*` (untrusted entries are stripped while trusted-proxy entries are forwarded and restored downstream by `ForwardedHeaderFilter`).
   - When a gateway strips a route prefix (for example `StripPrefix=2` on `/api/dsl/**`), Spring Boot 4.2.0 disables `X-Forwarded-Prefix` handling by default (`server.request.header.forwarded.use-prefix=false`; `server.forward-headers-strategy` is deprecated in favor of `server.request.header.forwarded.strategy=framework` for removal in 4.4.0). Without `server.request.header.forwarded.use-prefix=true` on the downstream service, `request.getContextPath()` remains empty and generated MFA pages request `/js/contexa-mfa-sdk.js` without the gateway prefix (`404` / `ContexaMFA is not defined`). Enable `server.request.header.forwarded.use-prefix=true` **only** behind a trusted gateway or reverse proxy, and keep `server.forward-headers-strategy=framework` configured as well.
 
-### Operational & Identity DSL Notes (`0.4.0`)
+### Operational & Identity DSL Notes (`0.5.0`)
 
 - **Virtual threads and Windows:** On Windows, every Java 21, 22 and 23 (including `21.0.13`) can end without a message (`0xC0000005`) when a virtual thread goes on after a wait ([JDK-8335362](https://bugs.openjdk.org/browse/JDK-8335362), fixed in Java 24). Contexa leaves `spring.threads.virtual.enabled` to the application: do not turn it on there. `0.3.0` turned it on by itself on Java 21 or later; with that release set it to `false`. Linux, and Java 24 or later on Windows, are not affected.
 - **Distributed `SESSION`, MFA, and WebAuthn without an external session store:** When `contexa.infrastructure.mode=distributed` is used with `StateType.SESSION` (or servlet `HttpSession`-backed MFA/WebAuthn handshakes) and no shared session store such as Spring Session Redis, enable sticky sessions (session affinity) on the load balancer or gateway.
@@ -279,7 +279,7 @@ When Contexa runs inside stateless OIDC/JWT microservices behind an API Gateway 
   - Multi-chain ordering (`SecurityFilterChainRegistrar`): flows matching any request (`AnyRequestMatcher`) are placed at `Ordered.LOWEST_PRECEDENCE`; all other flows are ordered at `Ordered.HIGHEST_PRECEDENCE + Math.max(0, flowConfig.getOrder())` (negative orders are clamped to `0` before the offset).
   - Handler precedence: step-level `successHandler` and `failureHandler` take precedence over MFA flow-level handlers.
   - MFA JSON body limit: MFA factor selection JSON payloads exceeding `16 KiB` are rejected with HTTP `400` (`MISSING_FACTOR_PARAMETER`).
-- **Reserved / unwired configuration in `0.4.0`:** The following entries exist for compatibility and have no runtime effect in `0.4.0`: `contexa.auth.enable-refresh-token`, `contexa.auth.refresh-rotate-threshold`, `contexa.auth.token-prefix`, `contexa.auth.roles-claim`, `contexa.auth.scopes-claim`, `contexa.auth.token-issuer`, `contexa.auth.factor-selection-type`, and `MfaSettings.validate()` (not invoked automatically).
+- **Reserved / unwired configuration in `0.5.0`:** The following entries exist for compatibility and have no runtime effect in `0.5.0`: `contexa.auth.enable-refresh-token`, `contexa.auth.refresh-rotate-threshold`, `contexa.auth.token-prefix`, `contexa.auth.roles-claim`, `contexa.auth.scopes-claim`, `contexa.auth.token-issuer`, `contexa.auth.factor-selection-type`, and `MfaSettings.validate()` (not invoked automatically).
 
 ## What Contexa adds to your JVM
 
@@ -335,7 +335,7 @@ These modules are the open-source runtime. Commercial and enterprise operational
 
 ## Project
 
-Contexa is at an early stage (`0.4.x`) and licensed under [Apache 2.0](LICENSE).
+Contexa is at an early stage (`0.5.x`) and licensed under [Apache 2.0](LICENSE).
 
 - **Contribute:** [Contributing guide](CONTRIBUTING.md) ([한국어](CONTRIBUTING.ko.md)), [issues](https://github.com/contexa-security/contexa/issues), [maintainers](MAINTAINERS.md), [governance](GOVERNANCE.md), [code of conduct](CODE_OF_CONDUCT.md).
 - **Report a vulnerability:** follow [SECURITY.md](SECURITY.md).
