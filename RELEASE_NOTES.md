@@ -1,5 +1,31 @@
 # Release Notes
 
+## v0.5.0
+
+Release date: 2026-12-31
+Release stage: a console that shows what SHADOW saw before ENFORCE, and company rules that take a ticket
+
+- moving between `SHADOW` and `ENFORCE` shows what the trial found, asks for confirmation and keeps the reason
+- a company rule can take a ticket in place of the approval it asks for (exception `TICKET`, with `requiredTicketKind`)
+- work that meets the company's rule and that the model stopped is marked and waits in the review queue
+- a `sync = true` call that no model decided is refused as undecided and asks nobody for a step-up
+- a reason the model's own input contradicts is not shown as the reason; the facts the model cited are
+- confirming a breach takes back what the requests of its session taught
+- the overview and the dashboard warn when the model or a store stopped deciding; the decisions are published as Micrometer meters
+- the console counts by the mode in effect, and says each thing once
+- a save of the system settings that names no mode no longer changes a stored `ENFORCE` to `SHADOW`
+
+Check before the update (each one is described in `CHANGELOG.md`):
+
+- a client of a `sync = true` method gets `503 ZERO_TRUST_PENDING_ANALYSIS` with `Retry-After: 10` where no model decided; it was `401`
+- a script that changes the mode through the form of the system settings has to send `modeChangeReason`
+- the figures of the console and the length of the review queue can differ from before the update
+- a search or an alert on the text of a reason can meet a new text
+- two columns are added to Contexa's database at the start; with `contexa.iam.seed.enabled=false`, run the schema first
+- the `contexa-app` service of `docker-compose.yml` is set up for the Contexa model; on a general model, keep the `environment` values you had
+
+Supported: as in v0.4.0 (Java 17 or later, Spring Boot 4.x, PostgreSQL with pgvector).
+
 ## v0.4.0
 
 Release date: 2026-12-27

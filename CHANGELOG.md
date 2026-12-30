@@ -6,8 +6,33 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
 ### Changed
 
+- **A change of the AI decision mode has to say why.** Moving between `DISABLED`, `SHADOW` and `ENFORCE` in the console
+  asks for confirmation, shows what the `SHADOW` trial found and needs a reason, which the audit record and the mode
+  history keep. The adoption screen can move between `SHADOW` and `ENFORCE` itself.
+  **Check:** a script that posts the form of the system settings with another mode has to send `modeChangeReason`; without
+  it nothing of the form is saved.
+- **The console counts the decisions of the mode in effect.** The overview, the impact and the trust screen no longer add
+  `SHADOW` and `ENFORCE` decisions together; the other mode's are told apart. A decision made again after the model failed
+  is counted as a decision, an evaluation made twice counts once, and the tokens and the model time are those of every call
+  made for a decision.
+  **Check:** the figures can differ from those the same period showed before the update.
+- **A `SHADOW` trial is judged on what it saw.** It counts from the last change of the prompt version or the model and ends
+  where `ENFORCE` took over. The requests a remembered `SHADOW` block would have stopped are counted too.
+  `contexa.security.zerotrust.console.adoption.min-review-sample` is 35 by default (it was 30), the smallest sample that can
+  reach a 95% lower bound of 90%.
+- **The console says each thing once.** Cards that showed the same are joined on the trust, adoption, operations, quality
+  status and advanced version screens, the user bridge status is a tab of the Zero Trust console, and one set of terms is
+  used in English and Korean. No function was taken away and no address changed.
+- **A confirmed breach takes back what it taught.** Confirming that an allowed request was a breach removes what the allowed
+  requests of its sign-in session added to the baseline, the past records and the work profile, and ends the allowance in
+  force, so the user's next request is decided anew.
+- **Two columns are added to Contexa's database:** `ctxa_ai_security_decision_observation.learning_reversed_at` and
+  `ctxa_prompt_governance_registry.earlier_artifact_hashes`. Both may be empty, and Contexa adds them when it starts.
+  **Check:** with `contexa.iam.seed.enabled=false`, run `META-INF/contexa/db/schema.sql` before the update.
 - **A reason the model's own input contradicts is no longer used as the reason.** Beside its decision a model writes a
   sentence, and that sentence can be wrong while the decision and the facts it cites are right: "the approval covers the
   export" beside an approval that has ended. No judgment reads it, but administrators do, in the console and in the audit
@@ -34,6 +59,14 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ### Added
 
+- **Meters of the decisions.** With Micrometer in the application Contexa publishes `contexa.zero.trust.decisions`,
+  `contexa.zero.trust.analysis.failures`, `contexa.zero.trust.analysis.line`, `contexa.zero.trust.analysis.line.limit` and
+  `contexa.zero.trust.analysis.left.out`.
+- **The console tells when nothing decides.** The overview and the dashboard warn when the model stopped deciding or a store
+  let protected calls through without a decision, and when an allowed request was confirmed a breach.
+- **A user `SHADOW` would have blocked can be observed again.** A reviewed `SHADOW` block no longer hides its user from the
+  rest of the trial.
+- **The path of the request** is in the decision list, and in its CSV as the last column `request_path`.
 - **Work that meets the company's rule and that the model stopped is now marked.** When the approval, ticket or exception
   a rule asks for holds, nothing speaks against the request and the model still answered `CHALLENGE` or `BLOCK`, the
   decision says so on its detail screen and waits in the review queue. The action itself is not changed.
@@ -45,6 +78,16 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ### Fixed
 
+- **A save of the system settings that names no mode keeps the stored mode.** It stored `SHADOW` instead, which ends the
+  enforcement of a system in `ENFORCE`. The form of the console always names the mode; a script that posts it may not.
+- **A decision is traced to the text it was made with.** When a release changed the content of a prompt version, decisions
+  sealed under the earlier content were shown as not matching the version. The registry now keeps the earlier hashes.
+- **A question asked again that timed out counts as an asking that failed,** no longer as a request without a decision.
+- **The review sample of the days a server was down is filled,** up to seven days back.
+- **A labelled case refuses what contradicts itself:** right actions that do not fit its class or kind, an evaluation that
+  disagrees with them, and a second case of the same sealed decision. Deleting a case is audited.
+- **The emergency rollback offers only prompt versions that have decided,** and says why it cannot run.
+- **The quality report for a person to read names its codes in words** in English and Korean. Its JSON keeps the codes.
 - **The sign-in page tells a blocked sign-in in its own language.** The Korean page showed the server's English sentence and
   "Contact: Administrator", and "Authenticating..." stayed under the button after the answer. The page now takes the words
   from `mfa.login.error.blocked`, `mfa.login.contact` and `mfa.login.contact.default` (English and Korean) and ends the
