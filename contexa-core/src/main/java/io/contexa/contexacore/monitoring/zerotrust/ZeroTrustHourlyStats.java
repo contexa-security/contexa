@@ -94,16 +94,13 @@ public class ZeroTrustHourlyStats {
                    COALESCE(o.model_id, ''), COUNT(*), ?
               FROM ctxa_ai_security_decision_observation o
              WHERE o.created_at >= ? AND o.created_at < ?
-               AND o.attempt_kind IN ('TIMEOUT', 'REJECTED')
+               AND %s
                AND o.test_run_id IS NULL
-               AND NOT EXISTS (SELECT 1 FROM ctxa_ai_security_decision_observation d
-                                WHERE d.event_id = o.event_id AND d.attempt_kind = 'FIRST'
-                                  AND d.final_action IN ('ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK'))
              GROUP BY COALESCE(o.tenant_id, ''), COALESCE(o.decision_boundary_mode, ''),
                       LEFT(COALESCE(o.failure_type, o.attempt_kind, ''), 32), COALESCE(o.resource_class, ''),
                       COALESCE(o.actor_kind, ''), COALESCE(o.enforcement_timing, ''),
                       COALESCE(o.prompt_bundle_version, ''), COALESCE(o.model_id, '')
-            """;
+            """.formatted(DecisionConsoleColumns.noDecisionRows("o"));
 
     /**
      * The lists the screens rank and the people they count: the decisions of each
@@ -241,15 +238,12 @@ public class ZeroTrustHourlyStats {
                    LEFT(o.request_path, 512), LEFT(COALESCE(o.failure_type, o.attempt_kind, ''), 64), COUNT(*), ?
               FROM ctxa_ai_security_decision_observation o
              WHERE o.created_at >= ? AND o.created_at < ?
-               AND o.attempt_kind IN ('TIMEOUT', 'REJECTED')
+               AND %s
                AND o.test_run_id IS NULL
                AND o.request_path IS NOT NULL
-               AND NOT EXISTS (SELECT 1 FROM ctxa_ai_security_decision_observation d
-                                WHERE d.event_id = o.event_id AND d.attempt_kind = 'FIRST'
-                                  AND d.final_action IN ('ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK'))
              GROUP BY COALESCE(o.tenant_id, ''), COALESCE(o.decision_boundary_mode, ''), LEFT(o.request_path, 512),
                       LEFT(COALESCE(o.failure_type, o.attempt_kind, ''), 64)
-            """;
+            """.formatted(DecisionConsoleColumns.noDecisionRows("o"));
 
     /**
      * A request the model failed on is asked about again a few times. A question that failed too changed nothing, so it
@@ -259,13 +253,14 @@ public class ZeroTrustHourlyStats {
             INSERT INTO ctxa_zt_item_hourly (bucket_start, tenant_id, decision_boundary_mode, dimension, item, detail,
                                              counted, computed_at)
             SELECT ?, COALESCE(o.tenant_id, ''), COALESCE(o.decision_boundary_mode, ''), '%s',
-                   LEFT(COALESCE(NULLIF(o.decision_change_cause, ''), 'UNKNOWN'), 512), '', COUNT(*), ?
+                   LEFT(COALESCE(NULLIF(o.decision_change_cause, ''), NULLIF(o.failure_type, ''), 'UNKNOWN'), 512), '',
+                   COUNT(*), ?
               FROM ctxa_ai_security_decision_observation o
              WHERE o.created_at >= ? AND o.created_at < ?
                AND %s
                AND o.test_run_id IS NULL
              GROUP BY COALESCE(o.tenant_id, ''), COALESCE(o.decision_boundary_mode, ''),
-                      LEFT(COALESCE(NULLIF(o.decision_change_cause, ''), 'UNKNOWN'), 512)
+                      LEFT(COALESCE(NULLIF(o.decision_change_cause, ''), NULLIF(o.failure_type, ''), 'UNKNOWN'), 512)
             """.formatted(ASKED_AGAIN_FAILED, DecisionConsoleColumns.askedAgainInVain("o"));
 
     /**

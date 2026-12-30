@@ -444,14 +444,25 @@
             decidingFacts: d ? d.decidingFacts : []};
     }
 
-    /** Sends a change; on success a notice and the screen again, else the reason in the reader's words. */
-    async function change(path, body, title, done, after) {
+    /**
+     * Says what a change did and goes on: the screen is drawn again, or the page the change leads to opens and says it.
+     *
+     * @param next {draw} to stay on this page, or {open}, the address the kept change leads to
+     */
+    function finish(done, kept, next) {
+        if (next.open) {
+            PV.noticeOn(next.open(kept), done);
+            return;
+        }
+        PV.notice('good', done, []);
+        next.draw();
+    }
+
+    /** Sends a change; on success it is finished (finish), else the reason in the reader's words. */
+    async function change(path, body, title, done, next) {
         const result = await PQA.send(path, body);
         if (result.ok) {
-            PV.notice('good', done, []);
-            if (after) {
-                after(result.body);
-            }
+            finish(done, result.body, next);
         } else {
             PV.notice('bad', title, [PQA.refused('pqa.cases.refused.', result)]);
         }
@@ -464,8 +475,9 @@
      *
      * @param options the window (PV.confirm)
      * @param read    what to send, {path, body}; or the reason it cannot be sent, null when the fields say it
+     * @param next    where the screen goes on (finish)
      */
-    async function changeInWindow(options, read, done, after) {
+    async function changeInWindow(options, read, done, next) {
         let kept = null;
         const answer = await PV.confirm(Object.assign({rows: []}, options, {valid: async () => {
             const asked = read();
@@ -477,8 +489,7 @@
             return result.ok || PQA.refused('pqa.cases.refused.', result);
         }}));
         if (answer) {
-            PV.notice('good', done, []);
-            after(kept);
+            finish(done, kept, next);
         }
     }
 
@@ -561,7 +572,7 @@
                 }
             }
             return {path: '', body: {sourceKey: pick.value, input, answer: fields.read()}};
-        }, m('create.done'), saved => global.location.assign(PQA.page(PAGES + '/' + encodeURIComponent(saved.key))));
+        }, m('create.done'), {open: saved => PQA.page(PAGES + '/' + encodeURIComponent(saved.key))});
     }
 
     /** A sealed decision as a case of the operation; the person's data is said before it is kept. */
@@ -579,7 +590,7 @@
             id.setAttribute('aria-invalid', String(!given));
             return !given ? m('promote.idMissing') : !complete ? null
                 : {path: '/promote', body: {packageId: given, answer: fields.read()}};
-        }, m('promote.done'), saved => global.location.assign(PQA.page(PAGES + '/' + encodeURIComponent(saved.key))));
+        }, m('promote.done'), {open: saved => PQA.page(PAGES + '/' + encodeURIComponent(saved.key))});
     }
 
     async function answerDialog(d) {
@@ -588,7 +599,7 @@
             icon: 'fa-pen', content: [el('div', {class: 'flex flex-col gap-3 mb-3'},
                 d.twoPerson ? PQA.muted(m('answer.note')) : null, fields.node)]},
         () => fields.check() ? {path: '/' + encodeURIComponent(d.row.key) + '/answer', body: fields.read()} : null,
-        m('answer.done'), () => drawDetail(d.row.key));
+        m('answer.done'), {draw: () => drawDetail(d.row.key)});
     }
 
     async function confirmDialog(row) {
@@ -601,7 +612,7 @@
         if (!answer) {
             return;
         }
-        await change('/' + encodeURIComponent(row.key) + '/confirm', {}, m('confirm.failed'), m('confirm.done'), draw);
+        await change('/' + encodeURIComponent(row.key) + '/confirm', {}, m('confirm.failed'), m('confirm.done'), {draw});
     }
 
     async function deleteDialog(row) {
@@ -611,7 +622,7 @@
             return;
         }
         await change('/' + encodeURIComponent(row.key) + '/delete', {}, m('delete.failed'), m('delete.done'),
-            () => global.location.assign(PQA.page(PAGES)));
+            {open: () => PQA.page(PAGES)});
     }
 
     async function publishDialog(view) {
@@ -638,5 +649,6 @@
     }
 
     global.addEventListener('resize', PQA.fitChips);
+    PV.carriedNotice();
     draw();
 })(window);

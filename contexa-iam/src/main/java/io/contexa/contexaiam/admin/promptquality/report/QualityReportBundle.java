@@ -18,6 +18,9 @@ package io.contexa.contexaiam.admin.promptquality.report;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.SerializationFeature;
+import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleState;
+import io.contexa.contexacore.std.components.prompt.governance.PromptGovernanceReleaseGateService;
+import io.contexa.contexaiam.admin.promptquality.measure.QualityModelSetting;
 import io.contexa.contexaiam.admin.promptquality.status.PromptQualityStatus;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionChange;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionRate;
@@ -29,11 +32,14 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -43,7 +49,9 @@ import java.util.zip.ZipOutputStream;
  * ({@value #JSON_FILE}), and the same report for a person to read in Korean ({@value #KOREAN_FILE}) and in English
  * ({@value #ENGLISH_FILE}), as Markdown with the texts of the message bundles. The readable files hold the numbers of
  * the JSON as they are: each rate with its numerator, its denominator and its 95% interval, an undecidable comparison
- * as undecidable, and a section without data as none, with why.
+ * as undecidable, and a section without data as none, with why. A stored code (a state, an action, a kind) reads in the
+ * words of the language there and stays the code in the JSON; an identifier (a version, a case, a hash) is written as code
+ * in both.
  */
 final class QualityReportBundle {
 
@@ -61,6 +69,36 @@ final class QualityReportBundle {
     private static final Set<String> CHANCE_FIGURES = Set.of("probability");
     private static final Set<String> ANSWER_FIGURES = Set.of("sameCaseSetVersion", "sameModelSetting",
             "comparedWithCurrent");
+
+    /** The words of the codes the report reads, by the start of their keys: a group holds every code of its kind. */
+    static final String SCOPE = "pqa.report.scope.";
+    static final String GATE_MODE = "pv.gate.mode.";
+    static final String VERSION_SOURCE = "pv.list.source.";
+    static final String PROVIDER = "pv.provider.";
+    static final String VERSION_ORIGIN = "pqa.report.origin.";
+    static final String RUN_STATUS = "pqa.measure.run.";
+    static final String START_REASON = "pqa.report.startReason.";
+    static final String CASE_ORIGIN = "pqa.cases.origin.";
+    static final String CASE_GRADE = "pqa.cases.grade.";
+    static final String CASE_CLASS = "pqa.cases.class.";
+    static final String CASE_KIND = "pqa.cases.kind.";
+    static final String ACTION = "zt.console.ui.action.";
+    static final String EVALUATION_REASON = "zt.console.ui.decision.evaluation.reason.";
+    static final String AUDIT_ACTION = "pqa.report.audit.";
+    static final String RELEASE_STATE = "pqa.report.release.";
+    static final String WORKFLOW_STATE = "pqa.report.workflow.";
+    static final String GATE_STATE = "pqa.report.gateState.";
+    static final String CHANNEL = "pqa.report.channel.";
+    static final String ROLLBACK_STATUS = "pv.rollback.status.";
+    /** The reasons the release gate writes itself: its SUPERSEDED_RATIONALE and OVERRIDE_RATIONALE. */
+    private static final Pattern SUPERSEDED_BY = Pattern.compile(
+            "^Superseded by (\\S+), which the release gate activated in the same scope, prompt key and template\\.$");
+    private static final Pattern OVERRIDE_RATIONALE = Pattern.compile("^"
+            + PromptGovernanceReleaseGateService.QUALITY_GATE_OVERRIDDEN
+            + " \\(measurement=([A-Z_]+), conditions=\\[([A-Z_, ]*)]\\): (.*)$", Pattern.DOTALL);
+    /** What a count has in place of a code: a record without the value, and a record no longer kept. */
+    static final String UNKNOWN = "UNKNOWN";
+    static final String NO_RECORD = "NO_RECORD";
 
     private final MessageSource messages;
     private final ObjectMapper json;
@@ -109,7 +147,7 @@ final class QualityReportBundle {
         out.line("# " + out.m("pqa.report.title"));
         out.blank();
         out.table(List.of(out.m("pqa.report.meta.item"), out.m("pqa.report.meta.value")), List.of(
-                List.of(out.m("pqa.report.meta.scope"), code(header.scope())),
+                List.of(out.m("pqa.report.meta.scope"), out.word(SCOPE, header.scope())),
                 List.of(out.m("pqa.report.meta.prompt"), code(header.prompt())),
                 List.of(out.m("pqa.report.meta.period"), out.m("pqa.report.meta.periodValue", header.from(),
                         header.to())),
@@ -118,8 +156,9 @@ final class QualityReportBundle {
                 List.of(out.m("pqa.report.meta.generatedAt"), header.generatedAt()),
                 List.of(out.m("pqa.report.meta.exportedBy"), cell(header.exportedBy())),
                 List.of(out.m("pqa.report.meta.format"), code(report.format())),
-                List.of(out.m("pqa.report.meta.gate"), out.m("pqa.report.meta.gateValue", header.gate().mode(),
-                        percent(header.gate().modelLessLimit()), String.valueOf(header.gate().significance()),
+                List.of(out.m("pqa.report.meta.gate"), out.m("pqa.report.meta.gateValue",
+                        out.word(GATE_MODE, header.gate().mode()), percent(header.gate().modelLessLimit()),
+                        String.valueOf(header.gate().significance()),
                         String.valueOf(header.gate().minimumStopRoots()),
                         String.valueOf(header.gate().minimumAllowRoots()))),
                 List.of(out.m("pqa.report.meta.modelSetting"), header.modelSetting() != null
@@ -150,14 +189,14 @@ final class QualityReportBundle {
         out.line(out.m("pqa.report.accuracy.answers"));
         out.blank();
         out.line("- " + out.m("pqa.report.accuracy.version") + ": " + (accuracy.version() != null
-                ? code(accuracy.version()) + (accuracy.versionSource() != null ? " (" + code(accuracy.versionSource())
-                + ")" : "") : out.m("pqa.report.none")));
+                ? code(accuracy.version()) + (accuracy.versionSource() != null ? " (" + out.word(VERSION_SOURCE,
+                accuracy.versionSource()) + ")" : "") : out.m("pqa.report.none")));
         out.line("- " + out.m("pqa.report.accuracy.state") + ": " + out.m("pqa.report.state." + accuracy.state())
                 + (accuracy.measuring() ? " / " + out.m("pqa.report.accuracy.measuring") : ""));
         if (accuracy.versionInfo() != null) {
             QualityReport.VersionInfo info = accuracy.versionInfo();
-            out.line("- " + out.m("pqa.report.accuracy.versionInfo", code(info.provider()), code(info.origin()),
-                    cell(info.createdBy()), info.createdAt(), code(info.contentHash())));
+            out.line("- " + out.m("pqa.report.accuracy.versionInfo", out.word(PROVIDER, info.provider()),
+                    out.word(VERSION_ORIGIN, info.origin()), cell(info.createdBy()), info.createdAt(), code(info.contentHash())));
         }
         if (accuracy.missing() != null) {
             out.line("- " + none(out, accuracy.missing()));
@@ -165,7 +204,8 @@ final class QualityReportBundle {
         QualityReport.Declared declared = accuracy.declared();
         if (declared != null) {
             out.line("- " + out.m("pqa.report.accuracy.measurement", String.valueOf(declared.measureId()),
-                    code(declared.caseSetVersion()), String.valueOf(declared.repeats()), code(declared.modelSetting()),
+                    code(declared.caseSetVersion()), String.valueOf(declared.repeats()),
+                    modelSetting(out, declared.modelSetting()),
                     Objects.toString(declared.finishedAt(), "-")));
             out.line("- " + (declared.fresh() ? out.m("pqa.report.accuracy.fresh")
                     : out.m("pqa.report.accuracy.stale", cell(changed(declared.changedSettings())))));
@@ -273,8 +313,8 @@ final class QualityReportBundle {
             List<List<String>> rows = new ArrayList<>();
             for (QualityReport.MeasurementRow row : accuracy.measurements()) {
                 rows.add(List.of(String.valueOf(row.id()), code(row.version()), code(row.caseSetVersion()),
-                        String.valueOf(row.repeats()), code(row.status()), code(Objects.toString(row.startReason(),
-                                "-")), cell(row.createdBy()), Objects.toString(row.finishedAt(), "-"),
+                        String.valueOf(row.repeats()), out.word(RUN_STATUS, row.status()), out.word(START_REASON,
+                                row.startReason()), cell(row.createdBy()), Objects.toString(row.finishedAt(), "-"),
                         String.valueOf(row.answered()),
                         row.firstAnswer() != null ? rate(out, row.firstAnswer().rates().get("MISS")) : "-",
                         row.firstAnswer() != null ? rate(out, row.firstAnswer().rates().get("FALSE_STOP")) : "-",
@@ -319,7 +359,8 @@ final class QualityReportBundle {
                     set.reasons().stream().map(reason -> out.m("pqa.report.caseSets.reason." + reason))
                             .collect(Collectors.joining(", ")),
                     set.stopRoots() + " / " + set.allowRoots(), String.valueOf(set.secondAnalysis()),
-                    counts(set.byOrigin()), counts(set.byGrade()), counts(set.byClass()), counts(set.byKind())));
+                    counts(out, CASE_ORIGIN, set.byOrigin()), counts(out, CASE_GRADE, set.byGrade()),
+                    counts(out, CASE_CLASS, set.byClass()), counts(out, CASE_KIND, set.byKind())));
         }
         out.table(List.of(out.m("pqa.report.column.version"), out.m("pqa.report.column.name"),
                 out.m("pqa.report.column.cases"), out.m("pqa.report.column.readable"),
@@ -390,7 +431,7 @@ final class QualityReportBundle {
         out.line(remeasure != null ? out.m("pqa.report.monitoring.remeasureValue",
                 out.m("pqa.report.remeasure." + remeasure.verdict()), String.valueOf(remeasure.measureId()),
                 Objects.toString(remeasure.comparedMeasureId(), "-"), remeasure.comparedAt(),
-                code(Objects.toString(remeasure.startReason(), "-"))) : out.m("pqa.report.monitoring.noRemeasure"));
+                out.word(START_REASON, remeasure.startReason())) : out.m("pqa.report.monitoring.noRemeasure"));
         out.line(monitoring.nextScheduled() != null ? out.m("pqa.report.monitoring.next", monitoring.nextScheduled())
                 : out.m("pqa.report.monitoring.scheduleOff"));
         out.blank();
@@ -445,8 +486,8 @@ final class QualityReportBundle {
         List<List<String>> kinds = new ArrayList<>();
         for (QualityReport.KindSummary kind : reversals.kinds()) {
             kinds.add(List.of(out.m("zt.console.ui.decisions.outcome." + kind.kind()),
-                    String.valueOf(kind.decisions()), counts(kind.byAction()), counts(kind.byVersion()),
-                    kind.byReason().isEmpty() ? "-" : counts(kind.byReason())));
+                    String.valueOf(kind.decisions()), counts(out, ACTION, kind.byAction()),
+                    counts(out, null, kind.byVersion()), counts(out, EVALUATION_REASON, kind.byReason())));
         }
         out.table(List.of(out.m("pqa.report.column.kind"), out.m("pqa.report.column.decisions"),
                 out.m("pqa.report.column.byAction"), out.m("pqa.report.column.byVersion"),
@@ -464,9 +505,9 @@ final class QualityReportBundle {
             rows.add(List.of(entry.occurredAt(), out.m("zt.console.ui.decisions.outcome." + entry.kind()),
                     code(Objects.toString(entry.observationId(), "-")),
                     entry.recordFound() ? Objects.toString(entry.decidedAt(), "-") : out.m("pqa.report.reversals.noRecord"),
-                    code(Objects.toString(entry.action(), "-")) + " / " + code(Objects.toString(entry.proposedAction(),
-                            "-")), code(Objects.toString(entry.version(), "-")),
-                    code(Objects.toString(entry.evaluationReason(), "-")), cell(Objects.toString(entry.reviewer(), "-")),
+                    out.word(ACTION, entry.action()) + " / " + out.word(ACTION, entry.proposedAction()),
+                    code(Objects.toString(entry.version(), "-")),
+                    out.word(EVALUATION_REASON, entry.evaluationReason()), cell(Objects.toString(entry.reviewer(), "-")),
                     code(Objects.toString(entry.subject(), "-")), entry.noted() ? out.m("pqa.report.reversals.noted")
                             : "-"));
         }
@@ -491,12 +532,13 @@ final class QualityReportBundle {
             out.line(out.m("pqa.report.history.noAudit"));
         }
         else {
-            out.line(out.m("pqa.report.history.byAction", counts(history.auditByAction())));
+            out.line(out.m("pqa.report.history.byAction", counts(out, AUDIT_ACTION,
+                    history.auditByAction())));
             out.blank();
             out.table(List.of(out.m("pqa.report.column.at"), out.m("pqa.report.column.by"),
                     out.m("pqa.report.column.action"), out.m("pqa.report.column.resource"),
                     out.m("pqa.report.column.reason")), history.audit().stream().map(entry -> List.of(entry.at(),
-                    cell(entry.actor()), code(entry.action()), code(entry.resource()),
+                    cell(entry.actor()), out.word(AUDIT_ACTION, entry.action()), code(entry.resource()),
                     cell(Objects.toString(entry.reason(), "-")))).toList());
             if (history.auditLeftOut() > 0) {
                 out.blank();
@@ -517,10 +559,11 @@ final class QualityReportBundle {
                     out.m("pqa.report.column.gate"), out.m("pqa.report.column.by"),
                     out.m("pqa.report.column.channel"), out.m("pqa.report.column.rationale")),
                     history.transitions().stream().map(entry -> List.of(entry.at(), code(entry.version()),
-                            code(entry.fromStatus()) + " -> " + code(entry.toStatus()), code(entry.workflowState()),
-                            code(entry.gateState()) + (entry.overridden() ? " (" + out.m("pqa.report.history.overridden")
-                                    + ")" : ""), cell(entry.actor()), code(entry.channel()),
-                            cell(entry.rationale()))).toList());
+                            release(out, entry.fromStatus()) + " -> " + release(out, entry.toStatus()),
+                            out.word(WORKFLOW_STATE, entry.workflowState()), entry.overridden()
+                                    ? out.m("pqa.report.history.overridden") : out.word(GATE_STATE, entry.gateState()),
+                            cell(entry.actor()), out.word(CHANNEL, entry.channel()),
+                            rationale(out, entry))).toList());
             if (history.transitionsLeftOut() > 0) {
                 out.blank();
                 out.line(out.m("pqa.report.leftOut", String.valueOf(history.transitionsLeftOut())));
@@ -538,7 +581,8 @@ final class QualityReportBundle {
                     out.m("pqa.report.column.status"), out.m("pqa.report.column.approved"),
                     out.m("pqa.report.column.reason")), history.rollbacks().stream().map(entry -> List.of(entry.at(),
                     code(entry.fromVersion()) + " -> " + code(entry.toVersion()),
-                    cell(Objects.toString(entry.actor(), "-")), entry.emergency() ? "O" : "", code(entry.status()),
+                    cell(Objects.toString(entry.actor(), "-")), entry.emergency() ? "O" : "",
+                    out.word(ROLLBACK_STATUS, entry.status()),
                     entry.approvedBy() != null ? cell(entry.approvedBy()) + " / " + Objects.toString(entry.approvedAt(),
                             "-") : "-", cell(Objects.toString(entry.reason(), "-")))).toList());
             if (history.rollbacksLeftOut() > 0) {
@@ -637,12 +681,54 @@ final class QualityReportBundle {
                 .collect(Collectors.joining("; "));
     }
 
-    private static String counts(Map<String, Integer> counts) {
+    /** How many of each: a code by its word in the group, a name (no group) as it is. */
+    private static String counts(Text out, @Nullable String group, Map<String, Integer> counts) {
         if (counts.isEmpty()) {
             return "-";
         }
-        return cell(counts.entrySet().stream().map(entry -> entry.getKey() + " " + entry.getValue())
-                .collect(Collectors.joining(", ")));
+        return counts.entrySet().stream().map(entry -> (UNKNOWN.equals(entry.getKey()) ? out.m("pqa.report.unknown")
+                        : NO_RECORD.equals(entry.getKey()) ? out.m("pqa.report.reversals.noRecord")
+                        : group == null ? cell(entry.getKey()) : out.word(group, entry.getKey())) + " " + entry.getValue())
+                .collect(Collectors.joining(", "));
+    }
+
+    /** The state of a version in a transition, a status stored in an earlier vocabulary by the state it means. */
+    private static String release(Text out, @Nullable String stored) {
+        return out.word(RELEASE_STATE, PromptBundleState.fromStoredValue(stored).map(Enum::name).orElse(stored));
+    }
+
+    /**
+     * Why a version changed its state. What the release gate writes itself reads in the words of the report (the version
+     * that replaced it, the conditions an override passed over); a person's reason stays as it was written. A change
+     * without a reason keeps the state it led to in its place, which the report does not repeat.
+     */
+    static String rationale(Text out, QualityReport.Transition entry) {
+        String text = entry.rationale();
+        if (text == null || text.equals(entry.toStatus())) {
+            return "-";
+        }
+        Matcher superseded = SUPERSEDED_BY.matcher(text);
+        if (superseded.matches()) {
+            return out.m("pqa.report.history.supersededBy", code(superseded.group(1)));
+        }
+        Matcher override = OVERRIDE_RATIONALE.matcher(text);
+        if (override.matches()) {
+            return out.m("pqa.report.history.overrideRationale", out.word("pqa.report.state.", override.group(1)),
+                    Arrays.stream(override.group(2).split(", ")).map(condition -> out.word("pqa.report.condition.",
+                            condition)).collect(Collectors.joining(", ")), cell(override.group(3)));
+        }
+        return cell(text);
+    }
+
+    /** The models a measurement was answered by, with the hash of its settings; a setting of another form as it is. */
+    private static String modelSetting(Text out, @Nullable String fingerprint) {
+        String hash = QualityModelSetting.settingsHash(fingerprint);
+        if (hash == null) {
+            return code(fingerprint);
+        }
+        String models = QualityModelSetting.models(fingerprint);
+        return out.m("pqa.report.modelSetting", models != null ? cell(models) : out.m("pqa.measure.modelUnknown"),
+                code(hash));
     }
 
     private static String codes(List<String> keys) {
@@ -696,6 +782,19 @@ final class QualityReportBundle {
         /** The text of the key in the language; a key the bundles lack stops the report. */
         String m(String key, Object... arguments) {
             return messages.getMessage(key, arguments.length == 0 ? null : arguments, locale);
+        }
+
+        /**
+         * The word of a stored code: the text of the group's key that ends with it. A code no bundle words, one another
+         * installation wrote, stays the code it is; nothing stored is a dash.
+         */
+        String word(String group, @Nullable String code) {
+            if (code == null || code.isBlank()) {
+                return "-";
+            }
+            String word = messages.getMessage(group + code, null, "", locale);
+            return word == null || word.isBlank() || word.equals(group + code) ? QualityReportBundle.code(code)
+                    : cell(word);
         }
 
         void line(String line) {

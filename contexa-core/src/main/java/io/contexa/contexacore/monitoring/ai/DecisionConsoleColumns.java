@@ -84,10 +84,38 @@ public final class DecisionConsoleColumns {
                 + "' AND COALESCE(" + alias + ".decision_source, '') <> '" + SOURCE_MODEL_LESS + "'))";
     }
 
-    /** The rows of the alias that asked about a request again after a failure and got no answer of the model either. */
+    /**
+     * The rows of the alias that asked about a request again after a failure and got no answer of the model either:
+     * the asking failed as the first one did, or it timed out or was rejected and no later try of it ended. The
+     * request keeps the action it had, so it is not one without a decision.
+     */
     public static String askedAgainInVain(String alias) {
-        return "(" + alias + ".attempt_kind = '" + ATTEMPT_AGAIN + "' AND " + alias + ".decision_source = '"
-                + SOURCE_MODEL_LESS + "')";
+        return "((" + alias + ".attempt_kind = '" + ATTEMPT_AGAIN + "' AND " + alias + ".decision_source = '"
+                + SOURCE_MODEL_LESS + "') OR (" + unfinished(alias) + " AND " + alias
+                + ".original_event_id IS NOT NULL AND " + decidedFirst(alias)
+                + " AND NOT EXISTS (SELECT 1 FROM ctxa_ai_security_decision_observation again WHERE again.event_id = "
+                + alias + ".event_id AND again.attempt_kind = '" + ATTEMPT_AGAIN + "')))";
+    }
+
+    /**
+     * The rows of the alias whose request got no decision at all, a technical failure: a try that timed out or was
+     * rejected, of a request no first analysis decided. A question asked again has an event of its own
+     * ({@code original_event_id} names the first one), so the decision is looked for under the first event.
+     */
+    public static String noDecisionRows(String alias) {
+        return "(" + unfinished(alias) + " AND NOT " + decidedFirst(alias) + ")";
+    }
+
+    /** The tries of the alias that ended without an action. */
+    private static String unfinished(String alias) {
+        return alias + ".attempt_kind IN ('" + ATTEMPT_TIMEOUT + "', '" + ATTEMPT_REJECTED + "')";
+    }
+
+    /** Whether the first analysis of the request a row of the alias belongs to reached an action. */
+    private static String decidedFirst(String alias) {
+        return "EXISTS (SELECT 1 FROM ctxa_ai_security_decision_observation decided WHERE decided.event_id = COALESCE("
+                + alias + ".original_event_id, " + alias + ".event_id) AND decided.attempt_kind = '" + ATTEMPT_FIRST
+                + "' AND decided.final_action IN ('ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK'))";
     }
 
     public static final String TIMING_BEFORE_RESPONSE = "BEFORE_RESPONSE";

@@ -26,6 +26,7 @@ import static io.contexa.contexacore.autonomous.context.support.IdentityTokenNor
 import io.contexa.contexacore.autonomous.context.collector.ProtectableWorkProfileCollector;
 import io.contexa.contexacore.autonomous.context.collector.RoleScopeCollector;
 import io.contexa.contexacore.autonomous.context.collector.SessionNarrativeCollector;
+import io.contexa.contexacore.autonomous.context.decision.LearningPromotionPolicy;
 import io.contexa.contexacore.autonomous.context.enricher.AuthenticationContextProvider;
 import io.contexa.contexacore.autonomous.context.enricher.AuthorizationSnapshotProvider;
 import io.contexa.contexacore.autonomous.context.enricher.ContextEnricher;
@@ -304,8 +305,9 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
 
         CanonicalSecurityContext.Session session = resolveSession(event, metadata);
         Map<String, Object> attributes = new LinkedHashMap<>(metadata);
-        // The second analysis resolves the context again, with the first one's prompt on the event.
+        // The second analysis resolves the context again, with the first one's prompt and the context it decided on.
         attributes.keySet().removeAll(PromptRuntimeTelemetrySupport.analysisOnlyKeys());
+        attributes.remove(LearningPromotionPolicy.DECIDED_CONTEXT);
         applyCanonicalAliasDiagnostics(event, metadata, attributes);
 
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()

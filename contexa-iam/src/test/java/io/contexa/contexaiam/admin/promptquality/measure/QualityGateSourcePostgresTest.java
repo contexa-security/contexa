@@ -316,8 +316,8 @@ class QualityGateSourcePostgresTest {
         assertThat(details.modelsNow()).isEqualTo("model-a");
         assertThat(details.measuring()).isNull();
         assertThat(details.caseNames()).isEmpty();
-        assertThat(MeasuredQualityGateSource.models("settings=abc;models=m1,m2")).isEqualTo("m1, m2");
-        assertThat(MeasuredQualityGateSource.models("settings=abc;models=unknown")).isNull();
+        assertThat(QualityModelSetting.models("settings=abc;models=m1,m2")).isEqualTo("m1, m2");
+        assertThat(QualityModelSetting.models("settings=abc;models=unknown")).isNull();
         // Without a runner of measurements there is nothing to name.
         assertThat(new MeasuredQualityGateSource(() -> jdbc, versions, cases, () -> null, null)
                 .details(SCOPE, PROMPT, "v2.0", "v1.0", List.of())).isNull();

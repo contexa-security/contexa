@@ -17,6 +17,7 @@ package io.contexa.contexaiam.admin.web.zerotrust;
 
 import io.contexa.contexacore.autonomous.context.decision.DecisionFactsResolver;
 import org.springframework.context.MessageSource;
+import org.springframework.lang.Nullable;
 
 import java.time.DayOfWeek;
 import java.time.format.TextStyle;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * The words of a fact a reason cites, in the decision detail and its preview. The engine gives the model
@@ -35,7 +37,8 @@ import java.util.regex.Pattern;
  * kind of fact in plain words of the request's language: an action, a resource class, an operating system and a login
  * by their words, a code of the host (a business category, a record state, a ticket kind) by the word a message gives
  * it or else by its code in words. The notation the model reads is not changed. A part this reads no notation of keeps
- * its text with its engine words in words; a value the decision summary cut short ends with an ellipsis.
+ * its text with its engine words in words; a value the decision summary cut short ends with an ellipsis, and what the cut
+ * left of a part that no longer reads is left out.
  */
 final class ZeroTrustFactWords {
 
@@ -83,6 +86,20 @@ final class ZeroTrustFactWords {
             + "(?:, usual (.+?))?"
             + "(?: \\((explained by .+|unexplained|baseline not established"
             + "|unknown: no usual behaviour to compare with)\\))?$");
+    /**
+     * What a cut leaves behind a value that reads as something else: the start of how often it was seen, a count whose
+     * last number may go on, a half date, or a usual value that is not whole.
+     */
+    private static final Pattern CUT_BEHIND_VALUE = Pattern.compile("^(" + LABEL
+            + " .+?)(?: s(?:e(?:en?)?)?| seen [0-9]+(?: o(?:f(?: [0-9]+)?)?)?|,(?: u(?:s(?:u(?:al?)?)?)?)?"
+            + "|, (?:not in the window, )?last [0-9-]*(?: [A-Z][a-z]?)?"
+            + "|, usual (?!up to [0-9,]+ items per export \\(median [0-9,]+, [0-9]+ exports\\)"
+            + "|median [0-9]+, 95th percentile [0-9]+ ).*)$");
+    /** The parenthesis a cut left open at the end of a comparison: how far a date is, what explains it. */
+    private static final Pattern CUT_PARENTHESIS = Pattern.compile("^(" + LABEL + " .+?)(?: \\([^()]*)?[,;:]?$");
+    /** A comparison a cut ends inside its value: the last word, a number of items or the start of a day, kept in a group. */
+    private static final Pattern CUT_VALUE = Pattern.compile("^(?!.* seen )(?:(?:device|login method|action|class)"
+            + " (?:.*[ +])?([A-Za-z][A-Za-z_]*)|day ([A-Z][a-z]?)|size (?:[0-9,]+ )?([0-9,]+|i(?:t(?:em?)?)?))$");
     private static final Pattern COMPARED = Pattern.compile("^([0-9]+) of ([0-9]+) compared(?: -> (.+))?$");
     private static final String NOT_COMPARED = "not compared: ";
     private static final Pattern NOT_COMPARED_ITEM = Pattern.compile(LABEL + " \\(([^()]+)\\)");
@@ -145,6 +162,11 @@ final class ZeroTrustFactWords {
             "the host's own check marks no mismatch with this request", "not known: ");
     /** The parts of a record line that hold a list, its items joined by ", " as the line's parts are. */
     private static final List<String> RECORD_LISTS = List.of("pending ", "the host marks: ", "not known: ");
+    private static final String ITEM_COUNT_START = "the request's item count against its limit of ";
+    /** The parts of a record line the engine writes the same each time: one the summary cut is known by its start. */
+    private static final List<String> RECORD_PHRASES = Stream.concat(Stream.of("decision time not recorded", "break-glass",
+            "the host's own check marks no mismatch with this request", OUTSIDE_SESSION), HOST_MARKS.keySet().stream())
+            .toList();
 
     // ----- the cohort, the move, the session's client and the argument's origin
     private static final Pattern COHORT = Pattern.compile("^cohort (.+?): (.*)$");
@@ -170,6 +192,8 @@ final class ZeroTrustFactWords {
     private static final String NOT_KNOWN = "not known: ";
     /** The approval or ticket lines once their notes are back with them, apart from each other. */
     private static final String LINE_SEPARATOR = "\u0000";
+    /** Whether a record covers the request (v20 notation): the answer, or the start of the notes that say why not. */
+    private static final List<String> VERDICTS = List.of("covers this request", NOT_COVERS, UNDECIDED);
     private static final Pattern NOTE_STATE = Pattern.compile("^is ([A-Z][A-Z0-9_]*)$");
     private static final Pattern NOTE_DECIDED = Pattern.compile("^decided ([0-9]+ (?:min|h|days) (?:before|after)) this request$");
     private static final Pattern NOTE_OVER = Pattern.compile("^([0-9,]+) items over the limit of ([0-9,]+)$");
@@ -182,6 +206,10 @@ final class ZeroTrustFactWords {
             "has a purpose that does not cover this action (host)", "purpose", "covers another target (host)",
             "otherTarget", "asks for more items than it allows (host)", "overAsk",
             "is outside its validity (host)", "outsideHost", "named by the requester does not exist", "claimFalse");
+    /** How each note of a record check starts, beside one that starts with its number of items. */
+    private static final List<String> NOTE_STARTS = Stream.concat(Stream.of("is ", "decided ", "cumulative ", "valid ",
+            ITEM_COUNT_START, OUTSIDE_SESSION), NOTES.keySet().stream()).toList();
+    private static final Pattern NOTE_OVER_START = Pattern.compile("^[0-9,]+(?: i.*)?$");
     private static final Pattern APPROVAL_COVER = Pattern.compile("^approval (\\S+)(?: (.+?))?(?: up to ([0-9,]+)"
             + "(?:, requested ([0-9,]+))?(?: with ([0-9,]+) already exported)?)?(?:(, decided before the request)"
             + "|(, valid at the request time)?, decision time not recorded \\(a decision after the request is not ruled"
@@ -278,14 +306,16 @@ final class ZeroTrustFactWords {
         for (int i = 0; i < pieces.length; i++) {
             String piece = pieces[i].trim();
             if (!piece.isEmpty()) {
-                words.add(cut && i == pieces.length - 1 ? shortened(piece, part) : read(part, piece));
+                words.add(cut && i == pieces.length - 1 ? shortened(piece, part, words.isEmpty()) : read(part, piece));
+            } else if (cut && i == pieces.length - 1) {
+                words.add(CUT.trim());
             }
         }
         return String.join(SEPARATOR, words);
     }
 
     private String whole(String value, boolean cut, Function<String, String> reading) {
-        return cut ? shortened(value.trim(), reading) : read(reading, value.trim());
+        return cut ? shortened(value.trim(), reading, true) : read(reading, value.trim());
     }
 
     /** A part this reads in words, else its text with its engine words in words. */
@@ -294,21 +324,31 @@ final class ZeroTrustFactWords {
         return words != null ? words : codes(part);
     }
 
-    /** A part the summary cut: its words up to the last word it still reads, then an ellipsis. */
-    private String shortened(String part, Function<String, String> reading) {
-        String rest = part;
+    /**
+     * A part the summary cut: its words up to the last word it still reads, then an ellipsis. What reads no more is left
+     * out behind other parts, and keeps its text when it is all there is.
+     */
+    private String shortened(String part, Function<String, String> reading, boolean alone) {
+        String rest = CUT_BEHIND_VALUE.matcher(CUT_PARENTHESIS.matcher(part).replaceFirst("$1")).replaceFirst("$1");
         while (!rest.isEmpty()) {
             String words = reading.apply(rest);
-            if (words != null) {
+            boolean half = words != null && endsInHalfAWord(rest, words);
+            if (words != null && !half) {
                 return words + CUT;
             }
-            int space = rest.lastIndexOf(' ');
-            if (space <= 0) {
+            int end = Math.max(rest.lastIndexOf(' '), half ? rest.lastIndexOf('+') : -1);
+            if (end <= 0) {
                 break;
             }
-            rest = rest.substring(0, space).replaceAll("[,;:(]+$", "").trim();
+            rest = rest.substring(0, end).replaceAll("[,;:(]+$", "").trim();
         }
-        return codes(part) + CUT;
+        return alone ? codes(part) + CUT : CUT.trim();
+    }
+
+    /** Whether the last word of a value the summary cut is still there as the engine wrote it: it read as no word. */
+    private static boolean endsInHalfAWord(String part, String words) {
+        Matcher cut = CUT_VALUE.matcher(part);
+        return cut.matches() && Stream.of(1, 2, 3).map(cut::group).anyMatch(last -> last != null && words.contains(last));
     }
 
     // ----- the role scope
@@ -358,7 +398,7 @@ final class ZeroTrustFactWords {
         }
         List<String> different = new ArrayList<>();
         if (head.group(3) != null) {
-            different.add(headCut ? shortened(head.group(3), this::deviation) : read(this::deviation, head.group(3)));
+            different.add(headCut ? shortened(head.group(3), this::deviation, false) : read(this::deviation, head.group(3)));
         }
         List<String> others = new ArrayList<>();
         for (int i = 1; i < pieces.length; i++) {
@@ -368,9 +408,9 @@ final class ZeroTrustFactWords {
                 continue;
             }
             if (piece.startsWith(NOT_COMPARED) || piece.startsWith("closest ")) {
-                others.add(last ? shortened(piece, this::comparisonPart) : read(this::comparisonPart, piece));
+                others.add(last ? shortened(piece, this::comparisonPart, false) : read(this::comparisonPart, piece));
             } else {
-                different.add(last ? shortened(piece, this::deviation) : read(this::deviation, piece));
+                different.add(last ? shortened(piece, this::deviation, false) : read(this::deviation, piece));
             }
         }
         String text = message(F + "deviations.head", pieces[0], head.group(1), head.group(2));
@@ -379,7 +419,8 @@ final class ZeroTrustFactWords {
         }
         List<String> all = new ArrayList<>(List.of(text));
         all.addAll(others);
-        return String.join(SEPARATOR, all) + (headCut && head.group(3) == null ? CUT : "");
+        boolean cutBetween = cut && pieces[pieces.length - 1].isBlank();
+        return String.join(SEPARATOR, all) + (headCut && head.group(3) == null || cutBetween ? CUT : "");
     }
 
     /** A part of the comparison beside the differences: what was not compared, and the closest past record. */
@@ -593,7 +634,8 @@ final class ZeroTrustFactWords {
         List<String> words = new ArrayList<>();
         for (int i = 0; i < pieces.size(); i++) {
             String piece = pieces.get(i).trim();
-            words.add(cut && i == pieces.size() - 1 ? shortened(piece, this::policy) : read(this::policy, piece));
+            words.add(cut && i == pieces.size() - 1 ? shortened(piece, this::policy, words.isEmpty())
+                    : read(this::policy, piece));
         }
         return String.join(SEPARATOR, words);
     }
@@ -930,11 +972,13 @@ final class ZeroTrustFactWords {
         if ("covers this request".equals(verdict)) {
             return message(F + "record.covers", verdict);
         }
-        if (verdict.startsWith(NOT_COVERS)) {
-            return message(F + "record.notCovers", verdict, notes(verdict.substring(NOT_COVERS.length())));
+        // The summary may have cut the first note off: the answer reads without one.
+        String given = verdict + " ";
+        if (given.startsWith(NOT_COVERS)) {
+            return message(F + "record.notCovers", verdict, notes(given.substring(NOT_COVERS.length()).trim()));
         }
-        if (verdict.startsWith(UNDECIDED)) {
-            return message(F + "record.undecided", verdict, notes(verdict.substring(UNDECIDED.length())));
+        if (given.startsWith(UNDECIDED)) {
+            return message(F + "record.undecided", verdict, notes(given.substring(UNDECIDED.length()).trim()));
         }
         return codes(verdict);
     }
@@ -945,16 +989,82 @@ final class ZeroTrustFactWords {
      */
     private String records(String value, boolean cut, boolean ticket) {
         List<String> lines = new ArrayList<>();
-        for (String piece : value.split(PART_SEPARATOR, -1)) {
+        String[] pieces = value.split(PART_SEPARATOR, -1);
+        for (int i = 0; i < pieces.length; i++) {
+            String piece = pieces[i];
             String previous = lines.isEmpty() ? null : lines.get(lines.size() - 1);
-            if (previous != null && (previous.contains(DASH + NOT_COVERS) || previous.contains(DASH + UNDECIDED))
-                    && note(piece.trim()) != null) {
+            boolean noted = previous != null
+                    && (previous.contains(DASH + NOT_COVERS) || previous.contains(DASH + UNDECIDED));
+            if (noted && note(piece.trim()) != null) {
                 lines.set(lines.size() - 1, previous + PART_SEPARATOR + piece);
-            } else {
+            } else if (!(noted && cut && i == pieces.length - 1 && startsNote(piece.trim()))) {
                 lines.add(piece);
             }
         }
+        if (cut) {
+            lines.set(lines.size() - 1, wholeParts(lines.get(lines.size() - 1)));
+        }
         return parts(String.join(LINE_SEPARATOR, lines), LINE_SEPARATOR, cut, line -> record(line, ticket));
+    }
+
+    /** Whether a piece the summary cut is what is left of a note of a record check, not of another record. */
+    private static boolean startsNote(String piece) {
+        return !piece.isEmpty() && (NOTE_OVER_START.matcher(piece).matches()
+                || NOTE_STARTS.stream().anyMatch(start -> start.startsWith(piece) || piece.startsWith(start)));
+    }
+
+    /**
+     * A record line the summary cut, up to its last whole part. A phrase the engine writes the same each time is known by
+     * its start when no other starts so; the rest of a part that ends elsewhere (a limit, a time, a list) would read as
+     * another value, so it is left out. Words of the host's own record stay as far as they were kept.
+     */
+    private String wholeParts(String line) {
+        int dash = line.indexOf(DASH);
+        if (dash >= 0) {
+            String verdict = line.substring(dash + DASH.length());
+            for (String notes : List.of(NOT_COVERS, UNDECIDED)) {
+                if (verdict.startsWith(notes)) {
+                    int last = Math.max(verdict.lastIndexOf(PART_SEPARATOR) + PART_SEPARATOR.length(), notes.length());
+                    return note(verdict.substring(last).trim()) != null ? line
+                            : line.substring(0, dash + DASH.length() + Math.max(notes.length(), last - 2));
+                }
+            }
+            String known = onlyOne(VERDICTS, verdict);
+            return known != null ? line.substring(0, dash) + DASH + known : line.substring(0, dash);
+        }
+        int comma = line.lastIndexOf(", ");
+        if (comma < 0) {
+            return line;
+        }
+        String before = line.substring(0, comma);
+        String part = line.substring(comma + 2).trim();
+        if (UP_TO.matcher(part).matches() || USED.matcher(part).matches() || ITEM_COUNT.matcher(part).matches()) {
+            return line;
+        }
+        String list = part.startsWith("the host marks: ") ? "the host marks: "
+                : part.startsWith("not known: ") ? "not known: " : "";
+        String item = part.substring(list.length());
+        String known = onlyOne(RECORD_PHRASES, item);
+        if (known != null) {
+            return before + ", " + list + known;
+        }
+        if (part.startsWith("valid ") || part.startsWith("decided ")) {
+            // The times stand before the parenthesis that tells how far they are from the request.
+            int distance = part.indexOf(" (");
+            return distance < 0 ? before : part.endsWith(")") ? line : before + ", " + part.substring(0, distance);
+        }
+        boolean cutCode = CODE.matcher(part).matches()
+                && messages.getMessage(STATUS_WORD + part, null, "", locale).isBlank();
+        boolean engine = cutCode || !list.isEmpty() && !ITEM_COUNT.matcher(item).matches()
+                || Stream.of(RECORD_PARTS, RECORD_PHRASES, List.of(ITEM_COUNT_START)).flatMap(List::stream)
+                .anyMatch(start -> start.startsWith(part) || part.startsWith(start));
+        return engine ? before : line;
+    }
+
+    /** The one text of the list that starts so; null when none or more than one does. */
+    private static @Nullable String onlyOne(List<String> texts, String start) {
+        List<String> found = texts.stream().filter(text -> !start.isBlank() && text.startsWith(start)).toList();
+        return found.size() == 1 ? found.get(0) : null;
     }
 
     private String assignment(String part) {

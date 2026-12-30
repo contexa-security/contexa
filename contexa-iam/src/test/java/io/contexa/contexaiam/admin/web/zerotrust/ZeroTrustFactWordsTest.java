@@ -21,9 +21,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.MessageSource;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -299,6 +302,52 @@ class ZeroTrustFactWordsTest {
             assertThat(english.words(name, value)).as(key).doesNotContainPattern(ENGINE_WORDS)
                     .doesNotContainPattern(CODE);
         });
+    }
+
+    /**
+     * The summary keeps 300 characters of a fact, so its cut falls anywhere in a record or a comparison: wherever it
+     * falls, only the host's own words are left in English, and no half of an engine's word or of a number is read.
+     */
+    @Test
+    @DisplayName("Wherever the summary cuts a fact, no part of the engine's English is left")
+    void whereverTheSummaryCutsAFactNoPartOfTheEnginesEnglishIsLeft() {
+        Map<String, String> facts = Map.of(
+                DecisionFactsResolver.APPROVAL, "AP-107 by lead, APPROVED, %s, HX-200, up to 20 items, used 0 in this session"
+                        + " before this request, valid 12-27 17:50..01-26 17:50 (from 2 min before to 29 days after this"
+                        + " request), decided 12-27 17:50 (2 min before this request), the host marks: it is for another"
+                        + " target, its state is not an approved or active one, not known: the items exported under it"
+                        + " outside this session (the host does not report them)",
+                DecisionFactsResolver.TICKET, "INC-7 CHANGE by lead, OPEN, %s, HX-200, decision time not recorded, the host's"
+                        + " own check marks no mismatch with this request, not known: the items exported under it outside"
+                        + " this session (the host does not report them)",
+                DecisionFactsResolver.SAME_AS_BASELINE, "target %s seen 1 of 19; device Chrome/140 on WINDOWS seen 3 of 15 on 3"
+                        + " of 7 days, first 12-27 Sun (19 min before this request), last 12-27 Sun (0 min before this"
+                        + " request); login method PASSWORD+ONE_TIME_CODE (holds the usual PASSWORD) seen 2 of 19; size 40"
+                        + " items, usual up to 29 items per export (median 17, 5 exports); rate 4 requests in the last 60"
+                        + " min of this session, usual median 1, 95th percentile 35 in the 60 min up to a request",
+                DecisionFactsResolver.DEVIATIONS_FROM_BASELINE, "4 of 7 compared -> target %s seen 0 of 19 on 0 of 7 days,"
+                        + " first time (unexplained); network 10.40.12.0/24 seen 0 of 15 on 0 of 7 days, not in the window,"
+                        + " last 08-21 Fri (40 days before this request); action EXPORT seen 0 of 19 (baseline not"
+                        + " established); not compared: login method (the request does not state it), size (no export in the"
+                        + " window); closest of the past records read for this action matches 2 of 3 on time, login method"
+                        + " and browser");
+        List<String> left = new ArrayList<>();
+        facts.forEach((name, fact) -> {
+            for (int own = 1; own < ZeroTrustFactWords.KEPT_LENGTH - 60; own++) {
+                String whole = fact.formatted("x".repeat(own));
+                if (whole.length() <= ZeroTrustFactWords.KEPT_LENGTH) {
+                    continue;
+                }
+                String cut = whole.substring(0, ZeroTrustFactWords.KEPT_LENGTH);
+                String words = korean.words(name, cut);
+                // The counts are of 19 and 15: a number the cut halved would read as "of 1".
+                if (!words.endsWith("…") || words.contains("(1번 중") || Pattern.compile("[A-Za-z]").matcher(
+                        words.replaceAll("AP-107|INC-7|HX-200|lead|x+|Chrome|Windows|change", "")).find()) {
+                    left.add(cut.substring(cut.length() - 60) + " -> " + words);
+                }
+            }
+        });
+        assertThat(left).isEmpty();
     }
 
     /** A name the host writes as a code reads in words set apart as a name; an id of its own stays as written. */

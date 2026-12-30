@@ -16,6 +16,8 @@
     const MEASURE = root && root.dataset.measureBase ? root.dataset.measureBase
         : '/contexa/admin/prompt-quality/measure';
     const KEPT = ['prompt', 'scope'];
+    /** What the page before did, said on the page it opened; as the policy center keeps what a load found. */
+    const CARRIED_NOTICE = 'contexa.promptQuality.notice';
     const ACTIONS = ['ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK'];
 
     function params() {
@@ -342,6 +344,30 @@
                 ...(lines || []).map(line => el('span', {class: 'zt-muted', text: line}))));
         box.replaceChildren(node);
         node.scrollIntoView({block: 'nearest'});
+    }
+
+    /** Opens an address and says there what was done here: a notice of this page would go with it. */
+    function noticeOn(address, title) {
+        try {
+            global.sessionStorage.setItem(CARRIED_NOTICE, title);
+        } catch (unavailable) {
+            // without the storage the address opens and only the text about what was done is missing
+        }
+        global.location.assign(address);
+    }
+
+    /** Says once what the page before this one did. */
+    function carriedNotice() {
+        let title = null;
+        try {
+            title = global.sessionStorage.getItem(CARRIED_NOTICE);
+            global.sessionStorage.removeItem(CARRIED_NOTICE);
+        } catch (unavailable) {
+            return;
+        }
+        if (title) {
+            notice('good', title, []);
+        }
     }
 
     function clearNotice() {
@@ -1005,7 +1031,7 @@
         API, PAGES, MEASURE, ACTIONS, params, page, measurePage, numberOf, api, get, send, word, promptName, stateText,
         stateChip, useLabel, actionName, origin, maker, partName, versionLabel, problemText, unregisteredText,
         blockerText, refusalText,
-        refusedLines, band, tabs, toolbar, button, notice, clearNotice, confirm, gatePlan, gateNode, gateConfirm,
+        refusedLines, band, tabs, toolbar, button, notice, noticeOn, carriedNotice, clearNotice, confirm, gatePlan, gateNode, gateConfirm,
         useVersion, fill, fold, actionBar, textBox, tokens, signed, paged
     };
 })(window);

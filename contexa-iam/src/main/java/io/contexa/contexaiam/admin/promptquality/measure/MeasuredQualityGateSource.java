@@ -81,8 +81,6 @@ public class MeasuredQualityGateSource implements QualityGateSource {
     /** A measurement Contexa shipped with the product was read. */
     public static final String SHIPPED = "SHIPPED_MEASUREMENT";
     /** Where a model setting names the models that answered, and how it names models it does not know. */
-    private static final String MODELS = "models=";
-    private static final String UNKNOWN_MODELS = "unknown";
     /** How many of the latest measurements of a version are looked at. */
     static final int RECENT = 50;
 
@@ -299,23 +297,9 @@ public class MeasuredQualityGateSource implements QualityGateSource {
                 : candidateSide.open() ? candidateSide : null;
         QualityProgress measuring = waiting != null ? new QualityProgress(waiting.version().name(),
                 waiting.waiting().answered(), waiting.waiting().plannedAnswers()) : null;
-        return new QualityDetails(setVersion, compared != null ? models(compared.shape.modelSetting()) : modelsNow,
-                stale != null ? models(stale.stale().get(0).shape.modelSetting()) : null, modelsNow, measuring,
+        return new QualityDetails(setVersion, compared != null ? QualityModelSetting.models(compared.shape.modelSetting()) : modelsNow,
+                stale != null ? QualityModelSetting.models(stale.stale().get(0).shape.modelSetting()) : null, modelsNow, measuring,
                 caseNames(set.orElse(null), caseKeys));
-    }
-
-    /** The models a model setting names (settings=<hash>;models=<names>); null when they are not known. */
-    static String models(String modelSetting) {
-        if (modelSetting == null) {
-            return null;
-        }
-        int at = modelSetting.indexOf(MODELS);
-        if (at < 0) {
-            return null;
-        }
-        int end = modelSetting.indexOf(';', at);
-        String models = modelSetting.substring(at + MODELS.length(), end < 0 ? modelSetting.length() : end).trim();
-        return models.isEmpty() || UNKNOWN_MODELS.equals(models) ? null : models.replace(",", ", ");
     }
 
     /** The names of the cases asked for, as the cases of the set the measurements are taken on have them. */
