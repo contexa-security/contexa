@@ -302,6 +302,31 @@ class V21RetryRecordTest {
                 .isNull();
     }
 
+    @Test
+    @DisplayName("An answer kept with a sentence its own prompt denies carries what is wrong with it, one the prompt bears out nothing")
+    void anAnswerKeptWithASentenceItsPromptDeniesCarriesWhatIsWrongWithIt() {
+        SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
+        JsonNode a3 = golden.cases().stream().filter(item -> "A3".equals(item.path("caseKey").asText())).findFirst()
+                .orElseThrow();
+        SecurityDecisionGoldenRender.RenderedCase rendered = golden.render(a3,
+                PromptBudgetProfile.CORTEX_L1_INTERACTIVE_STRICT, new TieredStrategyProperties());
+        String said = "The owner exports a project outside their work at night.";
+        PipelineExecutionContext denied = contextOf(rendered, "exec-reason-denied");
+        PipelineExecutionContext borneOut = contextOf(rendered, "exec-reason-borne-out");
+
+        String wrong = UNSUPPORTED_CODE.replace(said, "All values match the baseline.");
+        Object answer = new LLMExecutionStep(new AnsweringClient(wrong)).execute(requestOf(rendered), denied).block();
+        new LLMExecutionStep(new AnsweringClient(UNSUPPORTED_CODE)).execute(requestOf(rendered), borneOut).block();
+
+        assertThat(answer).as("the answer itself is not touched").isEqualTo(wrong);
+        SecurityDecisionReasonCheck check = denied.getMetadata(SecurityDecisionReasonCheck.METADATA_KEY,
+                SecurityDecisionReasonCheck.class);
+        assertThat(check.contradictions())
+                .contains("it says everything matches the baseline and some values deviate");
+        assertThat(check.citedFacts()).singleElement().asString().startsWith("[F1] ");
+        assertThat(borneOut.getMetadata(SecurityDecisionReasonCheck.METADATA_KEY, Object.class)).isNull();
+    }
+
     private static PipelineExecutionContext contextOf(SecurityDecisionGoldenRender.RenderedCase rendered, String id) {
         PipelineExecutionContext context = new PipelineExecutionContext(id);
         context.addStepResult(PipelineConfiguration.PipelineStep.PROMPT_GENERATION, new PromptGenerationResult(

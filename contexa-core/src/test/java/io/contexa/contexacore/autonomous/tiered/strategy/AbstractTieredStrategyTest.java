@@ -37,6 +37,7 @@ import io.contexa.contexacore.autonomous.saas.learning.cohort.CohortSeedRuntimeW
 import io.contexa.contexacore.autonomous.saas.PromptContextAuditForwardingService;
 import io.contexa.contexacore.autonomous.saas.SaasBaselineSeedService;
 import io.contexa.contexacore.autonomous.tiered.SecurityDecision;
+import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionReasonCheck;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionRequest;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionResponse;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
@@ -1580,6 +1581,32 @@ class AbstractTieredStrategyTest {
         assertThat(decision.getLlmDecisionPresent()).isTrue();
         assertThat(decision.getTechnicalFallbackApplied()).isFalse();
         assertThat(decision.getLlmReasoning()).isEqualTo("Raw model explanation.");
+    }
+
+    @Test
+    @DisplayName("A sentence the model's own prompt denies gives way to the facts it cited and stays beside them")
+    void aSentenceThePromptDeniesGivesWayToTheFactsItCited() {
+        SecurityDecision decision = SecurityDecision.builder()
+                .action(ZeroTrustAction.ALLOW)
+                .riskScore(0.1)
+                .reasoning("The approval covers the export.")
+                .build();
+        SecurityDecisionResponse response = new SecurityDecisionResponse();
+        response.setFieldProvenance(Map.of("reasoning", "MODEL"));
+        response.withMetadata("llmDecisionPresent", true);
+        SecurityDecisionReasonCheck check = new SecurityDecisionReasonCheck(
+                List.of("it rests on an approval that does not cover the request"),
+                List.of("[F3] Approval: APR-7; the host marks: ENDED"));
+        response.withMetadata(SecurityDecisionReasonCheck.METADATA_KEY, check);
+
+        strategy.applySecurityDecisionRuntimeTelemetryForTest(decision, response);
+
+        assertThat(decision.getReasoning()).isEqualTo(check.shownReason());
+        assertThat(decision.getLlmReasoning()).isEqualTo("The approval covers the export.");
+        assertThat(decision.getFieldProvenance()).containsEntry("reasoning", "PLATFORM_CANONICAL");
+        assertThat(decision.getAction()).as("the decision is the model's").isEqualTo(ZeroTrustAction.ALLOW);
+        assertThat(decision.getRiskScore()).isEqualTo(0.1);
+        assertThat(decision.getTechnicalFallbackApplied()).isFalse();
     }
 
     /**

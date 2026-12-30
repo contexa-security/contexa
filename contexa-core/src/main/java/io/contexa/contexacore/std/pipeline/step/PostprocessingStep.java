@@ -26,6 +26,7 @@ import io.contexa.contexacore.std.components.prompt.PromptRuntimeTelemetrySuppor
 import io.contexa.contexacore.std.pipeline.PipelineConfiguration;
 import io.contexa.contexacore.std.pipeline.PipelineExecutionContext;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionCitationCheck;
+import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionReasonCheck;
 import io.contexa.contexacore.std.pipeline.processor.DomainResponseProcessor;
 import io.contexa.contexacore.std.pipeline.processor.SecurityDecisionV1OutputInspector;
 import io.contexa.contexacore.std.pipeline.processor.SecurityDecisionV21OutputInspector;
@@ -199,12 +200,14 @@ public class PostprocessingStep implements PipelineStep {
                 }
             }
             // The explanations the answer that was kept weighed and what it still says wrongly; the
-            // decision rule it breaks, kept for a person's review; and
-            // what the response check found of the reason codes of the answer that was kept.
+            // decision rule it breaks, kept for a person's review;
+            // what the response check found of the reason codes of the answer that was kept; and
+            // what its own prompt denies of the sentence it gave as the reason.
             for (String key : List.of(SecurityDecisionV21OutputInspector.HYPOTHESES,
                     SecurityDecisionV21OutputInspector.UNRESOLVED_FINDINGS,
                     SecurityDecisionV1OutputInspector.V1_RULE_BREACH,
-                    SecurityDecisionCitationCheck.METADATA_KEY)) {
+                    SecurityDecisionCitationCheck.METADATA_KEY,
+                    SecurityDecisionReasonCheck.METADATA_KEY)) {
                 Object value = context.getMetadata(key, Object.class);
                 if (value != null) {
                     aiResponse.withMetadata(key, value);

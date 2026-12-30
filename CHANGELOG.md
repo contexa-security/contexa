@@ -8,6 +8,13 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ### Changed
 
+- **A reason the model's own input contradicts is no longer used as the reason.** Beside its decision a model writes a
+  sentence, and that sentence can be wrong while the decision and the facts it cites are right: "the approval covers the
+  export" beside an approval that has ended. No judgment reads it, but administrators do, in the console and in the audit
+  record. The sentence is now held against the lines of the prompt. When they contradict it, the reason names the facts the
+  model cited and what was wrong instead. The detail of a decision in the console still shows the model's own words, apart
+  and as the model's. The action, the risk score and the number of model calls do not change.
+  **Check:** a search or an alert that reads the text of a reason can meet this new text.
 - **The platform image can run on the Contexa model.** It now carries the OpenAI client that the server of the model speaks
   to, and the `contexa-app` service of `docker-compose.yml` is set up for the model and for `bge-m3` in Ollama. An image
   that is set up for Ollama alone starts as before.

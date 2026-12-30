@@ -26,6 +26,7 @@ import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionCitationC
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionContext;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContractV5;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
+import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionReasonCheck;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionResponse;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionResponseLite;
 import io.contexa.contexacore.std.components.prompt.PromptExecutionMetadata;
@@ -457,7 +458,7 @@ public class LLMExecutionStep implements PipelineStep {
                     Inspection initialCheck = initial.inspection();
                     if (!initialCheck.requiresRetry()) {
                         context.addMetadata(SecurityDecisionV21OutputInspector.HYPOTHESES, initial.hypotheses());
-                        keepFindings(context, initial);
+                        keepFindings(context, initial, v21Check.userPrompt());
                         return Mono.just(rawResponse);
                     }
                     if (initial.unsupportedCodesOnly()) {
@@ -466,7 +467,7 @@ public class LLMExecutionStep implements PipelineStep {
                         // BLOCK into an ALLOW), so the answer is kept and the codes are recorded as not supported.
                         context.addMetadata(SecurityDecisionV21OutputInspector.HYPOTHESES, initial.hypotheses());
                         // The codes the answer is kept with are counted on the decision record too.
-                        keepFindings(context, initial);
+                        keepFindings(context, initial, v21Check.userPrompt());
                         return Mono.just(rawResponse);
                     }
                     recordInitialSecurityDecisionFailure(context, initialCheck, rawResponse);
@@ -542,7 +543,7 @@ public class LLMExecutionStep implements PipelineStep {
                                             retryCheck.retryReason());
                                 }
                                 context.addMetadata(SecurityDecisionV21OutputInspector.HYPOTHESES, retry.hypotheses());
-                                keepFindings(context, retry);
+                                keepFindings(context, retry, v21Check.userPrompt());
                                 return retryResponse;
                             })
                             .doOnError(error -> {
@@ -556,12 +557,12 @@ public class LLMExecutionStep implements PipelineStep {
 
     /**
      * What the response check found of the answer that is kept goes with it, as its explanations do: what it still
-     * says wrongly, the decision rule it breaks, for a person's review, and what was found of its reason codes. It is
-     * kept of an answer accepted as it came, one kept with reason codes the lines do not support and one kept after its
+     * says wrongly, the decision rule it breaks, for a person's review, what was found of its reason codes, and what its
+     * own prompt denies of the sentence it gave as the reason. It is kept of an answer accepted as it came, one kept with reason codes the lines do not support and one kept after its
      * retry. An answer that is replaced keeps none.
      */
     private static void keepFindings(PipelineExecutionContext context,
-                                     SecurityDecisionV1OutputInspector.V1Inspection kept) {
+                                     SecurityDecisionV1OutputInspector.V1Inspection kept, String userPrompt) {
         String unresolved = kept.unresolved();
         if (unresolved != null) {
             context.addMetadata(SecurityDecisionV21OutputInspector.UNRESOLVED_FINDINGS, unresolved);
@@ -571,6 +572,10 @@ public class LLMExecutionStep implements PipelineStep {
         }
         if (kept.citationCheck() != null) {
             context.addMetadata(SecurityDecisionCitationCheck.METADATA_KEY, kept.citationCheck());
+        }
+        SecurityDecisionReasonCheck reasonCheck = SecurityDecisionReasonCheck.of(userPrompt, kept.inspection().response());
+        if (reasonCheck != null) {
+            context.addMetadata(SecurityDecisionReasonCheck.METADATA_KEY, reasonCheck);
         }
     }
 

@@ -64,6 +64,7 @@ import io.contexa.contexacore.autonomous.context.decision.DecisionFacts;
 import io.contexa.contexacore.autonomous.context.decision.MinimumActionRules;
 import io.contexa.contexacore.autonomous.telemetry.SecurityEventTelemetryContext;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionCitationCheck;
+import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionReasonCheck;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionContext;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContractV5;
 import io.contexa.contexacore.std.llm.gate.ModelCallTimer;
@@ -2578,6 +2579,12 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         decision.setLlmDecisionPresent(true);
         preserveModelReasoning(decision);
         decision.setTechnicalFallbackApplied(false);
+        // A sentence the model's own prompt denies is no reason to show: the facts it cited are. Its words stay beside it.
+        SecurityDecisionReasonCheck reasonCheck =
+                SecurityDecisionReasonCheck.of(metadata.get(SecurityDecisionReasonCheck.METADATA_KEY));
+        if (reasonCheck != null) {
+            setCanonicalReasoning(decision, reasonCheck.shownReason());
+        }
     }
 
     /**
