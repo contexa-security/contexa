@@ -99,3 +99,19 @@ jobs:
           name: coverage-reports-java${{ matrix.test-java }}${{ matrix.spring-boot && format('-boot{0}', matrix.spring-boot) || '' }}
           path: '**/build/reports/jacoco/'
           retention-days: 14
+
+  # The scripts of the admin console run in a browser; their tests need Node alone, no Gradle and no database.
+  console-scripts:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+
+      - name: Test the console scripts
+        working-directory: contexa-iam/src/test/js
+        run: node --test *.test.mjs

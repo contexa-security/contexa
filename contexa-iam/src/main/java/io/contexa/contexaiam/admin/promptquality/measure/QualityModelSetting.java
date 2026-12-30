@@ -51,6 +51,9 @@ public final class QualityModelSetting {
     public static final String FIRST_MODEL = "layer1.model";
     /** The setting of the model the second layer asks. */
     public static final String SECOND_MODEL = "layer2.model";
+    private static final String SETTINGS = "settings=";
+    private static final String MODELS = "models=";
+    private static final String UNKNOWN_MODELS = "unknown";
 
     private QualityModelSetting() {
     }
@@ -172,7 +175,28 @@ public final class QualityModelSetting {
             answeredModels.stream().filter(Objects::nonNull).map(String::trim).filter(model -> !model.isEmpty())
                     .forEach(models::add);
         }
-        return "settings=" + settingsHash + ";models=" + (models.isEmpty() ? "unknown" : String.join(",", models));
+        return SETTINGS + settingsHash + ";" + MODELS + (models.isEmpty() ? UNKNOWN_MODELS : String.join(",", models));
+    }
+
+    /** The models a {@link #fingerprint} names, joined by ", "; null when they are not known. */
+    public static @Nullable String models(@Nullable String fingerprint) {
+        String models = part(fingerprint, MODELS);
+        return models == null || UNKNOWN_MODELS.equals(models) ? null : models.replace(",", ", ");
+    }
+
+    /** The hash of the settings a {@link #fingerprint} names; null when it names none. */
+    public static @Nullable String settingsHash(@Nullable String fingerprint) {
+        return part(fingerprint, SETTINGS);
+    }
+
+    private static @Nullable String part(@Nullable String fingerprint, String name) {
+        int at = fingerprint == null ? -1 : fingerprint.indexOf(name);
+        if (at < 0) {
+            return null;
+        }
+        int end = fingerprint.indexOf(';', at);
+        String value = fingerprint.substring(at + name.length(), end < 0 ? fingerprint.length() : end).trim();
+        return value.isEmpty() ? null : value;
     }
 
     static String sha256(String text) {

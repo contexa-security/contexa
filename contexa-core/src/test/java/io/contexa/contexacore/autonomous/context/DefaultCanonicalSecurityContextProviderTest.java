@@ -30,6 +30,7 @@ import io.contexa.contexacore.autonomous.context.collector.DefaultSessionNarrati
 import io.contexa.contexacore.autonomous.context.collector.ProtectableWorkProfileCollector;
 import io.contexa.contexacore.autonomous.context.collector.RoleScopeCollector;
 import io.contexa.contexacore.autonomous.context.collector.SessionNarrativeCollector;
+import io.contexa.contexacore.autonomous.context.decision.LearningPromotionPolicy;
 import io.contexa.contexacore.autonomous.context.enricher.AuthenticationContextProvider;
 import io.contexa.contexacore.autonomous.context.enricher.AuthorizationSnapshotProvider;
 import io.contexa.contexacore.autonomous.context.enricher.FrictionContextProvider;
@@ -1693,6 +1694,28 @@ class DefaultCanonicalSecurityContextProviderTest {
         assertThat(conflicts).anySatisfy(conflict -> assertThat(conflict).containsEntry("field", "actor.tenantId"));
         assertThat(conflicts).anySatisfy(conflict -> assertThat(conflict).containsEntry("field", "resource.httpMethod"));
         assertThat(conflicts).anySatisfy(conflict -> assertThat(conflict).containsEntry("field", "authorization.authorizationEffect"));
+    }
+
+    /**
+     * The second analysis and a question asked again resolve the context of an event that already holds the one it was
+     * decided on: a copy in the attributes would be sealed and stored inside the next one, each time deeper.
+     */
+    @Test
+    @DisplayName("The context an event was decided on is not copied into the next one")
+    void theContextAnEventWasDecidedOnIsNotCopiedIntoTheNextOne() {
+        DefaultCanonicalSecurityContextProvider provider = new DefaultCanonicalSecurityContextProvider(
+                new InMemoryResourceContextRegistry(), new ContextCoverageEvaluator());
+        SecurityEvent event = SecurityEvent.builder().userId("alice").sessionId("session-1")
+                .timestamp(LocalDateTime.of(2026, 3, 23, 14, 0).atZone(ZoneId.systemDefault()).toInstant()).build();
+        event.addMetadata("requestPath", "/api/customer/export");
+        CanonicalSecurityContext first = provider.resolve(event).orElseThrow();
+        event.addMetadata(LearningPromotionPolicy.DECIDED_CONTEXT, first);
+
+        CanonicalSecurityContext second = provider.resolve(event).orElseThrow();
+
+        assertThat(second.getAttributes()).doesNotContainKey(LearningPromotionPolicy.DECIDED_CONTEXT)
+                .containsEntry("requestPath", "/api/customer/export");
+        assertThat(event.getMetadata()).containsEntry(LearningPromotionPolicy.DECIDED_CONTEXT, first);
     }
 
     /** The metadata of an attempt is a guarded map; a step that makes it writable keeps it, with its lock. */

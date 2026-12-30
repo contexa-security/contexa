@@ -1664,6 +1664,47 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
+     * A question asked again has an event of its own. When it times out, the request still has the action its first
+     * analysis gave it: it is an asking that failed too, not a request without a decision.
+     */
+    @Test
+    @DisplayName("A question asked again that times out is an asking that failed, not a request without a decision")
+    void aQuestionAskedAgainThatTimesOutIsNotARequestWithoutADecision() {
+        Instant at = now.minus(Duration.ofHours(2));
+        decision(Map.of("observation_id", "first-challenge", "event_id", "event-first", "final_action", "CHALLENGE",
+                "request_path", "/api/again"), at);
+        decision(Map.of("observation_id", "again-timeout", "event_id", "event-again", "original_event_id", "event-first",
+                "request_path", "/api/again", "final_action", "PENDING_ANALYSIS", "attempt_kind", "TIMEOUT", "success", false,
+                "failure_type", "EVENT_TIMEOUT"), at.plusSeconds(30));
+        // One whose first analysis reached no action either: the request has no decision.
+        decision(Map.of("observation_id", "again-undecided", "event_id", "event-again-2", "original_event_id", "event-none",
+                "request_path", "/api/never", "final_action", "PENDING_ANALYSIS", "attempt_kind", "TIMEOUT", "success", false,
+                "failure_type", "EVENT_TIMEOUT"), at.plusSeconds(40));
+        // One a later try of the same event answered: neither.
+        decision(Map.of("observation_id", "again-slow", "event_id", "event-again-3", "original_event_id", "event-first",
+                "request_path", "/api/again", "final_action", "PENDING_ANALYSIS", "attempt_kind", "TIMEOUT", "success", false,
+                "failure_type", "EVENT_TIMEOUT"), at.plusSeconds(50));
+        decision(Map.of("observation_id", "again-answered", "event_id", "event-again-3", "original_event_id", "event-first",
+                "request_path", "/api/again", "final_action", "ALLOW", "attempt_kind", "AGAIN"), at.plusSeconds(60));
+        new ZeroTrustHourlyStats(() -> jdbc, properties, null, clock).rebuildOnce();
+        ZeroTrustConsoleRange week = service.range("week", null, null);
+
+        assertThat(rows(week, new ZeroTrustDecisionRecords.Filter(ZeroTrustConsoleService.NO_DECISION, null, null, null,
+                null, null, null, null))).containsExactlyInAnyOrder("timeout-1", "again-undecided");
+        List<String> failed = rows(week, new ZeroTrustDecisionRecords.Filter(ZeroTrustDecisionRecords.FAILED, null, null,
+                null, null, null, null, null));
+        assertThat(failed).containsExactlyInAnyOrder("timeout-1", "again-undecided", "again-timeout", "block-1");
+
+        Operations operations = service.operations("week", null, null, null, Locale.ENGLISH);
+        assertThat(operations.failureTrend().stream().mapToLong(point -> point.byKind().values().stream()
+                .mapToLong(Long::longValue).sum()).sum()).isEqualTo(failed.size());
+        assertThat(operations.noDecisionReasons()).filteredOn(share -> "TECHNICAL_FAILURE".equals(share.key()))
+                .singleElement().satisfies(share -> assertThat(share.count()).isEqualTo(2));
+        assertThat(operations.failedPaths()).extracting(ZeroTrustConsoleDtos.RankedItem::item)
+                .contains("/api/never").doesNotContain("/api/again");
+    }
+
+    /**
      * The adoption's "would have stopped" counts from the hour SHADOW started in, and its link names that moment,
      * so the list opens the same SHADOW decisions and not those of the day before SHADOW started.
      */

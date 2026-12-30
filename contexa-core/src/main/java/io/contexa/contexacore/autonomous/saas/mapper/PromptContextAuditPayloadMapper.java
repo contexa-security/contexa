@@ -186,14 +186,6 @@ public class PromptContextAuditPayloadMapper {
         return resolveText(metadata(event), "userPromptHash");
     }
 
-    private String resolveSystemPrompt(SecurityEvent event) {
-        return resolveText(metadata(event), "systemPrompt");
-    }
-
-    private String resolveUserPrompt(SecurityEvent event) {
-        return resolveText(metadata(event), "userPrompt");
-    }
-
     private String resolveResourceId(SecurityEvent event) {
         return resolveText(metadata(event), "resourceId");
     }

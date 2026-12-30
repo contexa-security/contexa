@@ -121,9 +121,7 @@ public class ZeroTrustDecisionRecords {
      * A request no decision answered, as the hourly table counts it: a try that timed out or was
      * rejected, of a request that got no decision of its own.
      */
-    private static final String NO_DECISION_ROWS = "o.attempt_kind IN ('TIMEOUT', 'REJECTED')"
-            + " AND NOT EXISTS (SELECT 1 FROM ctxa_ai_security_decision_observation n WHERE n.event_id = o.event_id"
-            + " AND n.attempt_kind = 'FIRST' AND n.final_action IN ('ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK'))";
+    private static final String NO_DECISION_ROWS = DecisionConsoleColumns.noDecisionRows("o");
     /** A decision, as the hourly table counts it: an attempt of a request that decided it and reached an action. */
     private static final String DECISION_ROWS = DecisionConsoleColumns.decisionRows("o")
             + " AND o.final_action IN ('ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK')";
@@ -265,7 +263,7 @@ public class ZeroTrustDecisionRecords {
         if (ZeroTrustConsoleService.NO_DECISION.equals(action)) {
             where.append(" AND ").append(NO_DECISION_ROWS);
         } else if (FAILED.equals(action)) {
-            where.append(" AND ((").append(NO_DECISION_ROWS).append(") OR (").append(DECISION_ROWS)
+            where.append(" AND (").append(NO_DECISION_ROWS).append(" OR (").append(DECISION_ROWS)
                     .append(" AND o.decision_source = 'MODEL_LESS') OR ")
                     .append(DecisionConsoleColumns.askedAgainInVain("o")).append(")");
         } else {

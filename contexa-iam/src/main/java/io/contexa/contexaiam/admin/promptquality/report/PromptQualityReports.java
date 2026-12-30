@@ -544,12 +544,14 @@ public class PromptQualityReports {
                     continue;
                 }
                 decisions++;
-                byAction.merge(outcome.found() ? Objects.toString(outcome.action(), "UNKNOWN") : "NO_RECORD", 1,
+                byAction.merge(outcome.found() ? Objects.toString(outcome.action(), QualityReportBundle.UNKNOWN)
+                        : QualityReportBundle.NO_RECORD, 1,
                         Integer::sum);
-                byVersion.merge(outcome.found() ? Objects.toString(outcome.version(), "UNKNOWN") : "NO_RECORD", 1,
+                byVersion.merge(outcome.found() ? Objects.toString(outcome.version(), QualityReportBundle.UNKNOWN)
+                        : QualityReportBundle.NO_RECORD, 1,
                         Integer::sum);
                 if (INVALID.equals(kind)) {
-                    byReason.merge(Objects.toString(outcome.reason(), "UNKNOWN"), 1, Integer::sum);
+                    byReason.merge(Objects.toString(outcome.reason(), QualityReportBundle.UNKNOWN), 1, Integer::sum);
                 }
             }
             kinds.add(new QualityReport.KindSummary(kind, decisions, byAction, byVersion, byReason));
@@ -589,7 +591,7 @@ public class PromptQualityReports {
         jdbc.get().query("select action, count(*) from ctxa_audit_log where (action like 'PROMPT_VERSION_%' or action"
                 + " like 'PROMPT_QUALITY_%') and resource_identifier like ? and coalesce(contexa_safe_jsonb(details)"
                 + " ->> 'scope', ?) = ? and timestamp >= ? and timestamp < ? group by action",
-                (rs, row) -> Map.entry(Objects.toString(rs.getString(1), "UNKNOWN"), rs.getInt(2)),
+                (rs, row) -> Map.entry(Objects.toString(rs.getString(1), QualityReportBundle.UNKNOWN), rs.getInt(2)),
                 PROMPT + "@%", scope, scope, period[0], period[1])
                 .forEach(entry -> byAction.put(entry.getKey(), entry.getValue()));
         int auditTotal = byAction.values().stream().mapToInt(Integer::intValue).sum();

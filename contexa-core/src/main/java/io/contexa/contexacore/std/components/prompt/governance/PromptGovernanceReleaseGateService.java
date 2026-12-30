@@ -88,6 +88,10 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     public static final String QUALITY_GATE_BLOCKED = "QUALITY_GATE_BLOCKED";
     /** The gate state of a transition applied over a blocking quality gate, with the operator's reason. */
     public static final String QUALITY_GATE_OVERRIDDEN = "QUALITY_GATE_OVERRIDDEN";
+    /** The reasons this service writes itself, which a reader of the workflow tells by their form. */
+    public static final String SUPERSEDED_RATIONALE = "Superseded by %s, which the release gate activated in the"
+            + " same scope, prompt key and template.";
+    public static final String OVERRIDE_RATIONALE = QUALITY_GATE_OVERRIDDEN + " (measurement=%s, conditions=%s): %s";
     /** The longest rationale the workflow ledger keeps. */
     private static final int RATIONALE_LIMIT = 2000;
 
@@ -854,8 +858,8 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
 
     /** The rationale the workflow keeps for an override: what blocked, and the operator's reason. */
     private static String overrideRationale(QualityGateVerdict verdict, String overrideReason, String rationale) {
-        String text = String.format(Locale.ROOT, "%s (measurement=%s, conditions=%s): %s", QUALITY_GATE_OVERRIDDEN,
-                verdict.measurement(), blockingConditions(verdict), overrideReason.trim());
+        String text = String.format(Locale.ROOT, OVERRIDE_RATIONALE, verdict.measurement(),
+                blockingConditions(verdict), overrideReason.trim());
         if (StringUtils.hasText(rationale)) {
             text = text + " / " + rationale.trim();
         }
@@ -1265,8 +1269,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
                     .gateState(SUPERSEDED)
                     .approvalChannel(approvalChannel)
                     .actor(actor)
-                    .rationale(String.format(Locale.ROOT, "Superseded by %s, which the release gate activated in the"
-                            + " same scope, prompt key and template.", activated.getPromptVersion()))
+                    .rationale(String.format(Locale.ROOT, SUPERSEDED_RATIONALE, activated.getPromptVersion()))
                     .blockersJson(writeJsonList(List.of()))
                     .build();
             workflowRepository.save(workflowRecord);

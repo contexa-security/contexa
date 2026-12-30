@@ -65,7 +65,11 @@
 
     /** A bundle by the first letters of its version and a setting by its model; the whole of each is a tooltip. */
     const shortBundle = version => version == null ? null : String(version).slice(0, 8);
-    const modelsOf = setting => (/models=([^;]*)/.exec(setting || '') || [])[1] || setting;
+    const modelsOf = setting => {
+        const models = (/models=([^;]*)/.exec(setting || '') || [])[1];
+        return models === 'unknown' ? m('modelUnknown') : models || setting;
+    };
+    const settingHash = setting => (/settings=([^;]*)/.exec(setting || '') || [])[1] || setting;
 
     function drawBand(status) {
         const operation = status.operation;
@@ -75,7 +79,8 @@
             el('span', {class: 'status-badge zt-mode', 'data-mode': status.version ? 'ENFORCE' : 'DISABLED',
                 text: status.version ? (since ? m('band.used', status.version, ZT.day(since))
                     : m('band.usedNoSince', status.version)) : m('band.noVersion')}),
-            el('span', {title: measurement ? measurement.caseSetVersion + ' · ' + measurement.modelSetting : null,
+            el('span', {title: measurement ? m('band.measureTip', measurement.caseSetVersion,
+                settingHash(measurement.modelSetting)) : null,
                 text: measurement ? m('band.measure', ZT.shortTime(measurement.finishedAt),
                     shortBundle(measurement.caseSetVersion), modelsOf(measurement.modelSetting),
                     ZT.count(measurement.repeats)) : m('band.noMeasure')}),
@@ -237,7 +242,8 @@
             valueRow(m('board.bundle'), measurement ? shortBundle(measurement.caseSetVersion) : null,
                 measurement ? measurement.caseSetVersion : null),
             valueRow(m('board.model'), measurement ? modelsOf(measurement.modelSetting) : null,
-                [stale, measurement ? measurement.modelSetting : null].filter(Boolean).join(' · ')),
+                [stale, measurement ? m('board.settingTip', settingHash(measurement.modelSetting)) : null]
+                    .filter(Boolean).join(' · ')),
             valueRow(m('board.repeats'), measurement ? m('board.times', ZT.count(measurement.repeats)) : null,
                 m('board.repeatsTip')),
             valueRow(m('board.next'), status.nextScheduled ? ZT.time(status.nextScheduled) : m('board.off')))));
