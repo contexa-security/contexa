@@ -17,10 +17,15 @@ package io.contexa.springbootstartercontexa;
 
 import io.contexa.contexaidentity.security.webauthn.PasskeyLibrary;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The scenario on the class path of an application that excluded {@code com.webauthn4j} (see the starter's build file). */
+/**
+ * The scenario on the class path of an application that excluded {@code com.webauthn4j} (see the starter's build file).
+ * JUnit does not inherit the condition of the scenario, so it is declared here again.
+ */
+@EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
 class ContexaOwnedWithoutPasskeyLibraryClasspathTest extends ContexaOwnedPasskeyLibraryScenario {
 
     @Test
