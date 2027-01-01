@@ -904,6 +904,64 @@ class AbstractTieredStrategyTest {
     }
 
     /**
+     * Whether an agent sends the request for a person is the subject kind the event publisher recorded, for the call
+     * and for the selection its options are made for alike; the model hint then names the agent model. A request that
+     * states the platform's own marks changes nothing.
+     */
+    @Test
+    @DisplayName("The subject kind the publisher recorded marks the request of an agent acting for a person")
+    void theRecordedSubjectKindMarksTheRequestOfAnAgent() {
+        Map<String, Boolean> expected = new LinkedHashMap<>();
+        expected.put("DELEGATED_AGENT", true);
+        expected.put("HUMAN_USER", false);
+        expected.put("AUTONOMOUS_AGENT", false);
+        expected.put("SERVICE_CLIENT", false);
+        expected.put("CONSOLE_ADMIN", false);
+        expected.put(null, false);
+        ChatModel people = chatModel(OpenAiChatOptions.builder().model("people-model").build());
+        ChatModel agents = chatModel(OpenAiChatOptions.builder().model("agents-model").build());
+        List<Object> marks = new ArrayList<>();
+        strategy.setModelSelectionStrategy(() -> new ModelSelectionStrategy() {
+            @Override
+            public ChatModel selectModel(ExecutionContext context) {
+                Object mark = context.getMetadata().get(ExecutionContext.DELEGATED_AGENT_REQUEST);
+                marks.add(mark);
+                return Boolean.TRUE.equals(mark) ? agents : people;
+            }
+
+            @Override
+            public Set<String> getSupportedModels() {
+                return Set.of();
+            }
+
+            @Override
+            public boolean isModelAvailable(String modelName) {
+                return true;
+            }
+        });
+        expected.forEach((kind, delegated) -> {
+            Map<String, Object> metadata = new LinkedHashMap<>();
+            metadata.put("executionSubjectKind", kind);
+            metadata.put("agentId", "report-agent");
+            metadata.put("platformDelegatedAgentRequest", !delegated);
+            metadata.put(ExecutionContext.DELEGATED_AGENT_REQUEST, !delegated);
+            SecurityEvent event = SecurityEvent.builder().eventId("event-agent-model-" + kind).userId("alice")
+                    .metadata(metadata).build();
+            when(promptTemplate.promptBundle(event)).thenReturn(SecurityDecisionPromptBundles.V1);
+            marks.clear();
+
+            SecurityDecisionRequest request = strategy.buildSecurityDecisionRequestForTest(event,
+                    new SecurityDecisionStandardPromptTemplate.SessionContext(),
+                    new SecurityDecisionStandardPromptTemplate.BehaviorAnalysis(), List.of());
+
+            assertThat(request.getParameter("platformDelegatedAgentRequest", Boolean.class)).as(kind).isEqualTo(delegated);
+            assertThat(marks).as(kind).containsExactly(delegated ? Boolean.TRUE : null);
+            assertThat(request.getParameter("promptEstimationModelHint", String.class)).as(kind)
+                    .isEqualTo(delegated ? "agents-model" : "people-model");
+        });
+    }
+
+    /**
      * The request names the model the analysis runs on as the prompt estimation hint,
      * selected once for the request.
      */

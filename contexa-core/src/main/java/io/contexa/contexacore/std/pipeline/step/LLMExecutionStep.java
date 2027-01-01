@@ -938,6 +938,7 @@ public class LLMExecutionStep implements PipelineStep {
                 executionContext.setTier(platformTier.value());
                 recordMetadata(context, executionContext, "analysisTier", platformTier.value());
             }
+            applyPlatformSubject(request, executionContext);
             // The platform's determinism settings, set after the runtime selection check since they are not a
             // request's override; the options factory records the ones the provider does not take.
             ResolvedValue<Double> platformTemperature =
@@ -1009,6 +1010,19 @@ public class LLMExecutionStep implements PipelineStep {
             recordMetadata(context, executionContext, "structuredOutputValidationMaxAttempts", maxRepeatAttempts);
         }
         return executionContext;
+    }
+
+    /**
+     * Whether an agent acting for a person sends the judged request, set by the strategy as a platform parameter of the
+     * request and read from there only, as the thinking settings are.
+     */
+    private static <T extends DomainContext> void applyPlatformSubject(
+            AIRequest<T> request,
+            ExecutionContext executionContext) {
+        if (request != null && request.getParameters() != null
+                && Boolean.TRUE.equals(request.getParameters().get("platformDelegatedAgentRequest"))) {
+            executionContext.addMetadata(ExecutionContext.DELEGATED_AGENT_REQUEST, Boolean.TRUE);
+        }
     }
 
     /**

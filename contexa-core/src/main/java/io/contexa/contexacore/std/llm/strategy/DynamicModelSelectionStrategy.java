@@ -82,6 +82,15 @@ public class DynamicModelSelectionStrategy implements ModelSelectionStrategy {
 
             TierModelCandidate tierCandidate = resolveTierCandidate(context);
             if (tierCandidate != null) {
+                if (tierCandidate.agentModelId() != null) {
+                    ChatModel agentModel = tryGetModel(tierCandidate.agentModelId(), candidates);
+                    if (agentModel != null) {
+                        recordSelection(metadata, tierCandidate.agentModelId(), resolveProvider(tierCandidate.agentModelId()), tierCandidate.source() + ":agent", fallbackUsed, candidates);
+                        return agentModel;
+                    }
+                    // The layer's own model judges the agent's request instead, recorded as a fallback.
+                    fallbackUsed = true;
+                }
                 ChatModel tierModel = tryGetModel(tierCandidate.primaryModelId(), candidates);
                 if (tierModel != null) {
                     recordSelection(metadata, tierCandidate.primaryModelId(), resolveProvider(tierCandidate.primaryModelId()), tierCandidate.source(), fallbackUsed, candidates);
@@ -201,12 +210,20 @@ public class DynamicModelSelectionStrategy implements ModelSelectionStrategy {
         }
 
         int effectiveTier = normalizeTier(tier);
+        String agentModelId = delegatedAgentRequest(context)
+                ? tieredLLMProperties.getAgentModelNameForTier(effectiveTier) : null;
         String primaryModelId = tieredLLMProperties.getModelNameForTier(effectiveTier);
         if (!hasText(primaryModelId)) {
-            return null;
+            return agentModelId != null ? new TierModelCandidate(agentModelId, null, null, source) : null;
         }
         String backupModelId = tieredLLMProperties.getBackupModelNameForTier(effectiveTier);
-        return new TierModelCandidate(primaryModelId.trim(), hasText(backupModelId) ? backupModelId.trim() : null, source);
+        return new TierModelCandidate(agentModelId, primaryModelId.trim(), hasText(backupModelId) ? backupModelId.trim() : null, source);
+    }
+
+    /** Whether the platform marked the call as the judgment of a request an agent sends for a person. */
+    private static boolean delegatedAgentRequest(ExecutionContext context) {
+        return context.getMetadata() != null
+                && Boolean.TRUE.equals(context.getMetadata().get(ExecutionContext.DELEGATED_AGENT_REQUEST));
     }
 
     private int normalizeTier(int tier) {
@@ -310,6 +327,6 @@ public class DynamicModelSelectionStrategy implements ModelSelectionStrategy {
     private record ExplicitModelRequest(String modelId, String sourceKey) {
     }
 
-    private record TierModelCandidate(String primaryModelId, String backupModelId, String source) {
+    private record TierModelCandidate(String agentModelId, String primaryModelId, String backupModelId, String source) {
     }
 }

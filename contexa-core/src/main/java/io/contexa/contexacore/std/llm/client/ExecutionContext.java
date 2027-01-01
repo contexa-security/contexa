@@ -53,6 +53,12 @@ public class ExecutionContext {
     /** Set when the model server read fewer input tokens than the call sent (it cut the prompt). */
     public static final String PROMPT_TRUNCATED_BY_PROVIDER = "promptTruncatedByProvider";
 
+    /**
+     * Whether the call judges the request of an agent acting for a person, so that a layer's agent model applies; set by
+     * the platform and never a request.
+     */
+    public static final String DELEGATED_AGENT_REQUEST = "delegatedAgentRequest";
+
     /** The layer's Anthropic thinking setting ({@link AnthropicThinkingMode}), set by the platform and never a request. */
     public static final String ANTHROPIC_THINKING = "anthropicThinking";
     /** The layer's Anthropic effort setting ({@link AnthropicEffort}); Spring AI 1.1 cannot send it. */

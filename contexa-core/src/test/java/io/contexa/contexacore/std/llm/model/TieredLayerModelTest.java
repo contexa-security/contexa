@@ -296,6 +296,135 @@ class TieredLayerModelTest {
         }
     }
 
+    /**
+     * The model set for the requests of agents acting for a person judges those only. A call says so with the mark the
+     * platform sets; a call without it, or with a mark of another shape, is judged by the layer's model.
+     */
+    @Test
+    @DisplayName("the agent model of a layer judges the requests marked as an agent's for a person, and no other")
+    void theAgentModelJudgesTheRequestsOfAgentsOnly() {
+        properties.getLayer1().setAgentModel(" gpt-6-agents ");
+        DynamicModelSelectionStrategy selection = new DynamicModelSelectionStrategy(registry(primary), properties,
+                primary);
+        ExecutionContext agent = ExecutionContext.forTier(1, new Prompt("security prompt"))
+                .addMetadata(ExecutionContext.DELEGATED_AGENT_REQUEST, Boolean.TRUE);
+
+        assertThat(modelOf(selection.selectModel(agent))).isEqualTo("gpt-6-agents");
+        assertThat(agent.getMetadata())
+                .containsEntry("selectedModelId", "gpt-6-agents")
+                .containsEntry("runtimeModelId", "gpt-6-agents")
+                .containsEntry("selectedModelProvider", "openai")
+                .containsEntry("modelSelectionSource", "tier:1:agent")
+                .containsEntry("modelSelectionFallbackUsed", false);
+        for (Object mark : new Object[] {null, Boolean.FALSE, "true"}) {
+            ExecutionContext other = ExecutionContext.forTier(1, new Prompt("security prompt"));
+            if (mark != null) {
+                other.addMetadata(ExecutionContext.DELEGATED_AGENT_REQUEST, mark);
+            }
+            assertThat(modelOf(selection.selectModel(other))).as(String.valueOf(mark)).isEqualTo("gpt-6-luna");
+            assertThat(other.getMetadata()).containsEntry("modelSelectionSource", "tier:1");
+        }
+    }
+
+    /** Each layer has an agent model of its own: one set for the first layer does not reach the second. */
+    @Test
+    @DisplayName("each layer asks its own agent model, and a layer without one asks its layer model")
+    void eachLayerAsksItsOwnAgentModel() {
+        properties.getLayer1().setAgentModel("gpt-6-agents");
+        DynamicModelSelectionStrategy selection = new DynamicModelSelectionStrategy(registry(primary), properties,
+                primary);
+        ExecutionContext layer2 = ExecutionContext.forTier(2, new Prompt("security prompt"))
+                .addMetadata(ExecutionContext.DELEGATED_AGENT_REQUEST, Boolean.TRUE);
+
+        assertThat(modelOf(selection.selectModel(layer2))).isEqualTo("gpt-6.1-sol");
+
+        properties.getLayer2().setAgentModel("gpt-6-agents-second");
+        DynamicModelSelectionStrategy both = new DynamicModelSelectionStrategy(registry(primary), properties, primary);
+        assertThat(modelOf(both.selectModel(layer2))).isEqualTo("gpt-6-agents-second");
+        assertThat(layer2.getMetadata()).containsEntry("modelSelectionSource", "tier:2:agent");
+    }
+
+    /** With no agent model set an agent's request is judged as before, and its record reads as before. */
+    @Test
+    @DisplayName("without an agent model an agent's request runs on the layer model, recorded as before")
+    void withoutAnAgentModelNothingChanges() {
+        properties.getLayer1().setAgentModel("  ");
+        DynamicModelSelectionStrategy selection = new DynamicModelSelectionStrategy(registry(primary), properties,
+                primary);
+        ExecutionContext agent = ExecutionContext.forTier(1, new Prompt("security prompt"))
+                .addMetadata(ExecutionContext.DELEGATED_AGENT_REQUEST, Boolean.TRUE);
+
+        assertThat(modelOf(selection.selectModel(agent))).isEqualTo("gpt-6-luna");
+        assertThat(agent.getMetadata())
+                .containsEntry("modelSelectionSource", "tier:1")
+                .containsEntry("modelSelectionFallbackUsed", false)
+                .containsEntry("modelSelectionCandidates", List.of("gpt-6-luna"));
+    }
+
+    /** An application whose layers run on the primary chat model can name a model for its agents alone. */
+    @Test
+    @DisplayName("an agent model is asked for agents when the layer names no model of its own")
+    void anAgentModelWithoutALayerModel() {
+        TieredLLMProperties agentsOnly = new TieredLLMProperties();
+        agentsOnly.getLayer1().setAgentModel("gpt-6-agents");
+        properties = agentsOnly;
+        DynamicModelSelectionStrategy selection = new DynamicModelSelectionStrategy(registry(primary), agentsOnly,
+                primary);
+        ExecutionContext agent = ExecutionContext.forTier(1, new Prompt("security prompt"))
+                .addMetadata(ExecutionContext.DELEGATED_AGENT_REQUEST, Boolean.TRUE);
+        ExecutionContext person = ExecutionContext.forTier(1, new Prompt("security prompt"));
+
+        assertThat(modelOf(selection.selectModel(agent))).isEqualTo("gpt-6-agents");
+        assertThat(selection.selectModel(person)).isSameAs(primary);
+        assertThat(person.getMetadata()).containsEntry("modelSelectionFallbackUsed", false);
+    }
+
+    /** An agent model that cannot be made is told at the start with the model that judges instead: the layer's. */
+    @Test
+    @DisplayName("an agent model that cannot be made is told in one error line that names the layer model")
+    void anAgentModelThatCannotBeMadeIsTold() {
+        AnthropicChatModel anthropic = anthropic("claude-haiku-5-5");
+        properties.getLayer1().setModel("claude-haiku-5-5");
+        properties.getLayer1().setAgentModel("gpt-6-agents");
+        properties.getLayer2().setModel("claude-sonnet-5-5");
+
+        new TieredLayerModelVerifier(registry(anthropic), properties, () -> anthropic).afterSingletonsInstantiated();
+
+        assertThat(errors()).singleElement().satisfies(line -> assertThat(line)
+                .contains("contexa.security.tiered.llm.layer1.agent-model", "gpt-6-agents", "'claude-haiku-5-5'",
+                        "agents acting for a person"));
+
+        logged.list.clear();
+        properties.getLayer1().setAgentModel("claude-sonnet-5-5");
+        new TieredLayerModelVerifier(registry(anthropic), properties, () -> anthropic).afterSingletonsInstantiated();
+        assertThat(errors()).as("an agent model that can be made says nothing").isEmpty();
+    }
+
+    /** The line names the model the selection takes, with the layer's own model gone as well. */
+    @Test
+    @DisplayName("with the layer model gone as well, the agent model's line names the backup, and the selection takes it")
+    void theAgentModelLineNamesWhatTheSelectionTakes() {
+        AnthropicChatModel anthropic = anthropic("claude-haiku-5-5");
+        TieredLLMProperties.LayerConfig.BackupConfig backup = new TieredLLMProperties.LayerConfig.BackupConfig();
+        backup.setModel("claude-opus-5-5");
+        properties.getLayer1().setBackup(backup);
+        properties.getLayer1().setAgentModel("gpt-6-agents");
+        properties.getLayer2().setModel("claude-sonnet-5-5");
+        DynamicModelRegistry registry = registry(anthropic);
+
+        new TieredLayerModelVerifier(registry, properties, () -> anthropic).afterSingletonsInstantiated();
+
+        assertThat(errors()).hasSize(2).allSatisfy(line -> assertThat(line).contains("'claude-opus-5-5'"));
+        ExecutionContext agent = ExecutionContext.forTier(1, new Prompt("security prompt"))
+                .addMetadata(ExecutionContext.DELEGATED_AGENT_REQUEST, Boolean.TRUE);
+        assertThat(modelOf(new DynamicModelSelectionStrategy(registry, properties, anthropic).selectModel(agent)))
+                .isEqualTo("claude-opus-5-5");
+        assertThat(agent.getMetadata())
+                .containsEntry("modelSelectionSource", "tier:1:backup")
+                .containsEntry("modelSelectionFallbackUsed", true)
+                .containsEntry("modelSelectionCandidates", List.of("gpt-6-agents", "gpt-6-luna", "claude-opus-5-5"));
+    }
+
     private static AnthropicChatModel anthropic(String model) {
         return AnthropicChatModel.builder()
                 .options(AnthropicChatOptions.builder().apiKey("test").model(model).build())

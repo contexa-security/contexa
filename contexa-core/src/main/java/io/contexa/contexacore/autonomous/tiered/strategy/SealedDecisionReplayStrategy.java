@@ -20,6 +20,7 @@ import io.contexa.contexacore.infra.ContexaBackgroundExecution;
 import io.contexa.contexacore.ThreatAssessment;
 import io.contexa.contexacore.autonomous.baseline.BaselineLearningService;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptSections;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionRequest;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionResponse;
@@ -47,6 +48,10 @@ public class SealedDecisionReplayStrategy extends AbstractTieredStrategy {
     public static final String FIRST_LAYER = "Layer1";
     /** The layer of a second pass replay: its tier selects the second layer's model and its options apply. */
     public static final String SECOND_LAYER = "Layer2";
+    /** The subject kind among the attributes of a sealed canonical context, as the event publisher recorded it. */
+    private static final String SUBJECT_KIND = "executionSubjectKind";
+    /** The replay event's own note of that kind: the request facts a package seals do not state it. */
+    private static final String REPLAYED_SUBJECT_KIND = "replayedSubjectKind";
     private final PipelineOrchestrator pipelineOrchestrator;
     private final String layer;
 
@@ -156,6 +161,11 @@ public class SealedDecisionReplayStrategy extends AbstractTieredStrategy {
             event.getMetadata().remove(SecurityDecisionPromptSections.EVENT_BUNDLE_CONTENT_HASH);
         }
         promptTemplate.useCanonicalContext(event, inputs.canonicalContext());
+        Object subjectKind = inputs.canonicalContext() != null && inputs.canonicalContext().getAttributes() != null
+                ? inputs.canonicalContext().getAttributes().get(SUBJECT_KIND) : null;
+        if (subjectKind != null) {
+            event.addMetadata(REPLAYED_SUBJECT_KIND, String.valueOf(subjectKind));
+        }
         BaseBehaviorAnalysis base = analyzeBehaviorPatternsBase(event, baselineLearningService, List.of());
         SecurityDecisionStandardPromptTemplate.BehaviorAnalysis analysis =
                 new SecurityDecisionStandardPromptTemplate.BehaviorAnalysis();
@@ -163,6 +173,16 @@ public class SealedDecisionReplayStrategy extends AbstractTieredStrategy {
         enrichBehaviorAnalysisWithRuntimeLearningSupport(analysis, event, null, null, null, null);
         clearPromptRuntimeTelemetry(event);
         return analysis;
+    }
+
+    /**
+     * A replay asks the model that judges such a request now, so the decision of an agent's request is drawn again on
+     * the layer's agent model when one is set: the kind is the sealed decision's.
+     */
+    @Override
+    protected boolean delegatedAgentRequest(SecurityEvent event) {
+        return event != null && event.getMetadata() != null && SubjectKind.DELEGATED_AGENT.name()
+                .equals(event.getMetadata().get(REPLAYED_SUBJECT_KIND));
     }
 
     @Override

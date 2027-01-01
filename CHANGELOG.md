@@ -6,6 +6,18 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ## [Unreleased]
 
+### Added
+
+- **A model of their own for the requests of agents.** `contexa.security.tiered.llm.layer1.agent-model` and
+  `layer2.agent-model` name the model that judges the requests of an agent acting for a person; every other request stays
+  on the layer's model. Who sends a request is the subject kind Contexa decides from the authentication and the
+  delegation, so nothing a request states changes the model. Without the setting nothing changes. An agent model that
+  cannot be used is told in one error line at the start, and the layer's model judges in its place. Sealed decisions drawn
+  again and the quality measurements ask the same model the decision would be asked now.
+  **Check:** a model server that serves both models under two names needs
+  `contexa.llm.gate.servers.<name>.one-model-at-a-time: false`; otherwise a request for one waits until those for the
+  other are answered.
+
 ### Changed
 
 - **In `ENFORCE`, a `@Protectable` call of a signed-in user Contexa cannot name is refused.** An application whose principal

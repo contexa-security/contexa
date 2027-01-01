@@ -127,11 +127,13 @@ public class DynamicModelRegistry {
         if (tieredLLMProperties.getLayer1().hasBackupModel()) {
             registerModelFromConfig(1, tieredLLMProperties.getLayer1().getBackup().getModel());
         }
+        registerModelFromConfig(1, tieredLLMProperties.getAgentModelNameForTier(1));
 
         registerModelFromConfig(2, tieredLLMProperties.getModelNameForTier(2));
         if (tieredLLMProperties.getLayer2().hasBackupModel()) {
             registerModelFromConfig(2, tieredLLMProperties.getLayer2().getBackup().getModel());
         }
+        registerModelFromConfig(2, tieredLLMProperties.getAgentModelNameForTier(2));
     }
 
     private void registerModelFromConfig(int tier, String modelName) {
