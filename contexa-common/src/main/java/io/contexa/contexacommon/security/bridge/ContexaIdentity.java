@@ -56,6 +56,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ContexaIdentity {
 
     private static final Set<Class<?>> UNNAMED_PRINCIPALS_REPORTED = ConcurrentHashMap.newKeySet();
+    private static final ThreadLocal<ContexaIdentity> WITHOUT_REQUEST = new ThreadLocal<>();
     private static final ContexaIdentity ABSENT = new ContexaIdentity(null, null, Outcome.ABSENT, Set.of(), null, false);
 
     /** Where the identity of a request came from. */
@@ -151,6 +152,30 @@ public final class ContexaIdentity {
         return ABSENT;
     }
 
+    /**
+     * Says whom this thread's protected call is for, where it has no request to keep the identity on: a thread of the
+     * application's own that was given its user's security context. {@link #userId(HttpServletRequest, Principal)}
+     * answers with it for the very authentication it was read from, as it does with the identity of a request.
+     *
+     * @return what was said before, which the caller says again when the call is over
+     */
+    @Nullable
+    public static ContexaIdentity bindWithoutRequest(@Nullable ContexaIdentity identity) {
+        ContexaIdentity before = WITHOUT_REQUEST.get();
+        if (identity != null) {
+            WITHOUT_REQUEST.set(identity);
+        } else {
+            WITHOUT_REQUEST.remove();
+        }
+        return before;
+    }
+
+    @Nullable
+    private static ContexaIdentity currentWithoutRequest(@Nullable Principal principal) {
+        ContexaIdentity identity = WITHOUT_REQUEST.get();
+        return identity != null && principal != null && identity.getAuthentication() == principal ? identity : null;
+    }
+
     /** The identity Contexa resolved for a request; {@code null} when it resolved none yet. */
     @Nullable
     public static ContexaIdentity current(@Nullable HttpServletRequest request) {
@@ -200,6 +225,15 @@ public final class ContexaIdentity {
 
     public boolean isResolved() {
         return outcome == Outcome.RESOLVED;
+    }
+
+    /**
+     * Whether the application named the user for Contexa, with its {@code ContexaSubjectResolver} or the request attribute:
+     * what it stated is all that is known of the user. Its Spring Security may hold another authentication meanwhile, such
+     * as a technical account the whole application runs under, whose authorities and facts are not the user's.
+     */
+    public boolean isNamedForContexa() {
+        return isResolved() && (source == Source.RESOLVER || source == Source.REQUEST_ATTRIBUTE);
     }
 
     /** Whether the application's {@code ContexaSubjectMapper} named the user its Spring Security signed in. */
@@ -273,7 +307,7 @@ public final class ContexaIdentity {
      */
     @Nullable
     public static String userId(@Nullable HttpServletRequest request, @Nullable Principal principal) {
-        ContexaIdentity identity = current(request);
+        ContexaIdentity identity = request != null ? current(request) : currentWithoutRequest(principal);
         if (identity != null && identity.isResolved()) {
             return identity.getUserId();
         }

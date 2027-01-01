@@ -102,15 +102,63 @@ public final class IdentityResolution {
      * @param application the authentication of the application's security context, when there is one
      */
     public ContexaIdentity resolve(HttpServletRequest request, @Nullable Authentication application) {
-        return resolve(request, application, true);
+        return resolve(request, application, true, null);
     }
 
     /**
      * The identity of a request again, without calling the resolver (which is called once a request): for a user the
-     * application made known after Contexa's place in its filters, at a decision or at a sign-in.
+     * application made known after Contexa's place in its filters, at a sign-in.
      */
     public ContexaIdentity resolveAgainWithoutTheResolver(HttpServletRequest request, @Nullable Authentication application) {
-        return resolve(request, application, false);
+        return resolve(request, application, false, null);
+    }
+
+    /**
+     * The identity of a request again at a decision, when the application made its user known after Contexa's place in its
+     * filters. The resolver is not called again: where the order asks it, the user it named when the request came in
+     * ({@code known}) is its answer still, so a sign-in the application's Spring Security cannot name does not take that
+     * user away.
+     *
+     * @param known what resolving the identity of the request came to before; {@code null} when it was not resolved yet
+     */
+    public ContexaIdentity resolveAtDecision(HttpServletRequest request, @Nullable Authentication application,
+                                             @Nullable ContexaIdentity known) {
+        return resolve(request, application, false, known != null && known.isResolved()
+                && known.getSource() == ContexaIdentity.Source.RESOLVER ? known : null);
+    }
+
+    /**
+     * The identity of a user the application gave to a thread that has no request: the one its mapper names for the
+     * authentication, as on a request. The resolver and the request attribute have nothing to read there. {@code null} when
+     * the mapper names nobody, so the name Spring Security gives stands, as on a request. A failure of the mapper is
+     * reported as on a request; the counts of the console are of requests, so the call adds nothing to them.
+     */
+    @Nullable
+    public ContexaIdentity resolveWithoutRequest(@Nullable Authentication application) {
+        if (mapper == null || !settings.order().contains(ContexaIdentity.Source.SPRING_SECURITY)
+                || !ContexaIdentity.signedIn(application) || accounts.accountName(application) != null) {
+            return null;
+        }
+        Found problems = new Found();
+        Attempt attempt = byTheMapper(application, problems);
+        return attempt != null && attempt.outcome() == ContexaIdentity.Outcome.RESOLVED
+                ? attempt.identity(problems.all())
+                : null;
+    }
+
+    /**
+     * Whether the application has put a user in the request attribute since the identity was made, whom the order of the
+     * sources asks before the source of that identity: another user is the request's from then on. An account of Contexa's
+     * own stays the request's.
+     */
+    public boolean isNamedSince(HttpServletRequest request, @Nullable ContexaIdentity known) {
+        int attribute = settings.order().indexOf(ContexaIdentity.Source.REQUEST_ATTRIBUTE);
+        if (known == null || attribute < 0 || known.getSource() == ContexaIdentity.Source.CONTEXA_ACCOUNT
+                || !(request.getAttribute(ContexaSubject.REQUEST_ATTRIBUTE) instanceof ContexaSubject subject)
+                || !subject.hasUserId() || Objects.equals(subject.getUserId(), known.getUserId())) {
+            return false;
+        }
+        return !known.isResolved() || attribute < settings.order().indexOf(known.getSource());
     }
 
     /**
@@ -130,18 +178,21 @@ public final class IdentityResolution {
         return identity;
     }
 
-    private ContexaIdentity resolve(HttpServletRequest request, @Nullable Authentication application, boolean callResolver) {
+    private ContexaIdentity resolve(HttpServletRequest request, @Nullable Authentication application, boolean callResolver,
+                                    @Nullable ContexaIdentity answered) {
         Found problems = new Found();
         Attempt first = null;
         ContexaIdentity.Outcome worst = ContexaIdentity.Outcome.ABSENT;
-        for (ContexaIdentity.Source source : settings.order()) {
+        for (ContexaIdentity.Source source : orderOf(application)) {
             if (first != null && source != ContexaIdentity.Source.REQUEST_ATTRIBUTE) {
                 continue;
             }
-            if (source == ContexaIdentity.Source.RESOLVER && !callResolver) {
+            if (source == ContexaIdentity.Source.RESOLVER && !callResolver && answered == null) {
                 continue;
             }
-            Attempt attempt = attempt(source, request, application, problems);
+            Attempt attempt = source == ContexaIdentity.Source.RESOLVER && answered != null
+                    ? new Attempt(ContexaIdentity.Outcome.RESOLVED, answered.getSubject(), source, null, false)
+                    : attempt(source, request, application, problems);
             if (attempt.outcome() == ContexaIdentity.Outcome.RESOLVED) {
                 if (first == null) {
                     first = attempt;
@@ -156,6 +207,23 @@ public final class IdentityResolution {
                 : ContexaIdentity.unresolved(worst, problems.all());
         diagnostics.record(identity);
         return identity;
+    }
+
+    /**
+     * The order the sources are asked in: the configured one, except that an account of Contexa's own is asked first. A
+     * request of the console is its administrator's, whatever the application's resolver finds of the application's user
+     * in the same browser: the two are two people.
+     */
+    private List<ContexaIdentity.Source> orderOf(@Nullable Authentication application) {
+        List<ContexaIdentity.Source> order = settings.order();
+        if (order.get(0) == ContexaIdentity.Source.SPRING_SECURITY || !ContexaIdentity.signedIn(application)
+                || accounts.accountName(application) == null) {
+            return order;
+        }
+        List<ContexaIdentity.Source> accountFirst = new ArrayList<>(order);
+        accountFirst.remove(ContexaIdentity.Source.SPRING_SECURITY);
+        accountFirst.add(0, ContexaIdentity.Source.SPRING_SECURITY);
+        return accountFirst;
     }
 
     private Attempt attempt(ContexaIdentity.Source source, HttpServletRequest request,
@@ -176,17 +244,9 @@ public final class IdentityResolution {
             return validated(SpringSecuritySubjects.account(application, account, request),
                     ContexaIdentity.Source.CONTEXA_ACCOUNT, application, problems);
         }
-        if (mapper != null) {
-            Optional<ContexaSubject> mapped;
-            try {
-                mapped = mapper.map(application);
-            } catch (Exception | LinkageError | StackOverflowError failure) {
-                problems.add(SubjectProblem.MAPPER_FAILED, mapper.getClass().getName(), failure);
-                return Attempt.FAILED;
-            }
-            if (mapped != null && mapped.isPresent()) {
-                return validated(mapped.get(), ContexaIdentity.Source.SPRING_SECURITY, application, problems).byTheMapper();
-            }
+        Attempt mapped = byTheMapper(application, problems);
+        if (mapped != null) {
+            return mapped;
         }
         if (!SpringSecuritySubjects.standardKind(application)) {
             Object principal = application.getPrincipal();
@@ -197,6 +257,24 @@ public final class IdentityResolution {
         ContexaSubject subject = SpringSecuritySubjects.read(application, request, settings.emailSources(), emailProvider,
                 settings.tokenConfig(), problems);
         return validated(subject, ContexaIdentity.Source.SPRING_SECURITY, application, problems);
+    }
+
+    /** What the application's mapper names for its signed-in user; {@code null} when there is none or it names nobody. */
+    @Nullable
+    private Attempt byTheMapper(Authentication application, Found problems) {
+        if (mapper == null) {
+            return null;
+        }
+        Optional<ContexaSubject> mapped;
+        try {
+            mapped = mapper.map(application);
+        } catch (Exception | LinkageError | StackOverflowError failure) {
+            problems.add(SubjectProblem.MAPPER_FAILED, mapper.getClass().getName(), failure);
+            return Attempt.FAILED;
+        }
+        return mapped != null && mapped.isPresent()
+                ? validated(mapped.get(), ContexaIdentity.Source.SPRING_SECURITY, application, problems).byTheMapper()
+                : null;
     }
 
     private Attempt resolver(HttpServletRequest request, Found problems) {

@@ -2,6 +2,7 @@
 package io.contexa.contexaiam.security.xacml.pep;
 
 import io.contexa.contexacommon.json.ContexaJsonMappers;
+import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -81,6 +82,22 @@ class ProtectableLlmSuppressionWriterWithoutUserTest {
         ArgumentCaptor<Object[]> rows = ArgumentCaptor.forClass(Object[].class);
         verify(jdbc, times(2)).update(anyString(), rows.capture());
         assertThat(rows.getAllValues().get(1)[16].toString()).contains("\"callsSinceLastRecord\":3");
+    }
+
+    @Test
+    @DisplayName("A call of a signed-in user nobody can name has a row of its own reason, counted apart from the calls without a user")
+    void aCallOfAnUnidentifiedUserHasARowOfItsOwn() {
+        writer.recordRanWithoutUser(invocation, "ENFORCE");
+        writer.recordUnidentifiedUser(invocation, "SHADOW");
+        writer.recordUnidentifiedUser(invocation, "SHADOW");
+
+        ArgumentCaptor<Object[]> rows = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbc, times(2)).update(anyString(), rows.capture());
+        Object[] row = rows.getAllValues().get(1);
+        assertThat(row[5]).as("user_id").isNull();
+        assertThat(row[10]).as("suppression_reason").isEqualTo(ZeroTrustCoverageCounter.UNIDENTIFIED_USER);
+        assertThat(row[15]).as("resource_id").isEqualTo("Job.run");
+        assertThat(row[16].toString()).contains("\"callsSinceLastRecord\":1", "\"zeroTrustMode\":\"SHADOW\"");
     }
 
     @Test

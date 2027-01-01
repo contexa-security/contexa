@@ -685,12 +685,13 @@ public class DefaultBridgeUserMirrorSyncService implements BridgeUserMirrorSyncS
     }
 
     /**
-     * An address a code can go to: not none, and not one an older version made up for a user who showed none (those end
-     * in {@code contexa.bridge.sync.synthetic-email-domain}).
+     * An address a code can go to: not none, not the text of a list an older version kept for the one address a SAML
+     * assertion gave ({@code [user@example.com]}), and not one an older version made up for a user who showed none (those
+     * end in {@code contexa.bridge.sync.synthetic-email-domain}).
      */
     private boolean isRealAddress(@Nullable String address) {
         String domain = bridgeProperties.getSync().getSyntheticEmailDomain();
-        return address != null && address.contains("@")
+        return address != null && address.contains("@") && !address.startsWith("[")
                 && (domain == null || !address.toLowerCase(Locale.ROOT).endsWith("@" + domain.toLowerCase(Locale.ROOT)));
     }
 

@@ -116,6 +116,7 @@ class AuthorizationManagerMethodInterceptorUnreadPoliciesTest {
         interceptor.setSynchronousProtectableDecisionService(decisions);
         SecurityContext context = mock(SecurityContext.class);
         when(context.getAuthentication()).thenReturn(authentication);
+        when(authentication.getName()).thenReturn("alice");
         SecurityContextHolder.setContext(context);
         when(rapidReentryGuard.tryAcquire(eq(authentication), eq(invocation), anyString())).thenReturn(true);
         when(decisions.asyncGate(invocation, authentication))

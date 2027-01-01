@@ -111,6 +111,7 @@ class AuthorizationManagerMethodInterceptorTest {
 
         SecurityContext securityContext = mock(SecurityContext.class);
         when(securityContext.getAuthentication()).thenReturn(authentication);
+        when(authentication.getName()).thenReturn("alice");
         SecurityContextHolder.setContext(securityContext);
 
         Method method = SampleService.class.getMethod("sampleMethod");

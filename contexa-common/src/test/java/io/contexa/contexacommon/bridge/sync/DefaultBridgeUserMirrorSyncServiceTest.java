@@ -182,6 +182,22 @@ class DefaultBridgeUserMirrorSyncServiceTest {
     }
 
     @Test
+    @DisplayName("The text of a list an older version kept for the one address of a SAML assertion is replaced by the address")
+    void theTextOfAListKeptForAnAddressIsReplaced() {
+        UserRepository users = mock(UserRepository.class);
+        DefaultBridgeUserMirrorSyncService service = syncing(users, mock(BridgeUserProfileRepository.class),
+                principal -> "kim@corp.example");
+        Users existing = new Users();
+        existing.setId(100L);
+        existing.setEmail("[kim@corp.example]");
+        when(users.findByBridgeSubjectKey(anyString())).thenReturn(Optional.of(existing));
+
+        service.sync(authenticationStamp(), authorizationStamp(), requestContext());
+
+        assertThat(existing.getEmail()).isEqualTo("kim@corp.example");
+    }
+
+    @Test
     @DisplayName("A provider that fails stops nothing")
     void q1_aProviderThatFailsStopsNothing() {
         UserRepository users = mock(UserRepository.class);

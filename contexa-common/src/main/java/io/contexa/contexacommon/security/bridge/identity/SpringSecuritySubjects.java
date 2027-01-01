@@ -20,6 +20,7 @@ import io.contexa.contexacommon.security.bridge.AgentTokenClaims;
 import io.contexa.contexacommon.security.bridge.AuthenticationMethodReferences;
 import io.contexa.contexacommon.security.bridge.BridgeInstants;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
+import io.contexa.contexacommon.security.bridge.BridgeValues;
 import io.contexa.contexacommon.security.bridge.OAuth2AuthenticationSupport;
 import io.contexa.contexacommon.security.bridge.WebAuthnAuthenticationSupport;
 import io.contexa.contexacommon.security.bridge.authentication.BridgeAuthenticationToken;
@@ -32,7 +33,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.lang.Nullable;
 import org.springframework.security.core.AuthenticatedPrincipal;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.security.Principal;
@@ -93,7 +93,7 @@ final class SpringSecuritySubjects {
         }
         return builder
                 .displayName(display)
-                .authorities(authorities(authentication))
+                .authorities(BridgeValues.authorities(authentication))
                 .authentication(facts(authentication, claims, request))
                 .sessionKey(OAuth2AuthenticationSupport.tokenAttribute(authentication, OAuth2AuthenticationSupport.SESSION_ID_CLAIM))
                 .build();
@@ -131,7 +131,7 @@ final class SpringSecuritySubjects {
                 ? details.getAccount().getEmail()
                 : text(claims.get("email"));
         return ContexaSubject.of(accountName, email)
-                .authorities(authorities(authentication))
+                .authorities(BridgeValues.authorities(authentication))
                 .authentication(facts(authentication, claims, request))
                 .sessionKey(OAuth2AuthenticationSupport.tokenAttribute(authentication, OAuth2AuthenticationSupport.SESSION_ID_CLAIM))
                 .build();
@@ -165,20 +165,6 @@ final class SpringSecuritySubjects {
             problems.add(SubjectProblem.EMAIL_PROVIDER_FAILED, provider.getClass().getName(), failure);
             return null;
         }
-    }
-
-    private static List<String> authorities(Authentication authentication) {
-        Collection<? extends GrantedAuthority> granted = authentication.getAuthorities();
-        if (granted == null || granted.isEmpty()) {
-            return List.of();
-        }
-        List<String> authorities = new ArrayList<>(granted.size());
-        for (GrantedAuthority authority : granted) {
-            if (authority != null && authority.getAuthority() != null) {
-                authorities.add(authority.getAuthority());
-            }
-        }
-        return authorities;
     }
 
     @Nullable
@@ -241,11 +227,7 @@ final class SpringSecuritySubjects {
 
     @Nullable
     static String text(@Nullable Object value) {
-        if (value == null) {
-            return null;
-        }
-        String text = value.toString().trim();
-        return text.isEmpty() ? null : text;
+        return BridgeValues.text(value);
     }
 
     /** The problems of one resolution, counted and reported as they are met. */

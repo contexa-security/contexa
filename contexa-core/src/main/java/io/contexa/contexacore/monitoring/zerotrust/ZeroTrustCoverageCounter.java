@@ -56,6 +56,8 @@ public class ZeroTrustCoverageCounter {
     public static final String UNCERTIFIED_RESOURCE = "UNCERTIFIED_RESOURCE";
     /** The method policies or the delegator's authority refused the call; a refusal is not analysed. */
     public static final String POLICY_DENIED = "POLICY_DENIED";
+    /** The application signed in a user Contexa cannot name: ENFORCE refuses the call, SHADOW lets it run. */
+    public static final String UNIDENTIFIED_USER = "UNIDENTIFIED_USER";
     /** An agent's read passed while the first request of its kind is decided; that decision answers it. */
     public static final String PASSED_WITH_LEADING_REQUEST = "PASSED_WITH_LEADING_REQUEST";
     /** A person's call from a changed context past the decisions of a new context the window allows. */

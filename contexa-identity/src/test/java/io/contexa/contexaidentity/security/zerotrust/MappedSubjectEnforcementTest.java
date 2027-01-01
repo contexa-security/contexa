@@ -54,6 +54,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -119,21 +120,42 @@ class MappedSubjectEnforcementTest {
     @DisplayName("A CHALLENGE of the user the mapper named is read under that ID and stops the request of a user signed in with the application's own principal object")
     void aStoredChallengeOfTheMappedUserStopsTheRequest() throws Exception {
         when(actions.getCurrentAction(eq("kim01"), any())).thenReturn(ZeroTrustAction.CHALLENGE);
-        ZeroTrustChallengeFilter filter = new ZeroTrustChallengeFilter(mock(ChallengeMfaInitializer.class),
-                responseWriter, mock(AuthUrlProvider.class), mock(MfaSessionRepository.class),
-                mock(MfaStateMachineIntegrator.class), mock(DistributedLockService.class),
-                mock(MfaFlowUrlRegistry.class), actions);
-        filter.setSandboxStepUp(stepUp);
         MockHttpServletRequest request = mapped(apiRequest());
         MockFilterChain chain = new MockFilterChain();
 
-        filter.doFilter(request, new MockHttpServletResponse(), chain);
+        challenge().doFilter(request, new MockHttpServletResponse(), chain);
 
         assertThat(chain.getRequest()).as("the request was stopped").isNull();
         verify(stepUp).resolvedByHostReauthentication(any(HttpServletRequest.class), eq(application), eq("kim01"));
         verify(responseWriter).writeErrorResponse(any(), eq(401), eq("MFA_CHALLENGE_REQUIRED"), anyString(),
                 anyString(), anyMap());
         verify(actions, never()).getCurrentAction(eq("unknown"), any());
+    }
+
+    /** All the sign-ins Contexa cannot name would share the decision of one name, and one BLOCK would shut them all out. */
+    @Test
+    @DisplayName("A sign-in Contexa cannot name has no decision of its own: the filters read none for it and let the request go on")
+    void aSignInWithoutANameReadsNoDecision() throws Exception {
+        when(actions.getCurrentAction(any())).thenReturn(ZeroTrustAction.BLOCK);
+        when(actions.getCurrentAction(any(), any())).thenReturn(ZeroTrustAction.BLOCK);
+        MockFilterChain blocked = new MockFilterChain();
+        MockFilterChain challenged = new MockFilterChain();
+
+        accessControl().doFilter(apiRequest(), new MockHttpServletResponse(), blocked);
+        challenge().doFilter(apiRequest(), new MockHttpServletResponse(), challenged);
+
+        assertThat(blocked.getRequest()).as("the request went on").isNotNull();
+        assertThat(challenged.getRequest()).as("the request went on").isNotNull();
+        verifyNoInteractions(actions, responseWriter, blockedUsers);
+    }
+
+    private ZeroTrustChallengeFilter challenge() {
+        ZeroTrustChallengeFilter filter = new ZeroTrustChallengeFilter(mock(ChallengeMfaInitializer.class),
+                responseWriter, mock(AuthUrlProvider.class), mock(MfaSessionRepository.class),
+                mock(MfaStateMachineIntegrator.class), mock(DistributedLockService.class),
+                mock(MfaFlowUrlRegistry.class), actions);
+        filter.setSandboxStepUp(stepUp);
+        return filter;
     }
 
     private ZeroTrustAccessControlFilter accessControl() {

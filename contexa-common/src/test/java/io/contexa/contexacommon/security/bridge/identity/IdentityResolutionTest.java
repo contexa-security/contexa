@@ -445,6 +445,57 @@ class IdentityResolutionTest {
     }
 
     @Test
+    @DisplayName("Without a request the mapper names the user as on a request; where it names nobody, fails or is not there, nobody is named")
+    void withoutARequestTheMapperNamesTheUser() {
+        Authentication own = UsernamePasswordAuthenticationToken.authenticated(new LegacyUser("kim01"), null, List.of());
+        ContexaSubjectMapper mapper = signIn -> Optional.of(KIM);
+
+        ContexaIdentity named = resolution(null, mapper, null).resolveWithoutRequest(own);
+
+        assertThat(named.getUserId()).isEqualTo("kim01");
+        assertThat(named.isNamedByMapper()).isTrue();
+        assertThat(named.getAuthentication()).isSameAs(own);
+        assertThat(resolution(null, mapper, null).resolveWithoutRequest(null)).as("no user").isNull();
+        assertThat(resolution(null, signIn -> Optional.empty(), null).resolveWithoutRequest(own)).as("nobody").isNull();
+        assertThat(resolution(null, signIn -> {
+            throw new IllegalStateException("directory down");
+        }, null).resolveWithoutRequest(own)).as("a failing mapper").isNull();
+        assertThat(resolution(view -> Optional.of(KIM), null, null).resolveWithoutRequest(own)).as("no mapper").isNull();
+        assertThat(new IdentityResolution(IdentityResolution.Settings.defaults(), null, mapper, null,
+                signIn -> "admin", new IdentityDiagnostics()).resolveWithoutRequest(own)).as("an account of Contexa").isNull();
+    }
+
+    @Test
+    @DisplayName("A user put in the request attribute later is the request's where the order asks the attribute before what named the user, or nobody was named")
+    void aUserNamedInTheAttributeLaterIsTheRequestsWhereTheOrderAsksItFirst() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        ContexaIdentity technical = ContexaIdentity.resolved(ContexaSubject.of("erp-service", null).build(),
+                ContexaIdentity.Source.SPRING_SECURITY, List.of(), null);
+        IdentityResolution attributeFirst = ordered("request-attribute", "spring-security", "resolver");
+        IdentityResolution springFirst = ordered("spring-security", "resolver", "request-attribute");
+
+        assertThat(attributeFirst.isNamedSince(request, technical)).as("nothing in the attribute").isFalse();
+        request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE, KIM);
+
+        assertThat(attributeFirst.isNamedSince(request, technical)).as("the attribute is asked first").isTrue();
+        assertThat(springFirst.isNamedSince(request, technical)).as("Spring Security is asked first").isFalse();
+        assertThat(springFirst.isNamedSince(request, ContexaIdentity.absent())).as("nobody was named").isTrue();
+        assertThat(attributeFirst.isNamedSince(request, ContexaIdentity.resolved(KIM,
+                ContexaIdentity.Source.REQUEST_ATTRIBUTE, List.of(), null))).as("the same user").isFalse();
+        assertThat(attributeFirst.isNamedSince(request, ContexaIdentity.resolved(ContexaSubject.of("admin", null).build(),
+                ContexaIdentity.Source.CONTEXA_ACCOUNT, List.of(), null))).as("an account of Contexa").isFalse();
+        assertThat(ordered("spring-security").isNamedSince(request, ContexaIdentity.absent())).as("the attribute is not read")
+                .isFalse();
+    }
+
+    private static IdentityResolution ordered(String... sources) {
+        BridgeProperties properties = new BridgeProperties();
+        properties.setIdentitySources(List.of(sources));
+        return new IdentityResolution(IdentityResolution.Settings.of(properties), null, null, null,
+                IdentityResolution.Accounts.NONE, new IdentityDiagnostics());
+    }
+
+    @Test
     @DisplayName("Without Spring Security: a user named without an address gets the address the address provider knows (the same rule with and without Spring Security)")
     void aResolverUserWithoutMailGetsTheProvidersMail() {
         BridgeUserEmailProvider provider = userId -> userId + "@corp.example";

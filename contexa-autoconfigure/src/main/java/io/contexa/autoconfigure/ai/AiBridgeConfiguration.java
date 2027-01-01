@@ -238,7 +238,8 @@ public class AiBridgeConfiguration {
     /**
      * The one function that makes the identity of a request, from the application's declarations: its
      * {@link ContexaSubjectResolver}, its {@link ContexaSubjectMapper} and its {@link BridgeUserEmailProvider}, each at
-     * most one. Two resolvers or two mappers stop the start, since Contexa would not know which one names the user.
+     * most one. Two resolvers or two mappers stop the start, since Contexa would not know which one names the user. Two
+     * mail address providers do not: nobody is mistaken for another, but neither is asked, and the log says so.
      */
     @Bean(name = "contexaIdentityResolution")
     @ConditionalOnMissingBean
@@ -254,9 +255,24 @@ public class AiBridgeConfiguration {
                 IdentityResolution.Settings.of(properties),
                 single(beanFactory, ContexaSubjectResolver.class),
                 single(beanFactory, ContexaSubjectMapper.class),
-                beanFactory.getBeanProvider(BridgeUserEmailProvider.class).getIfUnique(),
+                emailProvider(beanFactory),
                 accounts,
                 contexaIdentityDiagnostics);
+    }
+
+    @Nullable
+    private static BridgeUserEmailProvider emailProvider(ListableBeanFactory beanFactory) {
+        BridgeUserEmailProvider provider = beanFactory.getBeanProvider(BridgeUserEmailProvider.class).getIfUnique();
+        if (provider == null) {
+            String[] names = beanFactory.getBeanNamesForType(BridgeUserEmailProvider.class, true, false);
+            if (names.length > 1) {
+                log.error("[Contexa] Bridge: the application has {} beans of BridgeUserEmailProvider {}, and Contexa asks none"
+                        + " of them, so a user whose sign-in shows no mail address has none and cannot be sent a verification"
+                        + " code. Keep one BridgeUserEmailProvider bean, or mark one @Primary.", names.length,
+                        Arrays.toString(names));
+            }
+        }
+        return provider;
     }
 
     @Nullable

@@ -18,13 +18,13 @@ package io.contexa.contexacommon.security.bridge.resolver;
 import java.util.Locale;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacommon.security.bridge.BridgeSemanticBoundaryPolicy;
+import io.contexa.contexacommon.security.bridge.BridgeValues;
 import io.contexa.contexacommon.security.bridge.sensor.RequestContextSnapshot;
 import io.contexa.contexacommon.security.bridge.stamp.AuthorizationEffect;
 import io.contexa.contexacommon.security.bridge.stamp.AuthorizationStamp;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.Instant;
@@ -49,9 +49,7 @@ public class SecurityContextAuthorizationStampResolver implements AuthorizationS
         if (principalId == null) {
             return Optional.empty();
         }
-        List<String> authenticationAuthorities = authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .toList();
+        List<String> authenticationAuthorities = BridgeValues.authorities(authentication);
         LinkedHashSet<String> roles = new LinkedHashSet<>();
         for (String resolvedRole : SecurityContextStampSupport.extractStringList(authentication, config.getRoleKeys())) {
             String normalizedRole = normalizeRole(resolvedRole);

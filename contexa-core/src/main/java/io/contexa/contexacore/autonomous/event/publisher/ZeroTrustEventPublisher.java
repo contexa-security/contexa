@@ -244,7 +244,7 @@ public class ZeroTrustEventPublisher {
         // which in a token state is the login its token carries.
         putIfPresent(payload, "contextBindingHash", SessionFingerprintUtil.generateNextRequestContextBindingHash(request,
                 tokenSession != null ? tokenSession.toString() : null));
-        populateAuthenticationFallback(authentication, payload);
+        populateAuthenticationFallback(authentication, ContexaIdentity.current(request), payload);
         String userId = ContexaIdentity.userId(request, authentication);
         if (request != null) {
             request.removeAttribute(STORED_SECURITY_CONTEXT_CACHE);
@@ -553,7 +553,7 @@ public class ZeroTrustEventPublisher {
         }
         promoteProtectableDescriptor(payload);
 
-        populateAuthenticationFallback(authentication, payload);
+        populateAuthenticationFallback(authentication, requestInfo != null ? requestInfo.getIdentity() : null, payload);
         if (!deferStoredSecurityContext) {
             populateStoredSecurityContext(effectiveUserId, requestInfo, payload);
         }
@@ -880,7 +880,8 @@ public class ZeroTrustEventPublisher {
         } catch (Exception e) {
             log.error("Failed to resolve effective user id from request context", e);
         }
-        return ContexaIdentity.subjectId(authentication);
+        String userId = ContexaIdentity.userId(null, authentication);
+        return userId != null ? userId : ContexaIdentity.subjectId(authentication);
     }
     private TieredStrategyProperties.Security getSecurity() {
         return properties != null ? properties.getSecurity() : null;
@@ -1223,7 +1224,8 @@ public class ZeroTrustEventPublisher {
         promoteProtectableDescriptor(payload);
     }
 
-    private void populateAuthenticationFallback(Authentication authentication, Map<String, Object> payload) {
+    private void populateAuthenticationFallback(Authentication authentication, @Nullable ContexaIdentity identity,
+                                                Map<String, Object> payload) {
         // What the access token says about how the request was authorised; a session has none.
         CredentialFacts.of(authentication, bridgeProperties != null && bridgeProperties.getDelegation() != null
                         ? bridgeProperties.getDelegation().getToken() : null)
@@ -1232,7 +1234,12 @@ public class ZeroTrustEventPublisher {
         if (bridgeAuthenticationType != null && !hasNonNullPayload(payload, "authMethod")) {
             payload.put("authMethod", bridgeAuthenticationType);
         }
-        if (authentication == null) {
+        if (authentication == null || authentication.getAuthorities() == null) {
+            return;
+        }
+        if (identity != null && identity.isNamedForContexa()) {
+            // The authorities of the user the application named are those it stated, in the bridge's stamps; the
+            // authentication its Spring Security holds meanwhile, such as a technical account's, is another's.
             return;
         }
         List<String> authorities = sanitizeEvidenceAuthorities(authentication.getAuthorities().stream()
