@@ -28,7 +28,8 @@ import java.util.function.Supplier;
  * Tells at the start, in one error line per layer, which layer model set in
  * {@code contexa.security.tiered.llm.layer1.model} or {@code layer2.model} cannot be made and which model runs in its
  * place: an application that ran keeps running whatever model is set, and without this line only a selection
- * record would tell.
+ * record would tell. The model a layer judges the requests of agents with ({@code agent-model}) is told the same way,
+ * in a line of its own.
  */
 @Slf4j
 public class TieredLayerModelVerifier implements SmartInitializingSingleton {
@@ -62,7 +63,9 @@ public class TieredLayerModelVerifier implements SmartInitializingSingleton {
             return;
         }
         verify(1);
+        verifyAgentModel(1);
         verify(2);
+        verifyAgentModel(2);
     }
 
     private void verify(int layer) {
@@ -76,9 +79,27 @@ public class TieredLayerModelVerifier implements SmartInitializingSingleton {
                 layer, modelId, layer, replacement(layer));
     }
 
-    /** The model the selection takes instead: the layer's backup model, else the primary chat model. */
+    private void verifyAgentModel(int layer) {
+        String modelId = properties.getAgentModelNameForTier(layer);
+        if (modelId == null || usable(modelId)) {
+            return;
+        }
+        String layerModel = properties.getModelNameForTier(layer);
+        log.error("[TieredLayerModel] contexa.security.tiered.llm.layer{}.agent-model '{}' cannot be used, so layer {} "
+                        + "judges the requests of agents acting for a person on {}: no chat runtime binding has this "
+                        + "model id and the primary chat model cannot be copied with it. Bind a chat model with "
+                        + "contexa.llm.bindings.chat to run it.",
+                layer, modelId, layer,
+                layerModel != null && usable(layerModel) ? "'" + layerModel + "'" : replacement(layer));
+    }
+
+    /**
+     * The model the selection takes instead: the layer's backup model, which only a layer with a model of its own has,
+     * else the primary chat model.
+     */
     private String replacement(int layer) {
-        String backup = properties.getBackupModelNameForTier(layer);
+        String backup = properties.getModelNameForTier(layer) != null
+                ? properties.getBackupModelNameForTier(layer) : null;
         if (backup != null && usable(backup)) {
             return "'" + backup + "'";
         }

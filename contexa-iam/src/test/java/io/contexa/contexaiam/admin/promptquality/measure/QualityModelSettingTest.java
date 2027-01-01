@@ -18,6 +18,7 @@ package io.contexa.contexaiam.admin.promptquality.measure;
 import io.contexa.contexacore.config.TieredLLMProperties;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -62,5 +63,28 @@ class QualityModelSettingTest {
         // A primary chat model changed under layers with no model of their own makes the measurements before stale.
         assertThat(QualityModelSetting.hash(qwen)).isNotEqualTo(QualityModelSetting.hash(other))
                 .isNotEqualTo(QualityModelSetting.hash(none));
+    }
+
+    /**
+     * A server that sets no agent model keeps the setting its measurements were taken under, name for name; one that
+     * sets or changes an agent model measures anew, since the decisions of agents are then another model's.
+     */
+    @Test
+    @DisplayName("an agent model is another setting, and a server without one keeps the setting it had")
+    void anAgentModelIsAnotherSettingAndAServerWithoutOneKeepsIts() {
+        TieredLLMProperties models = new TieredLLMProperties();
+        models.getLayer1().setModel("model-one");
+        Map<String, String> without = QualityModelSetting.settings(new TieredStrategyProperties(), models, null, "qwen3:8b");
+        models.getLayer1().setAgentModel(" ");
+        Map<String, String> blank = QualityModelSetting.settings(new TieredStrategyProperties(), models, null, "qwen3:8b");
+        models.getLayer1().setAgentModel("model-agents");
+        Map<String, String> set = QualityModelSetting.settings(new TieredStrategyProperties(), models, null, "qwen3:8b");
+
+        assertThat(without).doesNotContainKeys(QualityModelSetting.FIRST_AGENT_MODEL, QualityModelSetting.SECOND_AGENT_MODEL);
+        assertThat(blank).isEqualTo(without);
+        assertThat(set).containsEntry(QualityModelSetting.FIRST_AGENT_MODEL, "model-agents")
+                .doesNotContainKey(QualityModelSetting.SECOND_AGENT_MODEL);
+        assertThat(QualityModelSetting.hash(set)).isNotEqualTo(QualityModelSetting.hash(without));
+        assertThat(QualityModelSetting.changed(without, set)).containsOnlyKeys(QualityModelSetting.FIRST_AGENT_MODEL);
     }
 }

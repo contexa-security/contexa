@@ -25,6 +25,7 @@ import io.contexa.contexacore.std.llm.model.DynamicModelRegistry;
 import io.contexa.contexacore.std.llm.model.ModelDescriptor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -205,5 +206,61 @@ class DynamicModelSelectionStrategyTest {
                 .containsEntry("modelSelectionSource", "tier:1")
                 .containsEntry("modelSelectionFallbackUsed", true)
                 .containsEntry("modelSelectionFailure", "Requested model not available: missing-model");
+    }
+
+    /** An agent model that cannot be used stops no decision: the layer's model judges, recorded as a fallback. */
+    @Test
+    @DisplayName("an agent model that is missing gives way to the layer model, recorded as a fallback without an alarm")
+    void anAgentModelThatIsMissingGivesWayToTheLayerModel() {
+        TieredLLMProperties properties = new TieredLLMProperties();
+        properties.getLayer1().setModel("tier-model");
+        properties.getLayer1().setAgentModel("agent-model");
+        DynamicModelSelectionStrategy strategy = new DynamicModelSelectionStrategy(modelRegistry, properties, primaryChatModel);
+        when(modelRegistry.getModel("agent-model")).thenThrow(new IllegalStateException("missing"));
+        when(modelRegistry.getModel("tier-model")).thenReturn(tierModel);
+        ExecutionContext context = ExecutionContext.builder().tier(1).build()
+                .addMetadata(ExecutionContext.DELEGATED_AGENT_REQUEST, Boolean.TRUE);
+
+        assertThat(strategy.selectModel(context)).isSameAs(tierModel);
+
+        assertThat(alarms()).isEmpty();
+        assertThat(context.getMetadata())
+                .containsEntry("selectedModelId", "tier-model")
+                .containsEntry("modelSelectionSource", "tier:1")
+                .containsEntry("modelSelectionFallbackUsed", true)
+                .containsEntry("modelSelectionCandidates", List.of("agent-model", "tier-model"));
+    }
+
+    /** With neither an agent model nor a layer model left the primary chat model judges, recorded as a fallback. */
+    @Test
+    @DisplayName("an agent model that is missing in a layer without a model gives way to the primary chat model")
+    void anAgentModelThatIsMissingGivesWayToThePrimaryModel() {
+        TieredLLMProperties properties = new TieredLLMProperties();
+        properties.getLayer1().setAgentModel("agent-model");
+        DynamicModelSelectionStrategy strategy = new DynamicModelSelectionStrategy(modelRegistry, properties, primaryChatModel);
+        when(modelRegistry.getModel("agent-model")).thenThrow(new IllegalStateException("missing"));
+        ExecutionContext context = ExecutionContext.builder().tier(1).build()
+                .addMetadata(ExecutionContext.DELEGATED_AGENT_REQUEST, Boolean.TRUE);
+
+        assertThat(strategy.selectModel(context)).isSameAs(primaryChatModel);
+
+        assertThat(context.getMetadata())
+                .containsEntry("modelSelectionSource", "primary_chat_model")
+                .containsEntry("modelSelectionFallbackUsed", true);
+    }
+
+    /** A person's request never asks for the agent model, whatever state that model is in. */
+    @Test
+    @DisplayName("a person's request never looks for the agent model")
+    void aPersonsRequestNeverLooksForTheAgentModel() {
+        TieredLLMProperties properties = new TieredLLMProperties();
+        properties.getLayer1().setModel("tier-model");
+        properties.getLayer1().setAgentModel("agent-model");
+        DynamicModelSelectionStrategy strategy = new DynamicModelSelectionStrategy(modelRegistry, properties, primaryChatModel);
+        when(modelRegistry.getModel("tier-model")).thenReturn(tierModel);
+
+        assertThat(strategy.selectModel(ExecutionContext.builder().tier(1).build())).isSameAs(tierModel);
+
+        verify(modelRegistry, never()).getModel("agent-model");
     }
 }

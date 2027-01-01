@@ -48,6 +48,7 @@ import reactor.core.publisher.Mono;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -133,6 +134,27 @@ class SealedDecisionReplayTest {
         assertThat(drawing.result.secondPasses()).extracting(SealedDecisionReplayService.SecondPass::action)
                 .containsExactly("BLOCK", "CHALLENGE");
         assertThat(drawing.result.secondPasses()).allSatisfy(pass -> assertThat(pass.failure()).isNull());
+    }
+
+    /**
+     * The decision of an agent's request is drawn again for the model that judges such requests now, in both passes:
+     * the sealed canonical context keeps the subject kind the publisher recorded, the sealed request facts do not.
+     */
+    @Test
+    @DisplayName("A replay of an agent's decision is marked as an agent's in both passes")
+    void aReplayOfAnAgentsDecisionIsMarkedAsAnAgents() {
+        Map<String, Boolean> expected = Map.of("DELEGATED_AGENT", true, "HUMAN_USER", false,
+                "AUTONOMOUS_AGENT", false);
+        expected.forEach((kind, delegated) -> {
+            ObjectNode sealedCase = (ObjectNode) goldenCase("A3").deepCopy();
+            ((ObjectNode) sealedCase.path("canonicalContext")).withObject("attributes")
+                    .put("executionSubjectKind", kind);
+
+            Drawing drawing = replay(sealedCase, List.of("model-two"), "ESCALATE");
+
+            assertThat(drawing.delegated).as(kind).containsExactly(delegated, delegated);
+        });
+        assertThat(replay(goldenCase("A3")).delegated).as("a decision sealed without the kind").containsExactly(false);
     }
 
     /** A first pass that does not hand the request over is not followed by a second pass, whatever models are given. */
@@ -546,7 +568,8 @@ class SealedDecisionReplayTest {
      */
     private record Drawing(SealedDecisionReplayService.Result result, List<String> userPrompts, List<Integer> tiers,
                            List<String> models, List<String> pinned, List<String> systemPrompts,
-                           List<Boolean> keptPrompts, long keptContextBytes, boolean released) {
+                           List<Boolean> keptPrompts, long keptContextBytes, boolean released,
+                           List<Boolean> delegated) {
     }
 
     private static Drawing replay(JsonNode goldenCase) {
@@ -591,6 +614,7 @@ class SealedDecisionReplayTest {
             List<String> pinned = new ArrayList<>();
             List<String> systemPrompts = new ArrayList<>();
             List<Boolean> keptPrompts = new ArrayList<>();
+            List<Boolean> delegated = new ArrayList<>();
             PipelineOrchestrator pipeline = new PipelineOrchestrator(List.of()) {
                 @Override
                 @SuppressWarnings("unchecked")
@@ -602,6 +626,7 @@ class SealedDecisionReplayTest {
                     Integer tier = request.getParameter("platformAnalysisTier", Integer.class);
                     String model = request.getParameter("requestedModelId", String.class);
                     tiers.add(tier);
+                    delegated.add(request.getParameter("platformDelegatedAgentRequest", Boolean.class));
                     models.add(model);
                     keptPrompts.add(Boolean.TRUE.equals(
                             request.getParameter(PromptRuntimeTelemetrySupport.KEEP_DRAWN_PROMPTS, Boolean.class)));
@@ -640,7 +665,7 @@ class SealedDecisionReplayTest {
                 }
             }
             return new Drawing(result, userPrompts, tiers, models, pinned, systemPrompts, keptPrompts,
-                    sections.canonicalContextCacheBytes(), released);
+                    sections.canonicalContextCacheBytes(), released, delegated);
         }
         finally {
             TimeZone.setDefault(original);

@@ -382,6 +382,20 @@ class PromptQualityMeasurementsPostgresTest {
         assertThat(otherSetting.estimate(SCOPE, PROMPT, 1, null, 3).reusable()).isZero();
     }
 
+    /** The models the server is set to ask, with those set for the requests of agents, each named once. */
+    @Test
+    @DisplayName("the models a server asks are those of its layers and then those set for the requests of agents")
+    void theModelsAServerAsksNameThoseSetForAgentsToo() {
+        PromptQualityCases cases = cases(all.cases().subList(0, 1));
+        PromptQualityMeasurements.Replayer replayer = standInOf(all.cases().subList(0, 1));
+
+        assertThat(measurements(cases, replayer, settings(1, 2, 0), QualityMeasureLock.local(), "server-a",
+                Map.of("layer1.model", "people", "layer2.model", "people", "layer1.agentModel", "agents",
+                        "layer2.agentModel", "agents"), line()).models()).containsExactly("people", "agents");
+        assertThat(measurements(cases, replayer, settings(1, 2, 0), QualityMeasureLock.local(), "server-a", SETTINGS,
+                line()).models()).containsExactly("stand-in-model");
+    }
+
     /**
      * A measurement taken anew uses no kept answer, so the model is asked for every answer and the
      * estimate counts every one as a replay; it is marked, and with the first measurement of the version, whose answers

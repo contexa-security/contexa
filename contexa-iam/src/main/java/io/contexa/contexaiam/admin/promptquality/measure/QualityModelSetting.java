@@ -38,7 +38,8 @@ import java.util.TreeSet;
 /**
  * The model setting of a measurement: the server settings that change an answer, before the
  * measurement runs, and the models that answered, after it. Two measurements are compared only when the two are the
- * same. The settings are the models each layer asks (its own, else the primary chat model's), the options of each
+ * same. The settings are the models each layer asks (its own, else the primary chat model's, and the one it asks for
+ * the requests of agents when one is set), the options of each
  * layer's request (output limit, reasoning effort, verbosity, thinking, budget profile), the determinism of the call,
  * the structured output, the prompt's truncation and argument excerpts, the minimum-action rules and their mode, what
  * an ESCALATE left after the second pass ends in and the context format the cases are read in. Timeouts, caches and the
@@ -51,6 +52,10 @@ public final class QualityModelSetting {
     public static final String FIRST_MODEL = "layer1.model";
     /** The setting of the model the second layer asks. */
     public static final String SECOND_MODEL = "layer2.model";
+    /** The setting of the model the first layer asks for an agent acting for a person, there when one is set. */
+    public static final String FIRST_AGENT_MODEL = "layer1.agentModel";
+    /** The setting of the model the second layer asks for an agent acting for a person, there when one is set. */
+    public static final String SECOND_AGENT_MODEL = "layer2.agentModel";
     private static final String SETTINGS = "settings=";
     private static final String MODELS = "models=";
     private static final String UNKNOWN_MODELS = "unknown";
@@ -82,6 +87,9 @@ public final class QualityModelSetting {
         if (models != null) {
             settings.put("layer1.backupModel", String.valueOf(models.getBackupModelNameForTier(1)));
             settings.put("layer2.backupModel", String.valueOf(models.getBackupModelNameForTier(2)));
+            // Left out when none is set, so that the measurements a server took without one stay comparable.
+            putModel(settings, FIRST_AGENT_MODEL, models.getAgentModelNameForTier(1), null);
+            putModel(settings, SECOND_AGENT_MODEL, models.getAgentModelNameForTier(2), null);
         }
         TieredStrategyProperties.Layer1 first = strategy.getLayer1();
         settings.put("layer1.maxOutputTokens", String.valueOf(first.getMaxOutputTokens()));

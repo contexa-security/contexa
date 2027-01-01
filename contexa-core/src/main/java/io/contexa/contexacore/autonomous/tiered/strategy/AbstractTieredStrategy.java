@@ -30,6 +30,8 @@ import io.contexa.contexacore.autonomous.tiered.prompt.SimilarCases;
 import io.contexa.contexacore.autonomous.context.support.PastRecordScope;
 import io.contexa.contexacore.autonomous.baseline.DecisionBaselines;
 import io.contexa.contexacore.autonomous.baseline.LearningSubject;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.context.support.PastRecordQuery;
 import io.contexa.contexacore.autonomous.context.support.PastRecordGroup;
 import io.contexa.contexacommon.domain.EventTimeZone;
@@ -2336,7 +2338,8 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         applyOpenAiRuntimeOptions(request, event);
         applyAnthropicRuntimeOptions(request);
         // The prompt estimate is calibrated for the model the analysis runs on.
-        ChatModel analysisModel = analysisChatModel();
+        boolean delegatedAgent = delegatedAgentRequest(event);
+        ChatModel analysisModel = analysisChatModel(delegatedAgent);
         String analysisModelName = analysisModel != null && analysisModel.getOptions() != null
                 ? analysisModel.getOptions().getModel()
                 : null;
@@ -2379,6 +2382,8 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         // The platform's determinism settings; the request's own temperature and seed never reach the call.
         // The layer's tier, so a configured layer model applies.
         request.withParameter("platformAnalysisTier", analysisTier());
+        // Whether an agent sends the request for a person, so the layer's agent model applies when one is set.
+        request.withParameter("platformDelegatedAgentRequest", delegatedAgent);
         TieredStrategyProperties.Determinism determinism = tieredStrategyProperties.getDeterminism();
         if (determinism != null && determinism.getTemperature() != null) {
             request.withParameter("platformDeterminismTemperature", determinism.getTemperature());
@@ -2421,8 +2426,11 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
      * (the same context the security decision call builds: no tier, no model): native when its provider enforces
      * schemas and its options can carry one; null when it cannot be told.
      */
-    /** The chat model the analysis will run on, selected on this layer's tier; null when it cannot be selected. */
-    private ChatModel analysisChatModel() {
+    /**
+     * The chat model the analysis will run on, selected on this layer's tier and for the kind of subject the request
+     * acts as; null when it cannot be selected.
+     */
+    private ChatModel analysisChatModel(boolean delegatedAgent) {
         ModelSelectionStrategy selection = modelSelectionStrategy != null ? modelSelectionStrategy.get() : null;
         if (selection == null) {
             return null;
@@ -2430,6 +2438,9 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         try {
             ExecutionContext selectionContext = ExecutionContext.from(new Prompt(""));
             selectionContext.setTier(analysisTier());
+            if (delegatedAgent) {
+                selectionContext.addMetadata(ExecutionContext.DELEGATED_AGENT_REQUEST, Boolean.TRUE);
+            }
             return selection.selectModel(selectionContext);
         } catch (RuntimeException e) {
             log.error("[{}] The chat model of the analysis could not be selected", getLayerName(), e);
@@ -2454,6 +2465,16 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     /** The model tier of this layer's analysis: 2 for the second layer, 1 otherwise. */
     protected int analysisTier() {
         return "Layer2".equalsIgnoreCase(getLayerName()) ? 2 : 1;
+    }
+
+    /**
+     * Whether an agent acting for a person sends the request: the subject kind the event publisher decided from the
+     * authentication and the delegation, which the decision's key and its learning read as well. The publisher writes
+     * it over whatever the request states.
+     */
+    protected boolean delegatedAgentRequest(SecurityEvent event) {
+        ZeroTrustSubject subject = ZeroTrustSubject.of(event);
+        return subject != null && subject.kind() == SubjectKind.DELEGATED_AGENT;
     }
 
     private static boolean explicitStructuredOutputMode(SecurityEvent event) {

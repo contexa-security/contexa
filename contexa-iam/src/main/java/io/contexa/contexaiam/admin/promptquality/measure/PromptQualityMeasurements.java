@@ -378,12 +378,13 @@ public class PromptQualityMeasurements implements AutoCloseable {
     }
 
     /**
-     * The models this server is set to ask now, of the first layer and then the second, each once;
-     * the confirmation of a version names the model setting by them.
+     * The models this server is set to ask now, of the first layer and then the second, each once,
+     * and then those set for the requests of agents; the confirmation of a version names the model setting by them.
      */
     public List<String> models() {
         Map<String, String> now = modelSettings.get();
-        return Stream.of(QualityModelSetting.FIRST_MODEL, QualityModelSetting.SECOND_MODEL).map(now::get)
+        return Stream.of(QualityModelSetting.FIRST_MODEL, QualityModelSetting.SECOND_MODEL,
+                        QualityModelSetting.FIRST_AGENT_MODEL, QualityModelSetting.SECOND_AGENT_MODEL).map(now::get)
                 .filter(model -> model != null && !model.isBlank() && !"null".equals(model)).distinct().toList();
     }
 

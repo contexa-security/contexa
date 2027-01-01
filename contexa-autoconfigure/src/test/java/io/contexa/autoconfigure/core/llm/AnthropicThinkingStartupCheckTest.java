@@ -69,6 +69,29 @@ class AnthropicThinkingStartupCheckTest {
                         .hasMessageContaining("claude-opus-5-5 cannot turn thinking off"));
     }
 
+    /** The layer's settings go out with its agent model too, so what that model refuses stops the start as well. */
+    @Test
+    @DisplayName("Thinking off on an agent model that always thinks is refused, and told once when both models do")
+    void thinkingOffOnAnAgentModelThatAlwaysThinksIsRefused() {
+        runner.withPropertyValues(
+                        "contexa.security.tiered.llm.layer1.model=claude-haiku-4-5",
+                        "contexa.security.tiered.layer1.anthropic-thinking=OFF")
+                .run(context -> assertThat(context).hasNotFailed());
+        runner.withPropertyValues(
+                        "contexa.security.tiered.llm.layer1.model=claude-haiku-4-5",
+                        "contexa.security.tiered.llm.layer1.agent-model=claude-opus-5-5",
+                        "contexa.security.tiered.layer1.anthropic-thinking=OFF")
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasMessageContaining("contexa.security.tiered.layer1.anthropic-thinking=OFF")
+                        .hasMessageContaining("claude-opus-5-5 cannot turn thinking off"));
+        runner.withPropertyValues(
+                        "contexa.security.tiered.llm.layer1.model=claude-opus-5-5",
+                        "contexa.security.tiered.llm.layer1.agent-model=claude-opus-5-5",
+                        "contexa.security.tiered.layer1.anthropic-thinking=OFF")
+                .run(context -> assertThat(context).hasFailed().getFailure().message()
+                        .containsOnlyOnce("claude-opus-5-5 cannot turn thinking off"));
+    }
+
     @Test
     @DisplayName("A thinking budget on a model that refuses it is refused")
     void aThinkingBudgetOnAModelThatRefusesItIsRefused() {

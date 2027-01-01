@@ -43,6 +43,12 @@ public class TieredLLMProperties {
     @Data
     public static class LayerConfig {
         private String model;
+        /**
+         * The model that judges the requests of an agent acting for a person in this layer. Empty: the layer's model
+         * judges them too. The requests of people, of service clients and of agents acting on their own always run on
+         * the layer's model.
+         */
+        private String agentModel;
         private BackupConfig backup;
 
         @Data
@@ -92,6 +98,15 @@ public class TieredLLMProperties {
         }
 
         return modelName.trim();
+    }
+
+    /** The model set for the requests of agents acting for a person in the layer, or null when none is set. */
+    public String getAgentModelNameForTier(int tier) {
+        validateTier(tier);
+
+        LayerConfig config = tier == 2 ? layer2 : layer1;
+        String agentModel = config != null ? config.getAgentModel() : null;
+        return agentModel != null && !agentModel.isBlank() ? agentModel.trim() : null;
     }
 
     public String getBackupModelNameForTier(int tier) {

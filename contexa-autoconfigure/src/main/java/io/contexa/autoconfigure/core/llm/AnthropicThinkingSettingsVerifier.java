@@ -21,7 +21,9 @@ import io.contexa.contexacore.std.llm.client.AnthropicThinkingRules.Findings;
 import io.contexa.contexacore.std.llm.client.AnthropicThinkingRules.Settings;
 import io.contexa.contexacore.std.llm.model.DynamicModelRegistry;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.model.ChatModel;
@@ -39,7 +41,8 @@ import org.springframework.core.env.Environment;
  * adjusts. The settings alone are checked (a budget below the Claude API's minimum, a value Spring AI 1.1 cannot send),
  * and with each layer's Claude model, when it is known, what its capability row says the model refuses. A layer's model
  * is the one {@code contexa.security.tiered.llm.layerN.model} names (resolved as the model call resolves it when the
- * registry is there), or else the primary chat model; a layer on another provider is checked on the settings alone. It
+ * registry is there), or else the primary chat model; a layer on another provider is checked on the settings alone. The
+ * model {@code contexa.security.tiered.llm.layerN.agent-model} names is checked with the same settings, which it gets. It
  * takes nothing at creation and reads the beans once every singleton exists, as the module's other beans here do.
  */
 @Slf4j
@@ -85,35 +88,54 @@ public class AnthropicThinkingSettingsVerifier implements SmartInitializingSingl
     }
 
     private void verify(int layer, Settings settings, int answerLimit, List<String> refusals) {
-        Findings findings = AnthropicThinkingRules.check(TIERED_PREFIX + ".layer" + layer, settings, answerLimit,
-                layerModel(layer));
-        findings.warnings().forEach(warning -> log.warn("[AnthropicThinking] {}", warning));
-        refusals.addAll(findings.refusals());
+        String prefix = TIERED_PREFIX + ".layer" + layer;
+        Findings findings = AnthropicThinkingRules.check(prefix, settings, answerLimit, layerModel(layer));
+        Set<String> warned = new LinkedHashSet<>(findings.warnings());
+        Set<String> refused = new LinkedHashSet<>(findings.refusals());
+        String agentModel = configuredModel(layer, "agent-model");
+        if (!agentModel.isEmpty()) {
+            // The layer's settings go out with its agent model too; what both models share is told once.
+            Findings agentFindings = AnthropicThinkingRules.check(prefix, settings, answerLimit, runtimeModel(agentModel));
+            warned.addAll(agentFindings.warnings());
+            refused.addAll(agentFindings.refusals());
+        }
+        warned.forEach(warning -> log.warn("[AnthropicThinking] {}", warning));
+        refusals.addAll(refused);
     }
 
     /** The Claude model the layer runs on, when known; null for another provider or when it cannot be told. */
     private String layerModel(int layer) {
-        String configured = Binder.get(environment)
-                .bind(TIERED_PREFIX + ".llm.layer" + layer + ".model", String.class)
-                .map(String::trim)
-                .orElse("");
+        String configured = configuredModel(layer, "model");
         if (!configured.isEmpty()) {
-            DynamicModelRegistry registry = beanFactory != null
-                    ? beanFactory.getBeanProvider(DynamicModelRegistry.class).getIfAvailable() : null;
-            if (registry != null) {
-                try {
-                    ChatModel model = registry.getModel(configured);
-                    if (model != null) {
-                        return claudeModelOf(model);
-                    }
-                } catch (RuntimeException ex) {
-                    // The layer model verifier tells at the start of a model that cannot be made; checked as configured.
-                }
-            }
-            return configured;
+            return runtimeModel(configured);
         }
         ChatModel primary = primaryChatModel();
         return primary != null ? claudeModelOf(primary) : null;
+    }
+
+    /** The model a setting of the layer names, or an empty text when it names none. */
+    private String configuredModel(int layer, String setting) {
+        return Binder.get(environment)
+                .bind(TIERED_PREFIX + ".llm.layer" + layer + "." + setting, String.class)
+                .map(String::trim)
+                .orElse("");
+    }
+
+    /** The Claude model a configured model id runs as, null for another provider; the id itself when it cannot be told. */
+    private String runtimeModel(String configured) {
+        DynamicModelRegistry registry = beanFactory != null
+                ? beanFactory.getBeanProvider(DynamicModelRegistry.class).getIfAvailable() : null;
+        if (registry != null) {
+            try {
+                ChatModel model = registry.getModel(configured);
+                if (model != null) {
+                    return claudeModelOf(model);
+                }
+            } catch (RuntimeException ex) {
+                // The layer model verifier tells at the start of a model that cannot be made; checked as configured.
+            }
+        }
+        return configured;
     }
 
     private ChatModel primaryChatModel() {

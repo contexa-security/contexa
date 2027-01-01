@@ -941,6 +941,34 @@ class LLMExecutionStepTest {
                 "RUNTIME_MODEL_SELECTION");
     }
 
+    /**
+     * The call carries whose request it judges, from the strategy's platform parameter alone: a mark among the
+     * pipeline's metadata or under the call's own name does not count.
+     */
+    @Test
+    @DisplayName("A security decision carries whose request it judges, from the platform alone")
+    void aSecurityDecisionCarriesWhoseRequestItJudges() {
+        RecordingLlmClient llmClient = new RecordingLlmClient();
+        llmClient.rawResponse = answer("ALLOW", "Canonical facts support this request.");
+        AIRequest<TestContext> agents = securityRequest();
+        agents.withParameter("platformDelegatedAgentRequest", true);
+        new LLMExecutionStep(llmClient).execute(agents,
+                securityDecisionContext("exec-agent-model", "AuthorizationEffect: ALLOW")).block();
+        assertThat(llmClient.lastExecutionContext.getMetadata())
+                .containsEntry(ExecutionContext.DELEGATED_AGENT_REQUEST, Boolean.TRUE)
+                .doesNotContainEntry("decisionBoundaryMode", "RUNTIME_MODEL_SELECTION");
+
+        AIRequest<TestContext> people = securityRequest();
+        people.withParameter("platformDelegatedAgentRequest", false);
+        people.withParameter(ExecutionContext.DELEGATED_AGENT_REQUEST, true);
+        PipelineExecutionContext marked = securityDecisionContext("exec-people-model", "AuthorizationEffect: ALLOW");
+        marked.addMetadata("platformDelegatedAgentRequest", true);
+        marked.addMetadata(ExecutionContext.DELEGATED_AGENT_REQUEST, true);
+        new LLMExecutionStep(llmClient).execute(people, marked).block();
+        assertThat(llmClient.lastExecutionContext.getMetadata())
+                .doesNotContainKey(ExecutionContext.DELEGATED_AGENT_REQUEST);
+    }
+
     /** A re-call keeps the first answer, the retry answer and its action on the call record. */
     @Test
     @DisplayName("A re call keeps both answers on the call record")
