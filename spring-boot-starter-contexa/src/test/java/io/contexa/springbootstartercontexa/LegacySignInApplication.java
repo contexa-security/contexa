@@ -270,11 +270,8 @@ final class LegacySignInApplication implements AutoCloseable {
             assertThat(who.values("signInAuthorities")).containsAll(way.authorities());
             assertThat(who.values("authorities")).containsAll(way.authorities());
             if (way.source() == ContexaIdentity.Source.SPRING_SECURITY || way.source() == ContexaIdentity.Source.CONTEXA_ACCOUNT) {
-                // what Contexa itself adds to the user for the state of a decision is no authority of the application's
-                List<String> granted = new ArrayList<>(who.values("granted"));
-                granted.removeAll(Arrays.stream(ZeroTrustAction.values()).map(ZeroTrustAction::getGrantedAuthority).toList());
-                assertThat(who.values("signInAuthorities")).as("every authority the application granted")
-                        .containsExactlyInAnyOrderElementsOf(granted);
+                assertThat(ofTheApplication(who.values("signInAuthorities"))).as("every authority the application granted")
+                        .containsExactlyInAnyOrderElementsOf(ofTheApplication(who.values("granted")));
             }
         });
 
@@ -353,6 +350,13 @@ final class LegacySignInApplication implements AutoCloseable {
             }
         });
         criteria.verify();
+    }
+
+    /** Without what Contexa itself adds to a user while a decision is pending: what goes to the decision leaves it out. */
+    private static List<String> ofTheApplication(List<String> authorities) {
+        List<String> granted = new ArrayList<>(authorities);
+        granted.removeAll(Arrays.stream(ZeroTrustAction.values()).map(ZeroTrustAction::getGrantedAuthority).toList());
+        return granted;
     }
 
     void blocked(String user) {

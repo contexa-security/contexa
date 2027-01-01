@@ -212,6 +212,18 @@ dependencies {
     legacySignInTestLibraries 'org.springframework.session:spring-session-jdbc'
 }
 
+// The sign-ins are checked on every Spring Boot 4 line, as the other tests are (see the root build).
+def legacySignInSpringBoot = providers.gradleProperty('contexaTestSpringBoot')
+if (legacySignInSpringBoot.isPresent()) {
+    dependencyManagement {
+        legacySignInTestRuntimeClasspath {
+            imports {
+                mavenBom "org.springframework.boot:spring-boot-dependencies:${legacySignInSpringBoot.get()}"
+            }
+        }
+    }
+}
+
 def legacySignInTest = tasks.register('legacySignInTest', Test) {
     description = 'Runs the tests of the sign-ins of legacy applications.'
     group = 'verification'
