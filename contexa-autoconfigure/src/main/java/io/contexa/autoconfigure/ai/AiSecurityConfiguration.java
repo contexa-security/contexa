@@ -59,6 +59,8 @@ import org.springframework.security.web.SecurityFilterChain;
 @ConditionalOnClass(SecurityFilterChain.class)
 public class AiSecurityConfiguration {
 
+    static final String PLATFORM_CONFIG = "contexaPlatformDslConfig";
+
     private final Environment environment;
 
     public AiSecurityConfiguration(Environment environment) {
@@ -80,7 +82,7 @@ public class AiSecurityConfiguration {
      * Wherever Contexa's administrators sign in apart from the application's users, it carries their flow
      * ({@link ContexaAdminFlow}), as a configuration the application declares itself does.
      */
-    @Bean(name = AutoConfigurationDefinitionCheck.PLATFORM_CONFIG)
+    @Bean(name = PLATFORM_CONFIG)
     @ConditionalOnMissingBean(PlatformConfig.class)
     public PlatformConfig platformDslConfig(ApplicationContext applicationContext,
                                                CustomDynamicAuthorizationManager contexaCustomDynamicAuthorizationManager) throws Exception {
