@@ -34,7 +34,6 @@ import org.springframework.core.PriorityOrdered;
  */
 public class AutoConfigurationDefinitionCheck implements BeanFactoryPostProcessor, PriorityOrdered {
 
-    static final String PLATFORM_CONFIG = "contexaPlatformDslConfig";
     private static final String ACTION = "Start this application with Spring Boot (@SpringBootApplication, or"
             + " @EnableAutoConfiguration on a configuration class), or remove @EnableAISecurity.";
 
@@ -45,7 +44,7 @@ public class AutoConfigurationDefinitionCheck implements BeanFactoryPostProcesso
 
     @Override
     public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) {
-        if (beanFactory.containsBeanDefinition(PLATFORM_CONFIG) && !AutoConfigurationPackages.has(beanFactory)
+        if (beanFactory.containsBeanDefinition(AiSecurityConfiguration.PLATFORM_CONFIG) && !AutoConfigurationPackages.has(beanFactory)
                 && beanFactory.getBeanNamesForType(CustomDynamicAuthorizationManager.class, true, false).length == 0) {
             throw new ContexaOperatingProfileException(
                     "@EnableAISecurity needs Spring Boot's auto-configuration, and this application runs without it. " + ACTION,
