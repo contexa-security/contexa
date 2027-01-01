@@ -16,6 +16,7 @@
 package io.contexa.contexacommon.security.bridge;
 
 import io.contexa.contexacommon.security.bridge.subject.ContexaSubject;
+import io.contexa.contexacommon.security.bridge.subject.SubjectProblem;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -117,6 +118,44 @@ class ContexaIdentityTest {
         assertThat(ContexaIdentity.userId(unresolved)).isEqualTo("alice");
         assertThat(ContexaIdentity.sessionKey(unresolved)).isNull();
         assertThat(ContexaIdentity.userId(null)).isEqualTo("alice");
+    }
+
+    @Test
+    @DisplayName("For the user the application's mapper failed on the name Spring Security holds does not stand in; another user's does")
+    void theNameDoesNotStandInForTheUserTheMapperFailedOn() {
+        Authentication kim = signedIn("E-1001");
+        SecurityContextHolder.getContext().setAuthentication(kim);
+        ContexaIdentity unknown = ContexaIdentity.unknownToTheMapper(List.of(SubjectProblem.MAPPER_FAILED), kim);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, unknown);
+
+        assertThat(unknown.isResolved()).isFalse();
+        assertThat(unknown.getOutcome()).isEqualTo(ContexaIdentity.Outcome.FAILED);
+        assertThat(ContexaIdentity.userId(request)).isNull();
+        assertThat(ContexaIdentity.userId(request, kim)).isNull();
+        assertThat(ContexaIdentity.userId(request, signedIn(" E-1001 "))).as("the same sign-in, read again").isNull();
+        assertThat(ContexaIdentity.userId(request, signedIn("lee02"))).as("another user").isEqualTo("lee02");
+        assertThat(ContexaIdentity.subjectId(kim)).as("what Spring Security says is not changed").isEqualTo("E-1001");
+
+        ContexaIdentity before = ContexaIdentity.bindWithoutRequest(unknown);
+        try {
+            assertThat(ContexaIdentity.userId(null, kim)).as("a thread without a request").isNull();
+        } finally {
+            ContexaIdentity.bindWithoutRequest(before);
+        }
+    }
+
+    @Test
+    @DisplayName("A name longer than a user id may be names nobody, and is never cut: another user may have the cut name")
+    void aNameLongerThanAUserIdNamesNobody() {
+        String longest = "k".repeat(ContexaSubject.MAX_TEXT_LENGTH);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+
+        assertThat(ContexaIdentity.subjectId(signedIn(" " + longest + " "))).isEqualTo(longest);
+        assertThat(ContexaIdentity.subjectId(signedIn(longest + "k"))).isNull();
+        assertThat(ContexaIdentity.userId(request, signedIn(longest + "k"))).isNull();
+        assertThat(ContexaIdentity.userId(request, () -> longest)).as("the container's user").isEqualTo(longest);
+        assertThat(ContexaIdentity.userId(request, () -> longest + "k")).isNull();
     }
 
     @Test

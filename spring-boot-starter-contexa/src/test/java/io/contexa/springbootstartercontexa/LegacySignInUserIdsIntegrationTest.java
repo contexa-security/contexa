@@ -32,6 +32,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -74,6 +75,9 @@ class LegacySignInUserIdsIntegrationTest {
     /** The ids the application's mapper gives, by the name the user signs in with. */
     private static final Map<String, String> EMPLOYEES = new ConcurrentHashMap<>();
 
+    /** Whether what the application's mapper asks does not answer. */
+    private static volatile boolean directoryDown;
+
     private static LegacySignInApplication application;
 
     @BeforeAll
@@ -93,7 +97,7 @@ class LegacySignInUserIdsIntegrationTest {
         ids.put("upper and lower case", "Kim.Sales");
         ids.put("a mail address", "kim@corp.example");
         ids.put("the keys and the quoting of others", "console::kim::agent::o'br|ien%_\"<b>");
-        ids.put("160 letters", "k".repeat(154));
+        ids.put("255 letters", "k".repeat(249));
         return SOURCES.stream().flatMap(source -> ids.entrySet().stream()
                 .map(id -> Arguments.of(source, id.getKey(), id.getValue() + "-" + source.substring(0, 2) + "-77")));
     }
@@ -127,6 +131,7 @@ class LegacySignInUserIdsIntegrationTest {
     static Stream<Arguments> brokenIds() {
         return Stream.of(
                 Arguments.of("spring", SubjectProblem.USER_ID_CONTROL_CHARACTER, "kim\u0007spring"),
+                Arguments.of("spring", SubjectProblem.USER_ID_TOO_LONG, "k".repeat(256)),
                 Arguments.of("mapper", SubjectProblem.USER_ID_CONTROL_CHARACTER, "kim\u0007mapper"),
                 Arguments.of("mapper", SubjectProblem.USER_ID_TOO_LONG, "k".repeat(256)),
                 Arguments.of("resolver", SubjectProblem.USER_ID_CONTROL_CHARACTER, "kim\u0007resolver"),
@@ -147,7 +152,11 @@ class LegacySignInUserIdsIntegrationTest {
             Answer answer = browser.get(path);
 
             assertThat(application.counted().problems().getOrDefault(problem, 0L)).as("the console's count").isGreaterThan(reported);
-            if (source.equals("spring") || source.equals("mapper")) {
+            if (id.length() > ContexaSubject.MAX_TEXT_LENGTH && source.equals("spring")) {
+                // no decision on such a name can be stored, and a part of it may be another user's name
+                assertThat(answer.status()).as(answer.body()).isEqualTo(403);
+                assertThat(application.decidedFor(path)).isEmpty();
+            } else if (source.equals("spring") || source.equals("mapper")) {
                 // the application's Spring Security has a name for the user: the call is decided for that name
                 assertThat(answer.status()).as(answer.body()).isEqualTo(200);
                 assertThat(answer.values("problems")).contains(problem.name());
@@ -158,6 +167,76 @@ class LegacySignInUserIdsIntegrationTest {
                 assertThat(application.decidedFor(path)).isEmpty();
             }
         }
+    }
+
+    /**
+     * While the application's mapper fails, nobody knows which user it would have named: the call is not decided for the name
+     * Spring Security holds, which may have no decision or be another user's. What was stored for the user applies again as
+     * soon as the mapper answers.
+     */
+    @Test
+    void aUserTheMapperFailsOnIsNotTakenForTheNameOfTheSignIn() throws Exception {
+        String id = "mapped-" + UUID.randomUUID();
+        Browser browser = signIn("mapper", id);
+        String name = EMPLOYEES.entrySet().stream().filter(entry -> entry.getValue().equals(id)).findFirst().orElseThrow().getKey();
+        assertThat(browser.get("/mapper/sync/" + UUID.randomUUID()).value("user")).isEqualTo(id);
+        application.blocked(id);
+        assertThat(browser.get("/mapper/open/blocked").status()).isEqualTo(403);
+
+        directoryDown = true;
+        try {
+            for (String call : List.of("secured", "sync")) {
+                String path = "/mapper/" + call + "/" + UUID.randomUUID();
+                Answer refused = browser.get(path);
+                assertThat(refused.status()).as(refused.body()).isEqualTo(403);
+                assertThat(application.decidedFor(path)).isEmpty();
+            }
+            Answer page = browser.get("/mapper/open/down");
+            assertThat(page.status()).as("a page without a protected call is the application's own").isEqualTo(200);
+            assertThat(page.value("user")).isNull();
+            assertThat(page.value("signInUser")).isNull();
+            assertThat(page.values("problems")).containsExactly(SubjectProblem.MAPPER_FAILED.name());
+
+            application.mode(EnforcementMode.SHADOW);
+            String path = "/mapper/secured/" + UUID.randomUUID();
+            assertThat(browser.get(path).value("ran")).isEqualTo("yes");
+            assertThat(application.decidedFor(path)).isEmpty();
+        } finally {
+            directoryDown = false;
+            application.mode(EnforcementMode.ENFORCE);
+        }
+
+        assertThat(browser.get("/mapper/open/up-again").status()).as("the stored block").isEqualTo(403);
+        assertThat(copiesOf(id)).hasSize(1);
+        assertThat(copiesOf(name)).as("no second copy under the name of the sign-in").isEmpty();
+        application.released(id);
+    }
+
+    static Stream<Arguments> longRequests() {
+        return Stream.of(Arguments.of("a path", 2100), Arguments.of("a header", 161), Arguments.of("a header", 4000));
+    }
+
+    /** A caller cannot escape a BLOCK with a request whose path or header does not fit the record of the decision. */
+    @ParameterizedTest(name = "{0} of {1} letters")
+    @MethodSource("longRequests")
+    void aBlockAppliesHoweverLongTheRequestIs(String what, int length) throws Exception {
+        String id = "long-" + UUID.randomUUID();
+        Browser browser = what.equals("a header") ? application.browser("X-Contexa-Test-Run-Id", "r".repeat(length))
+                : application.browser();
+        assertThat(browser.post("/spring/login", Map.of("username", id, "password", "pw")).status()).isEqualTo(204);
+        LegacySignInPages.action = "BLOCK";
+        try {
+            browser.get("/spring/secured/" + (what.equals("a path") ? "a".repeat(length - "/spring/secured/".length()) : "one"));
+            assertThat(settled(() -> application.actions().getCurrentAction(id), action -> action == ZeroTrustAction.BLOCK))
+                    .isEqualTo(ZeroTrustAction.BLOCK);
+        } finally {
+            LegacySignInPages.action = "ALLOW";
+        }
+
+        assertThat(browser.get("/spring/open/next").status()).isEqualTo(403);
+        assertThat(application.rows("select final_action from ctxa_ai_security_decision_observation where user_id = ?", id))
+                .containsExactly("BLOCK");
+        application.released(id);
     }
 
     private static List<String> copiesOf(String id) throws Exception {
@@ -195,7 +274,13 @@ class LegacySignInUserIdsIntegrationTest {
 
         @Bean
         ContexaSubjectMapper employees() {
-            return user -> Optional.ofNullable(EMPLOYEES.get(user.getName())).map(id -> subject(id));
+            return user -> {
+                String id = EMPLOYEES.get(user.getName());
+                if (id != null && directoryDown) {
+                    throw new IllegalStateException("the directory is down");
+                }
+                return Optional.ofNullable(id).map(known -> subject(known));
+            };
         }
 
         @Bean

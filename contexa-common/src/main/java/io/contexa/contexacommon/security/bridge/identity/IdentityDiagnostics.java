@@ -125,7 +125,8 @@ public final class IdentityDiagnostics {
             case UNSUPPORTED_PRINCIPAL ->
                     "the signed-in Spring Security principal is of none of the kinds Spring Security names a user by,"
                             + " so the request goes on without a Contexa identity";
-            case MAPPER_FAILED -> "the application's ContexaSubjectMapper failed, and the request went on";
+            case MAPPER_FAILED -> "the application's ContexaSubjectMapper failed, so Contexa does not know the user of the"
+                    + " request unless another source names one";
             case RESOLVER_FAILED -> "the application's ContexaSubjectResolver failed, and the request went on without a"
                     + " Contexa identity";
             case RESOLVER_SLOW -> "the application's ContexaSubjectResolver took long";
@@ -150,7 +151,9 @@ public final class IdentityDiagnostics {
             case UNSUPPORTED_PRINCIPAL ->
                     "Contexa reads no fields of an application's own principal: add a ContexaSubjectMapper bean that"
                             + " names the user.";
-            case MAPPER_FAILED, RESOLVER_FAILED, EMAIL_PROVIDER_FAILED ->
+            case MAPPER_FAILED -> "Contexa caught the failure and the request went on. In ENFORCE a @Protectable call of the"
+                    + " user is refused until the mapper answers.";
+            case RESOLVER_FAILED, EMAIL_PROVIDER_FAILED ->
                     "Contexa caught the failure; the application's request was not affected.";
             case RESOLVER_SLOW -> "The resolver runs on every request: read the application's sign-in state without"
                     + " waiting for a remote call.";

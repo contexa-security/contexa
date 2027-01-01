@@ -27,7 +27,10 @@ import org.springframework.boot.web.server.servlet.ServletWebServerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.concurrent.DelegatingSecurityContextCallable;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextHolderStrategy;
+import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
@@ -79,6 +82,17 @@ class LegacySignInOnOtherThreadsIntegrationTest {
         }
     }
 
+    /** The application keeps its security context in a place of its own and says so with a bean alone, as Spring Security offers. */
+    @Test
+    void theUserIsInTheApplicationsOwnStrategy() throws Exception {
+        SecurityContextHolderStrategy before = SecurityContextHolder.getContextHolderStrategy();
+        try (LegacySignInApplication application = LegacySignInApplication.start(WithItsOwnStrategy.class)) {
+            assertThat(SecurityContextHolder.getContextHolderStrategy()).isInstanceOf(OwnStrategy.class);
+            LegacySignInEnvironmentsIntegrationTest.bothSignIns(application);
+        }
+        assertThat(SecurityContextHolder.getContextHolderStrategy()).isSameAs(before);
+    }
+
     /** What was decided for a user who did nothing else. */
     private static List<String> decidedOnAnotherThread(LegacySignInApplication application, String way, String how)
             throws Exception {
@@ -95,6 +109,50 @@ class LegacySignInOnOtherThreadsIntegrationTest {
     private static List<String> ranWithoutUser(LegacySignInApplication application) throws Exception {
         return application.rows("select suppression_reason from ctxa_ai_security_llm_trigger_suppression"
                 + " where suppression_reason = 'RAN_WITHOUT_USER' and user_id is null");
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    @EnableAISecurity
+    static class WithItsOwnStrategy extends LegacySignInEnvironmentsIntegrationTest.TwoSignIns {
+
+        @Bean
+        ServletWebServerFactory tomcat() {
+            return new TomcatServletWebServerFactory();
+        }
+
+        @Bean
+        SecurityContextHolderStrategy ownStrategy() {
+            return new OwnStrategy();
+        }
+    }
+
+    private static final class OwnStrategy implements SecurityContextHolderStrategy {
+
+        private final ThreadLocal<SecurityContext> held = new ThreadLocal<>();
+
+        @Override
+        public void clearContext() {
+            held.remove();
+        }
+
+        @Override
+        public SecurityContext getContext() {
+            if (held.get() == null) {
+                held.set(createEmptyContext());
+            }
+            return held.get();
+        }
+
+        @Override
+        public void setContext(SecurityContext context) {
+            held.set(context);
+        }
+
+        @Override
+        public SecurityContext createEmptyContext() {
+            return new SecurityContextImpl();
+        }
     }
 
     @Configuration(proxyBeanMethods = false)

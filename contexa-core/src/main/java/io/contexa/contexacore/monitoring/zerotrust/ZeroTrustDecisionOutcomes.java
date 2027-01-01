@@ -168,7 +168,7 @@ public class ZeroTrustDecisionOutcomes {
                          actor, note, occurred_at, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    outcomeId, decision, truncate(requestId, 160), truncate(userId, 160), truncate(tenantId, 160),
+                    outcomeId, decision, truncate(requestId, 160), truncate(userId, 255), truncate(tenantId, 255),
                     kind.name(), reason != null ? reason.name() : null, truncate(actor, 255), truncate(note, 1024),
                     Timestamp.from(now), Timestamp.from(now));
             return outcomeId;

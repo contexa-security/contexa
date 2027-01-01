@@ -91,9 +91,21 @@ class RequestIdentityContexaIdentityTest {
                 UsernamePasswordAuthenticationToken.authenticated("alice", null, List.of()));
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, ContexaIdentity.unresolved(
-                ContexaIdentity.Outcome.FAILED, Set.of(SubjectProblem.MAPPER_FAILED)));
+                ContexaIdentity.Outcome.FAILED, Set.of(SubjectProblem.RESOLVER_FAILED)));
 
         assertThat(RequestIdentity.userId(request)).isEqualTo("alice");
+    }
+
+    @Test
+    @DisplayName("A user the application's mapper failed on is not taken for the one of the name Spring Security holds")
+    void aUserTheMapperFailedOnIsNobodyKnown() {
+        Authentication alice = UsernamePasswordAuthenticationToken.authenticated("alice", null, List.of());
+        SecurityContextHolder.getContext().setAuthentication(alice);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY,
+                ContexaIdentity.unknownToTheMapper(Set.of(SubjectProblem.MAPPER_FAILED), alice));
+
+        assertThat(RequestIdentity.userId(request)).isNull();
     }
 
     @Test

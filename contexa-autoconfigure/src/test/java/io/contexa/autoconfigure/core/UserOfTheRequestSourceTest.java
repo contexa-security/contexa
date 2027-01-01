@@ -88,8 +88,7 @@ class UserOfTheRequestSourceTest {
             // what the application compares with its own data: the owner of an object, the account a request shows
             Map.entry("CustomMethodSecurityExpressionRoot", 1),
             Map.entry("SandboxUserPathGuard", 1),
-            // the name the application's Spring Security holds, for the decision of a policy and the count of failed sign-ins
-            Map.entry("AbstractAISecurityExpressionRoot", 1),
+            // the name the application's Spring Security holds: whose authorities were evaluated, and what was typed at a sign-in
             Map.entry("DelegatorAuthority", 1),
             Map.entry("SandboxSignInFailureListener", 1),
             // no user's name

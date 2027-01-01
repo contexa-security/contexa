@@ -16,6 +16,7 @@
 package io.contexa.contexaiam.security.xacml.pep;
 
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
+import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -75,7 +76,7 @@ public class DelegatorAuthority {
         if (delegatorId == null) {
             return Optional.of(new Check(null, Outcome.UNKNOWN, null));
         }
-        if (requester != null && delegatorId.equals(requester.getName())) {
+        if (requester != null && (delegatorId.equals(requester.getName()) || authenticatedAs(delegatorId, request, requester))) {
             return Optional.of(new Check(delegatorId, Outcome.CARRIED, null));
         }
         if (source == null) {
@@ -92,6 +93,17 @@ public class DelegatorAuthority {
         return Optional.of(delegator
                 .map(authentication -> new Check(delegatorId, null, authentication))
                 .orElseGet(() -> new Check(delegatorId, Outcome.UNKNOWN, null)));
+    }
+
+    /**
+     * Whether the application's mapper gave the requester the very id of the delegator: the same person by another name. A
+     * user the application named for Contexa alone is not meant: the request was evaluated with the authorities of the
+     * authentication its Spring Security holds, which are not that user's.
+     */
+    private static boolean authenticatedAs(String delegatorId, HttpServletRequest request, Authentication requester) {
+        ContexaIdentity identity = ContexaIdentity.current(request);
+        return identity != null && identity.isNamedByMapper() && requester == identity.getAuthentication()
+                && delegatorId.equals(identity.getUserId());
     }
 
     /** Whether the outcome refuses the request. */

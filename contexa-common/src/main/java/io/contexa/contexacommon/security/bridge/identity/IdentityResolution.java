@@ -42,7 +42,8 @@ import java.util.Set;
  * The one function that makes the identity of a request: the sources of {@link Settings#order()} are tried
  * in turn, and the first that names a user Contexa can identify gives the identity. A source with nothing for the request
  * is skipped. Nothing of it fails the application's request: a failure of the application's resolver or mapper is caught,
- * counted and reported, and the request goes on without a Contexa identity.
+ * counted and reported, and the request goes on without a Contexa identity. After a failure of the mapper the name Spring
+ * Security holds does not stand in for the id the mapper gives the user ({@link ContexaIdentity#unknownToTheMapper}).
  * <ul>
  *   <li>{@code spring-security}: the signed-in user of the application's Spring Security, one of Contexa's own accounts
  *       first, then the application's {@link ContexaSubjectMapper}, then the standard kinds.</li>
@@ -130,8 +131,9 @@ public final class IdentityResolution {
     /**
      * The identity of a user the application gave to a thread that has no request: the one its mapper names for the
      * authentication, as on a request. The resolver and the request attribute have nothing to read there. {@code null} when
-     * the mapper names nobody, so the name Spring Security gives stands, as on a request. A failure of the mapper is
-     * reported as on a request; the counts of the console are of requests, so the call adds nothing to them.
+     * the mapper names nobody, so the name Spring Security gives stands, as on a request. A mapper that fails leaves the
+     * user unknown and is reported, as on a request; the counts of the console are of requests, so the call adds nothing to
+     * them.
      */
     @Nullable
     public ContexaIdentity resolveWithoutRequest(@Nullable Authentication application) {
@@ -141,8 +143,11 @@ public final class IdentityResolution {
         }
         Found problems = new Found();
         Attempt attempt = byTheMapper(application, problems);
-        return attempt != null && attempt.outcome() == ContexaIdentity.Outcome.RESOLVED
-                ? attempt.identity(problems.all())
+        if (attempt != null && attempt.outcome() == ContexaIdentity.Outcome.RESOLVED) {
+            return attempt.identity(problems.all());
+        }
+        return problems.all().contains(SubjectProblem.MAPPER_FAILED)
+                ? ContexaIdentity.unknownToTheMapper(problems.all(), application)
                 : null;
     }
 
@@ -203,10 +208,16 @@ public final class IdentityResolution {
                 worst = worse(worst, attempt.outcome());
             }
         }
-        ContexaIdentity identity = first != null ? first.identity(problems.all())
-                : ContexaIdentity.unresolved(worst, problems.all());
+        ContexaIdentity identity = first != null ? first.identity(problems.all()) : unresolved(worst, problems, application);
         diagnostics.record(identity);
         return identity;
+    }
+
+    private static ContexaIdentity unresolved(ContexaIdentity.Outcome outcome, Found problems,
+                                              @Nullable Authentication application) {
+        return application != null && problems.all().contains(SubjectProblem.MAPPER_FAILED)
+                ? ContexaIdentity.unknownToTheMapper(problems.all(), application)
+                : ContexaIdentity.unresolved(outcome, problems.all());
     }
 
     /**

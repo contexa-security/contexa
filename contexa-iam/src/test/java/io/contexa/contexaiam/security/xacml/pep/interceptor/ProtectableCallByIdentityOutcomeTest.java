@@ -107,8 +107,8 @@ class ProtectableCallByIdentityOutcomeTest {
         NOBODY(false),
         /** Signed in with a principal object only the application knows. */
         UNKNOWN_PRINCIPAL(false),
-        /** The application's mapper failed for a user Spring Security can name: that name is used. */
-        MAPPER_FAILED_WITH_A_NAME(true),
+        /** The application's mapper failed for a user Spring Security can name: the mapper may give that user another id. */
+        MAPPER_FAILED_WITH_A_NAME(false),
         /** The application's mapper failed for a principal object only the application knows. */
         MAPPER_FAILED_WITHOUT_A_NAME(false);
 

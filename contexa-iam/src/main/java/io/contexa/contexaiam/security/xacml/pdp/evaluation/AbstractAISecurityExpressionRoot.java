@@ -19,6 +19,7 @@ import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacommon.security.bridge.AgentRequestConfirmation;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
+import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexaiam.security.xacml.pip.context.AuthorizationContext;
@@ -58,7 +59,12 @@ public abstract class AbstractAISecurityExpressionRoot extends SecurityExpressio
         if (authentication == null || !authentication.isAuthenticated()) {
             return null;
         }
-        return authentication.getName();
+        // The user of the request has the decisions under the name Contexa decides for. Another authentication is evaluated
+        // in place of the request's too: the delegator of an agent, the person a policy simulation asks about.
+        HttpServletRequest request = currentRequest();
+        return authentication == ContexaIdentity.of(request)
+                ? ContexaIdentity.userId(request, authentication)
+                : ContexaIdentity.subjectId(authentication);
     }
 
     protected ZeroTrustAction getCurrentAction() {

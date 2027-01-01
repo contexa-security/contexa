@@ -352,6 +352,8 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
      * A request of the application's signed-in Spring Security user. What the application's mapper states about that user
      * and the sign-in comes before what the authentication says. The snapshot of the host's principal is of one the host
      * gives a name; for a principal object only the mapper can name there is none, and the request is resolved without it.
+     * A user the mapper failed on is unknown: no facts of the sign-in and no copy are made under the name Spring Security
+     * holds, which may not be that user's id.
      * A user the application named for Contexa is the user of the request, whoever its Spring Security holds.
      */
     private void resolveForTheRequest(HttpServletRequest request, @Nullable HttpServletResponse response, Authentication auth,
@@ -360,13 +362,15 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
             recordNamed(request, auth, identity, signIn);
             return;
         }
-        if (!identity.isNamedByMapper() || ContexaIdentity.subjectId(auth) != null) {
+        if (!identity.isUnknownToTheMapper() && (!identity.isNamedByMapper() || ContexaIdentity.subjectId(auth) != null)) {
             request.setAttribute(
                     BridgeRequestAttributes.HOST_PRINCIPAL_SNAPSHOT,
                     HostPrincipalSnapshotAdapter.INSTANCE.snapshot(auth));
         }
         RequestContextSnapshot requestContext = requestContextCollector.collect(request);
-        AuthenticationStamp read = resolveAuthenticationStamp(request, requestContext).orElse(null);
+        // A user the mapper failed on has another copy, maybe, than the one of the name Spring Security holds.
+        AuthenticationStamp read = identity.isUnknownToTheMapper() ? null
+                : resolveAuthenticationStamp(request, requestContext).orElse(null);
         AuthenticationStamp authenticationStamp = identity.isNamedByMapper()
                 ? SubjectStamps.mappedAuthenticationStamp(identity, auth, read, requestContext)
                 : read;

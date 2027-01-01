@@ -147,6 +147,16 @@ public final class ContexaIdentity {
         return new ContexaIdentity(null, null, outcome, copy(problems), null, false);
     }
 
+    /**
+     * The identity of a user the application's Spring Security signed in, whose {@code ContexaSubjectMapper} failed and
+     * whom no other source named. The mapper may give that user another id than the name Spring Security holds, so the
+     * name does not stand in for it ({@link #userId}): the decisions of the one are not those of the other.
+     */
+    public static ContexaIdentity unknownToTheMapper(Collection<SubjectProblem> problems, Authentication authentication) {
+        Objects.requireNonNull(authentication, "authentication");
+        return new ContexaIdentity(null, null, Outcome.FAILED, copy(problems), authentication, false);
+    }
+
     /** A request nobody signed in to. */
     public static ContexaIdentity absent() {
         return ABSENT;
@@ -182,6 +192,15 @@ public final class ContexaIdentity {
         return request != null && request.getAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY) instanceof ContexaIdentity identity
                 ? identity
                 : null;
+    }
+
+    /**
+     * The identity Contexa resolved for a request or, on a thread without one, for the very authentication the application
+     * gave the thread ({@link #bindWithoutRequest}); {@code null} when it resolved none.
+     */
+    @Nullable
+    public static ContexaIdentity current(@Nullable HttpServletRequest request, @Nullable Principal principal) {
+        return request != null ? current(request) : currentWithoutRequest(principal);
     }
 
     private static Set<SubjectProblem> copy(Collection<SubjectProblem> problems) {
@@ -241,6 +260,11 @@ public final class ContexaIdentity {
         return namedByMapper;
     }
 
+    /** Whether the application's mapper failed on the user its Spring Security signed in, and nothing else named that user. */
+    public boolean isUnknownToTheMapper() {
+        return !isResolved() && authentication != null;
+    }
+
     /** Whether the identity resolved without a mail address a verification code can be sent to. */
     public boolean isEmailMissing() {
         return subject != null && !subject.hasEmail();
@@ -285,7 +309,7 @@ public final class ContexaIdentity {
      * ({@link #current}), so a user the application's {@code ContexaSubjectMapper} or resolver named is the one keyed;
      * without a resolved identity (a request the bridge filter has not seen yet, or a user the application signed in
      * after it), the subject of the request's authentication ({@link #of}, {@link #subjectId}); null when the request
-     * names nobody.
+     * names nobody, or a user the application's mapper failed on ({@link #isUnknownToTheMapper}).
      */
     @Nullable
     public static String userId(@Nullable HttpServletRequest request) {
@@ -294,7 +318,7 @@ public final class ContexaIdentity {
             return identity.getUserId();
         }
         Authentication authentication = of(request);
-        return signedIn(authentication) ? subjectId(authentication) : null;
+        return signedIn(authentication) ? nameStandingIn(identity, authentication) : null;
     }
 
     /**
@@ -307,7 +331,7 @@ public final class ContexaIdentity {
      */
     @Nullable
     public static String userId(@Nullable HttpServletRequest request, @Nullable Principal principal) {
-        ContexaIdentity identity = request != null ? current(request) : currentWithoutRequest(principal);
+        ContexaIdentity identity = current(request, principal);
         if (identity != null && identity.isResolved()) {
             return identity.getUserId();
         }
@@ -315,11 +339,21 @@ public final class ContexaIdentity {
             return null;
         }
         if (principal instanceof Authentication authentication) {
-            return subjectId(authentication);
+            return nameStandingIn(identity, authentication);
         }
-        String name = principal.getName();
-        String stripped = name != null ? name.strip() : "";
-        return stripped.isEmpty() ? null : stripped;
+        return usable(principal.getName());
+    }
+
+    /**
+     * The name of an authentication, where the request has no resolved identity: none for the user the application's mapper
+     * failed on, as the name may not be the id the mapper gives that user.
+     */
+    @Nullable
+    private static String nameStandingIn(@Nullable ContexaIdentity identity, Authentication authentication) {
+        String name = subjectId(authentication);
+        boolean unknown = name != null && identity != null && identity.isUnknownToTheMapper()
+                && name.equals(subjectId(identity.getAuthentication()));
+        return unknown ? null : name;
     }
 
     /**
@@ -354,8 +388,7 @@ public final class ContexaIdentity {
         Object principal = authentication.getPrincipal();
         String webAuthnName = WebAuthnAuthenticationSupport.userName(principal);
         if (webAuthnName != null) {
-            String trimmed = webAuthnName.strip();
-            return trimmed.isEmpty() ? null : trimmed;
+            return usable(webAuthnName);
         }
         if (namedByItsText(principal, name)) {
             if (UNNAMED_PRINCIPALS_REPORTED.add(principal.getClass())) {
@@ -366,11 +399,18 @@ public final class ContexaIdentity {
             }
             return null;
         }
-        if (name == null) {
-            return null;
-        }
-        String trimmed = name.strip();
-        return trimmed.isEmpty() ? null : trimmed;
+        return usable(name);
+    }
+
+    /**
+     * A name as a user id: without the white space around it, and none at all when it is longer than a user id may be
+     * ({@link ContexaSubject#MAX_TEXT_LENGTH}), since no decision on such a user can be stored and cutting the name off
+     * would take two users for one.
+     */
+    @Nullable
+    private static String usable(@Nullable String name) {
+        String stripped = name != null ? name.strip() : "";
+        return stripped.isEmpty() || stripped.length() > ContexaSubject.MAX_TEXT_LENGTH ? null : stripped;
     }
 
     private static boolean namedByItsText(@Nullable Object principal, @Nullable String name) {

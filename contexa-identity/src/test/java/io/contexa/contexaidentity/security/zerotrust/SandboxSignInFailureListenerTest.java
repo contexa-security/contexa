@@ -15,6 +15,9 @@
  */
 package io.contexa.contexaidentity.security.zerotrust;
 
+import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
+import io.contexa.contexacommon.security.bridge.ContexaIdentity;
+import io.contexa.contexacommon.security.bridge.subject.ContexaSubject;
 import io.contexa.contexacommon.security.context.RequestSecurityContextAttributes;
 import io.contexa.contexacore.autonomous.context.DefaultCanonicalSecurityContextProvider;
 import io.contexa.contexacore.autonomous.context.inference.ContextCoverageEvaluator;
@@ -114,6 +117,15 @@ class SandboxSignInFailureListenerTest {
     @DisplayName("a sign-in with no failure before it says zero: the application's events reach Contexa")
     void aFirstSignInSaysZero() {
         assertThat(promptOfASignInAt(publishingManager())).contains("FailedLoginAttempts: 0");
+    }
+
+    @Test
+    @DisplayName("a user the application's mapper gives another id is told of the failures of the name it signed in with")
+    void theFailuresOfAMappedUserAreTold() {
+        ProviderManager manager = publishingManager();
+        failThreeTimes(manager);
+
+        assertThat(promptOfASignInAt(manager, "E1001")).contains("FailedLoginAttempts: 3");
     }
 
     @Test
@@ -261,13 +273,23 @@ class SandboxSignInFailureListenerTest {
 
     /** The sign-in as a filter makes it: the manager, then the context, then the event of the sign-in. */
     private String promptOfASignInAt(ProviderManager manager) {
+        return promptOfASignInAt(manager, null);
+    }
+
+    /** The same sign-in, of a user the application's mapper names by an id of its own when there is one. */
+    private String promptOfASignInAt(ProviderManager manager, String mappedId) {
         List<ZeroTrustSpringEvent> events = new ArrayList<>();
         ZeroTrustEventPublisher publisher = new ZeroTrustEventPublisher(event -> events.add((ZeroTrustSpringEvent) event),
                 new TieredStrategyProperties(), store, new SecurityPlaneProperties());
         ReflectionTestUtils.setField(publisher, "hostSignInEvents", signInEvents);
         Authentication signedIn = manager.authenticate(attempt("customer", "right"));
         SecurityContextHolder.getContext().setAuthentication(signedIn);
-        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest("POST", "/login")));
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/login");
+        if (mappedId != null) {
+            request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, ContexaIdentity.mapped(
+                    ContexaSubject.of(mappedId, mappedId + "@corp.example").build(), List.of(), signedIn));
+        }
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
 
         new SandboxSignInListener(publisher).onApplicationEvent(new InteractiveAuthenticationSuccessEvent(signedIn,
                 UsernamePasswordAuthenticationFilter.class));

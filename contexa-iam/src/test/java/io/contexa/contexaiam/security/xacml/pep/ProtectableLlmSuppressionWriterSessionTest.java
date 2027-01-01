@@ -64,4 +64,23 @@ class ProtectableLlmSuppressionWriterSessionTest {
                 .contains(RequestFactRedaction.sessionReference("LIVE-SESSION-1"))
                 .doesNotContain("LIVE-SESSION-1");
     }
+
+    @Test
+    @DisplayName("A suppression of a request with a long path and a long header is kept, each cut to its column")
+    void aSuppressionOfALongRequestIsKept() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/" + "a".repeat(3000));
+        request.addHeader("X-Contexa-Test-Run-Id", "x".repeat(4000));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        JdbcOperations jdbc = mock(JdbcOperations.class);
+        MethodInvocation invocation = mock(MethodInvocation.class);
+        when(invocation.getMethod()).thenReturn(Object.class.getMethod("toString"));
+
+        new ProtectableLlmSuppressionWriter(() -> jdbc, ContexaJsonMappers.mapper(), null)
+                .recordSuppressed(new TestingAuthenticationToken("alice", "n/a"), invocation, "REASON", "ENFORCE");
+
+        ArgumentCaptor<Object[]> arguments = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbc).update(anyString(), arguments.capture());
+        assertThat(Arrays.asList(arguments.getValue())).contains("x".repeat(160), "/" + "a".repeat(2047))
+                .doesNotContain("x".repeat(4000), "/" + "a".repeat(3000));
+    }
 }

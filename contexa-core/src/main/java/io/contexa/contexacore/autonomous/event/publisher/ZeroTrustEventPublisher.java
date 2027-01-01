@@ -67,6 +67,7 @@ import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -869,19 +870,19 @@ public class ZeroTrustEventPublisher {
     }
 
     private String resolveEffectiveUserId(Authentication authentication) {
+        HttpServletRequest request = null;
         try {
-            ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-            if (attrs != null) {
-                String requestedUserId = RequestIdentity.userId(attrs.getRequest());
-                if (StringUtils.hasText(requestedUserId)) {
-                    return requestedUserId;
-                }
+            request = currentHttpRequest();
+            String requestedUserId = RequestIdentity.userId(request);
+            if (StringUtils.hasText(requestedUserId)) {
+                return requestedUserId;
             }
         } catch (Exception e) {
             log.error("Failed to resolve effective user id from request context", e);
         }
-        String userId = ContexaIdentity.userId(null, authentication);
-        return userId != null ? userId : ContexaIdentity.subjectId(authentication);
+        String userId = ContexaIdentity.userId(request, authentication);
+        // A visitor is told by the name of its anonymous authentication; a signed-in user nobody can name stays unnamed.
+        return userId != null || ContexaIdentity.signedIn(authentication) ? userId : ContexaIdentity.subjectId(authentication);
     }
     private TieredStrategyProperties.Security getSecurity() {
         return properties != null ? properties.getSecurity() : null;
@@ -1373,7 +1374,13 @@ public class ZeroTrustEventPublisher {
                     failures = (batch != null && batch.failuresChecked())
                             ? batch.failures()
                             : securityContextDataStore.findRecentLoginFailures(personKey, windowStart, now);
-                    includeFailures = failures != null && (failures > 0 || failedSignInsReachContexa());
+                    String signInName = signInNameOf(personKey);
+                    if (failures != null && signInName != null && !signInName.equals(personKey)) {
+                        failures = bothCounts(failures,
+                                securityContextDataStore.findRecentLoginFailures(signInName, windowStart, now));
+                    }
+                    includeFailures = failures != null && (failures > 0
+                            || failedSignInsReachContexa() && signInName != null);
                     failuresChecked = true;
                 }
                 if (includeFailures) {
@@ -1395,6 +1402,27 @@ public class ZeroTrustEventPublisher {
         return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
                 ? attributes.getRequest()
                 : null;
+    }
+
+    /**
+     * The name the user signed in with, which the failures before the sign-in are kept under: a failed sign-in names nobody
+     * the application's mapper could be asked about. It is the user's own id unless the mapper gave the user another one;
+     * then it is the name Spring Security holds, and {@code null} when the mapper alone can name the principal, so nobody
+     * knows what was typed at the sign-in.
+     */
+    private static String signInNameOf(String personKey) {
+        ContexaIdentity identity = ContexaIdentity.current(currentHttpRequest(),
+                SecurityContextHolder.getContext().getAuthentication());
+        if (identity == null || !identity.isNamedByMapper()
+                || !personKey.equals(ZeroTrustUserKey.person(identity.getUserId()))) {
+            return personKey;
+        }
+        return ZeroTrustUserKey.person(ContexaIdentity.subjectId(identity.getAuthentication()));
+    }
+
+    /** The failures under the user's id and under the name of the sign-in; unknown when either could not be read. */
+    private static Integer bothCounts(Integer underTheId, Integer underTheName) {
+        return underTheName == null ? null : Integer.valueOf(underTheId + underTheName);
     }
 
     /** Whether no failure on record means no failure: Contexa keeps its own sign-ins, the application's reach it by events. */

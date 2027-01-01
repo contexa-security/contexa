@@ -16,11 +16,11 @@
 package io.contexa.springbootstartercontexa;
 
 import io.contexa.contexacommon.annotation.EnableAISecurity;
+import io.contexa.contexacommon.operating.ContexaOperatingProfileException;
 import org.apache.catalina.Context;
 import org.apache.catalina.startup.Tomcat;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.beans.BeansException;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
@@ -29,7 +29,7 @@ import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Contexa runs on Spring Boot: a Spring application without it does not start with a Contexa that decides nothing. */
+/** Contexa runs on Spring Boot: a Spring application without it does not start, and is told why and what to do. */
 class LegacySignInWithoutSpringBootTest {
 
     @Test
@@ -44,7 +44,9 @@ class LegacySignInWithoutSpringBootTest {
         context.setServletContext(web.getServletContext());
         context.register(WithoutSpringBoot.class);
         try {
-            assertThatThrownBy(context::refresh).isInstanceOf(BeansException.class);
+            assertThatThrownBy(context::refresh).isInstanceOf(ContexaOperatingProfileException.class)
+                    .hasMessageContaining("@EnableAISecurity needs Spring Boot's auto-configuration")
+                    .hasMessageContaining("Start this application with Spring Boot");
         } finally {
             context.close();
             server.stop();
