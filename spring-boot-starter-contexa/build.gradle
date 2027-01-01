@@ -172,6 +172,58 @@ configurations {
     }
 }
 
+// What the sign-ins of legacy applications leave behind, and the servers such applications run on. Spring Boot and Contexa
+// look for some of these classes (SAML decides whether Boot makes its default user), so they are on the class path of the
+// tests that need them alone: their names begin with LegacySignIn, and `check` runs them after the others.
+// OpenSAML reads the assertion before the point the tests begin at, and is not on Maven Central.
+def legacySignInTests = '**/LegacySignIn*'
+
+configurations {
+    legacySignInTestLibraries {
+        canBeConsumed = false
+        canBeResolved = false
+    }
+    testCompileOnly.extendsFrom legacySignInTestLibraries
+    legacySignInTestRuntimeClasspath {
+        canBeConsumed = false
+        canBeResolved = true
+        extendsFrom configurations.testImplementation, configurations.testRuntimeOnly, configurations.legacySignInTestLibraries
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+            attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+            attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements, LibraryElements.JAR))
+            attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling, Bundling.EXTERNAL))
+            attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+                    objects.named(TargetJvmEnvironment, TargetJvmEnvironment.STANDARD_JVM))
+        }
+    }
+}
+
+dependencies {
+    legacySignInTestLibraries 'org.springframework.security:spring-security-ldap'
+    legacySignInTestLibraries 'com.unboundid:unboundid-ldapsdk'
+    legacySignInTestLibraries 'org.springframework.security:spring-security-cas'
+    // the newest CAS client for Java 17, which these tests are compiled for; Spring Security names one for Java 21
+    legacySignInTestLibraries 'org.apereo.cas.client:cas-client-core:4.0.4!!'
+    legacySignInTestLibraries('org.springframework.security:spring-security-saml2-service-provider') {
+        exclude group: 'org.opensaml'
+    }
+    legacySignInTestLibraries 'org.springframework.boot:spring-boot-starter-jetty'
+    legacySignInTestLibraries 'org.springframework.session:spring-session-jdbc'
+}
+
+def legacySignInTest = tasks.register('legacySignInTest', Test) {
+    description = 'Runs the tests of the sign-ins of legacy applications.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.output + sourceSets.main.output + configurations.legacySignInTestRuntimeClasspath
+    include legacySignInTests
+    // one application after another in one test JVM, as in the test task
+    maxHeapSize = '1g'
+    useJUnitPlatform()
+    jvmArgs '-XX:+EnableDynamicAgentLoading', '-Dorg.mockito.mock.maker=mock-maker-subclass'
+}
+
 def withoutPasskeyLibraryClasspathTest = tasks.register('withoutPasskeyLibraryClasspathTest', Test) {
     description = 'Runs the tests that need an application class path without webauthn4j.'
     group = 'verification'
@@ -184,11 +236,12 @@ def withoutPasskeyLibraryClasspathTest = tasks.register('withoutPasskeyLibraryCl
 
 tasks.named('test') {
     useJUnitPlatform()
-    exclude withoutPasskeyLibraryTests
+    exclude withoutPasskeyLibraryTests, legacySignInTests
 }
 
 tasks.named('check') {
     dependsOn tasks.named('verifyStarterLeavesSecurityToTheApplication')
     dependsOn tasks.named('verifyStarterLeavesWebFluxServerToTheApplication')
     dependsOn withoutPasskeyLibraryClasspathTest
+    dependsOn legacySignInTest
 }

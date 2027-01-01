@@ -27,6 +27,9 @@ import io.contexa.contexacommon.security.context.OfficialContextField;
 import io.contexa.contexacommon.security.subject.SubjectKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -43,9 +46,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 /** The one function that makes the identity of a request. */
 @DisplayName("Resolution of the identity of a request")
@@ -553,6 +558,52 @@ class IdentityResolutionTest {
         assertThat(IdentityResolution.Settings.defaults().order()).containsExactly(ContexaIdentity.Source.SPRING_SECURITY,
                 ContexaIdentity.Source.RESOLVER, ContexaIdentity.Source.REQUEST_ATTRIBUTE);
         assertThat(IdentityResolution.Settings.defaults().emailSources()).containsExactly("claim:email", "provider");
+    }
+
+    /** The ways the application's beans let Contexa down that the tests above do not have. */
+    static Stream<Arguments> beansThatLetContexaDown() {
+        ContexaSubjectResolver unlinkedResolver = view -> {
+            throw new NoClassDefFoundError("legacy/SessionStore");
+        };
+        ContexaSubjectMapper failingMapper = user -> {
+            throw new IllegalStateException("the directory is down");
+        };
+        ContexaSubjectMapper unlinkedMapper = user -> {
+            throw new NoClassDefFoundError("legacy/Directory");
+        };
+        BridgeUserEmailProvider unlinkedProvider = user -> {
+            throw new NoClassDefFoundError("legacy/Mail");
+        };
+        return Stream.of(
+                arguments("a resolver that returns null", resolution(view -> null, null, null), false,
+                        ContexaIdentity.Outcome.ABSENT, List.of()),
+                arguments("a resolver whose class is not there", resolution(unlinkedResolver, null, null), false,
+                        ContexaIdentity.Outcome.FAILED, List.of(SubjectProblem.RESOLVER_FAILED)),
+                arguments("a mapper that returns null", resolution(null, user -> null, userId -> "kim01@corp.example"), true,
+                        ContexaIdentity.Outcome.RESOLVED, List.of()),
+                arguments("a mapper that fails", resolution(null, failingMapper, null), true,
+                        ContexaIdentity.Outcome.FAILED, List.of(SubjectProblem.MAPPER_FAILED)),
+                arguments("a mapper whose class is not there", resolution(null, unlinkedMapper, null), true,
+                        ContexaIdentity.Outcome.FAILED, List.of(SubjectProblem.MAPPER_FAILED)),
+                arguments("a mail address provider that returns null", resolution(null, null, userId -> null), true,
+                        ContexaIdentity.Outcome.RESOLVED, List.of(SubjectProblem.EMAIL_MISSING)),
+                arguments("a mail address provider whose class is not there", resolution(null, null, unlinkedProvider), true,
+                        ContexaIdentity.Outcome.RESOLVED,
+                        List.of(SubjectProblem.EMAIL_PROVIDER_FAILED, SubjectProblem.EMAIL_MISSING)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("beansThatLetContexaDown")
+    @DisplayName("A bean of the application that lets Contexa down is reported and never fails the request")
+    void aBeanThatLetsContexaDownIsReported(String what, IdentityResolution resolution, boolean signedIn,
+                                            ContexaIdentity.Outcome outcome, List<SubjectProblem> problems) {
+        Authentication form = signedIn ? UsernamePasswordAuthenticationToken.authenticated("kim01", null,
+                AuthorityUtils.createAuthorityList("ROLE_USER")) : null;
+
+        ContexaIdentity identity = resolution.resolve(new MockHttpServletRequest(), form);
+
+        assertThat(identity.getOutcome()).isEqualTo(outcome);
+        assertThat(identity.getProblems()).containsExactlyInAnyOrderElementsOf(problems);
     }
 
     private static IdentityResolution resolution(ContexaSubjectResolver resolver, ContexaSubjectMapper mapper,
