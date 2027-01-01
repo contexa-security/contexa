@@ -57,6 +57,7 @@ import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.core.annotation.AnnotationUtils;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import io.contexa.contexacommon.security.ConsoleSession;
@@ -72,6 +73,7 @@ import org.springframework.security.core.context.SecurityContextHolderStrategy;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.lang.Nullable;
+import org.springframework.util.StringUtils;
 
 import java.lang.reflect.Method;
 import java.util.Locale;
@@ -80,6 +82,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -111,14 +114,18 @@ public class AuthorizationManagerMethodInterceptor
     private ZeroTrustCoverageCounter coverageCounter;
     private AuthenticationTrustResolver authenticationTrustResolver = new AuthenticationTrustResolverImpl();
     private final AtomicLong lastWithoutUserReport = new AtomicLong();
+    private final AtomicLong lastUnidentifiedUserReport = new AtomicLong();
     private final Set<String> warnedHighRiskAsyncMethods = ConcurrentHashMap.newKeySet();
     private static final Set<String> HIGH_RISK_PROTECTABLE_ACTIONS = Set.of("DELETE", "EXPORT");
 
     /** Why a call without a user is refused where Contexa decides on users (SHADOW, ENFORCE). */
     private static final String NO_USER = "the request has no signed-in user: neither the application's Spring Security nor the"
             + " bridge (a ContexaSubjectResolver bean, or a ContexaSubject in the request attribute ctxa.subject) made one known";
+    /** Why a call of a signed-in user Contexa cannot name is not decided. */
+    private static final String UNIDENTIFIED_USER = "Contexa cannot tell who the signed-in user is";
     private static final long WITHOUT_USER_REPORT_INTERVAL_MILLIS = 60_000L;
     private Consumer<HttpServletRequest> identityResolution;
+    private Function<Authentication, ContexaIdentity> identityWithoutRequest;
     private volatile boolean failClosedOnStoreFailureForSensitive;
 
     public AuthorizationManagerMethodInterceptor(
@@ -167,8 +174,24 @@ public class AuthorizationManagerMethodInterceptor
             return proceed(mi);
         }
         Authentication authentication = getAuthentication(currentRequest());
+        if (currentRequest() != null || identityWithoutRequest == null || !isLlmAnalysisAllowed()) {
+            return invoke(mi, authentication);
+        }
+        ContexaIdentity before = ContexaIdentity.bindWithoutRequest(identityWithoutRequest.apply(authentication));
+        try {
+            return invoke(mi, authentication);
+        } finally {
+            ContexaIdentity.bindWithoutRequest(before);
+        }
+    }
+
+    private Object invoke(MethodInvocation mi, Authentication authentication) throws Throwable {
         // Report once an application that signs users in after Contexa's request filters.
         SandboxIdentityNotice.reportAtProtectedMethod(currentRequest(), authentication);
+        boolean unidentifiedUser = isUnidentified(authentication);
+        if (unidentifiedUser) {
+            passOrRefuseUnidentifiedUser(mi, authentication);
+        }
         boolean granted = false;
         boolean publishEvent = true;
         String denialReason = null;
@@ -178,7 +201,8 @@ public class AuthorizationManagerMethodInterceptor
         Protectable protectable = resolveProtectable(mi);
         boolean escalatedOrDeclaredSync = isSyncProtectable(mi, protectable);
         // Where a console session lifts a restriction no decision stands in its way.
-        boolean llmAnalysisAllowed = isLlmAnalysisAllowed() && !ConsoleSession.onReleasePath(currentRequest());
+        boolean llmAnalysisAllowed = isLlmAnalysisAllowed() && !unidentifiedUser
+                && !ConsoleSession.onReleasePath(currentRequest());
         boolean rapidReentryAllowed = true;
         // How this call is settled here without an analysis of its own, counted once at the end.
         String settledHere = null;
@@ -191,8 +215,8 @@ public class AuthorizationManagerMethodInterceptor
         try {
             if (!llmAnalysisAllowed) {
                 publishEvent = false;
-                log.debug("[ZeroTrust] AI decision analysis is disabled for Protectable invocation. mode={}",
-                        securityZeroTrustMode());
+                log.debug("[ZeroTrust] No AI decision analysis for Protectable invocation. mode={}, unidentifiedUser={}",
+                        securityZeroTrustMode(), unidentifiedUser);
             } else {
                 rapidReentryAllowed = rapidReentryGuard.tryAcquire(authentication, mi, securityZeroTrustMode());
                 if (!rapidReentryAllowed && !escalatedOrDeclaredSync) {
@@ -494,13 +518,75 @@ public class AuthorizationManagerMethodInterceptor
     }
 
     /**
+     * Whether the application signed a user in that Contexa cannot name, where the mode decides on users: a principal
+     * object only the application knows, with no mapper that reads it and no resolver or request attribute that names its
+     * user.
+     */
+    private boolean isUnidentified(@Nullable Authentication authentication) {
+        return isLlmAnalysisAllowed() && authentication != null
+                && !StringUtils.hasText(ContexaIdentity.userId(currentRequest(), authentication));
+    }
+
+    /**
+     * No decision can be made, stored or enforced for a user without a name. ENFORCE refuses the call, as it does not let
+     * a call without a user run: the user is signed in, so the refusal is an access denial and no request to sign in,
+     * which would bring the same user back. SHADOW stops nobody and lets it run without an analysis. Either way the log
+     * says what the application has to declare, and the console counts the call among those without a decision.
+     */
+    private void passOrRefuseUnidentifiedUser(MethodInvocation mi, Authentication authentication) {
+        reportUnidentifiedUser(authentication);
+        if (coverageCounter != null) {
+            coverageCounter.protectedCall();
+            coverageCounter.skipped(ZeroTrustCoverageCounter.UNIDENTIFIED_USER);
+        }
+        if (protectableLlmSuppressionWriter != null) {
+            RequestPathScope.enter();
+            try {
+                protectableLlmSuppressionWriter.recordUnidentifiedUser(mi, securityZeroTrustMode());
+            } catch (RuntimeException e) {
+                log.error("Failed to record a protected call of a user Contexa cannot name: {}", buildResourceId(mi), e);
+            } finally {
+                RequestPathScope.leave();
+            }
+        }
+        if (!isEnforcementDisabled()) {
+            throw ProtectableRefusalFilter.markRefusal(currentRequest(), new AccessDeniedException(UNIDENTIFIED_USER));
+        }
+    }
+
+    /** Says, at most once a minute, which sign-in Contexa cannot name and what the application declares to name it. */
+    private void reportUnidentifiedUser(Authentication authentication) {
+        if (!dueInterval(lastUnidentifiedUserReport)) {
+            return;
+        }
+        HttpServletRequest request = currentRequest();
+        ContexaIdentity identity = ContexaIdentity.current(request);
+        Object principal = authentication.getPrincipal();
+        log.error("[Contexa] A @Protectable call ({}) {}: {}. The authentication is a {} with a principal of type {}, problems {}."
+                        + " Declare a ContexaSubjectMapper bean that names the user of this principal{}",
+                request != null ? request.getRequestURI() : "no request",
+                isEnforcementDisabled() ? "ran without a decision" : "was refused", UNIDENTIFIED_USER,
+                authentication.getClass().getName(), principal != null ? principal.getClass().getName() : "null",
+                identity != null ? identity.getProblems() : "unknown",
+                request != null
+                        ? ", or name the user with a ContexaSubjectResolver bean or a ContexaSubject in the request attribute"
+                                + " ctxa.subject."
+                        : ": a ContexaSubjectResolver and the request attribute ctxa.subject need a request, which this thread"
+                                + " has not.");
+    }
+
+    private static boolean dueInterval(AtomicLong lastReport) {
+        long now = System.currentTimeMillis();
+        long last = lastReport.get();
+        return now - last >= WITHOUT_USER_REPORT_INTERVAL_MILLIS && lastReport.compareAndSet(last, now);
+    }
+
+    /**
      * Says, at most once a minute, that a call was refused for want of a user, since nothing else shows an operator a
      * request whose user neither the application's Spring Security nor the bridge made known.
      */
     private void reportWithoutUser(@Nullable HttpServletRequest request) {
-        long now = System.currentTimeMillis();
-        long last = lastWithoutUserReport.get();
-        if (now - last < WITHOUT_USER_REPORT_INTERVAL_MILLIS || !lastWithoutUserReport.compareAndSet(last, now)) {
+        if (!dueInterval(lastWithoutUserReport)) {
             return;
         }
         log.error("[Contexa] A @Protectable call ({}) was refused: {}", request != null ? request.getRequestURI() : "no request",
@@ -839,6 +925,11 @@ public class AuthorizationManagerMethodInterceptor
      */
     public void setIdentityResolution(Consumer<HttpServletRequest> identityResolution) {
         this.identityResolution = identityResolution;
+    }
+
+    /** Whom a call is decided for on a thread that was given its user's authentication and no request. */
+    public void setIdentityWithoutRequest(Function<Authentication, ContexaIdentity> identityWithoutRequest) {
+        this.identityWithoutRequest = identityWithoutRequest;
     }
 
     public void setRapidReentryGuard(ProtectableRapidReentryGuard rapidReentryGuard) {

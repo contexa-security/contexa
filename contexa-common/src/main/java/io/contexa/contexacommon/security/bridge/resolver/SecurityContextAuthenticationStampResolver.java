@@ -22,6 +22,7 @@ import io.contexa.contexacommon.security.bridge.AuthenticationMethodReferences;
 import io.contexa.contexacommon.security.bridge.BridgeInstants;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacommon.security.bridge.BridgeSemanticBoundaryPolicy;
+import io.contexa.contexacommon.security.bridge.BridgeValues;
 import io.contexa.contexacommon.security.bridge.OAuth2AuthenticationSupport;
 import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacommon.security.bridge.sensor.RequestContextSnapshot;
@@ -30,7 +31,6 @@ import io.contexa.contexacommon.security.subject.AgentClientDirectory;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 
@@ -71,9 +71,7 @@ public class SecurityContextAuthenticationStampResolver implements Authenticatio
         if (principalId == null) {
             return Optional.empty();
         }
-        List<String> authorities = authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .toList();
+        List<String> authorities = BridgeValues.authorities(authentication);
         LinkedHashMap<String, Object> attributes = new LinkedHashMap<>(SecurityContextStampSupport.mergeAttributes(
                 authentication.getPrincipal(),
                 authentication.getDetails(),

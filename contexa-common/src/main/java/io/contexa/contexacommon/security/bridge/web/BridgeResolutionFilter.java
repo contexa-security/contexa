@@ -23,6 +23,7 @@ import io.contexa.contexacommon.security.bridge.authentication.HostPrincipalSnap
 import io.contexa.contexacommon.security.bridge.coverage.BridgeCoverageEvaluator;
 import io.contexa.contexacommon.security.bridge.identity.IdentityResolution;
 import io.contexa.contexacommon.security.bridge.identity.SubjectStamps;
+import io.contexa.contexacommon.security.bridge.resolver.AgentAccountDelegationStampResolver;
 import io.contexa.contexacommon.security.bridge.resolver.AuthenticationStampResolver;
 import io.contexa.contexacommon.security.bridge.resolver.AuthorizationStampResolver;
 import io.contexa.contexacommon.security.bridge.resolver.DelegationStampResolver;
@@ -204,8 +205,9 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
      * The user a protected method is decided for, made known after this filter ran (an application that signs the
      * user in to Spring Security, or puts the user in the request attribute, in an MVC interceptor or a controller).
      * Called at the decision; a request resolved for its user already is left as it is, and the application's resolver,
-     * called once a request, is not called again. Only where Contexa keeps an identity of its own (SANDBOX): under FULL,
-     * Contexa's chain signs the users in. Nothing of it may fail the call.
+     * called once a request, is not called again: the user it named stays the request's where the order of the sources asks
+     * it first, or where the application's Spring Security holds somebody Contexa cannot name. Only where Contexa keeps an
+     * identity of its own (SANDBOX): under FULL, Contexa's chain signs the users in. Nothing of it may fail the call.
      */
     public void resolveAtDecision(@Nullable HttpServletRequest request) {
         if (request == null || shouldNotFilter(request) || !keepsAnIdentityOfItsOwn()) {
@@ -213,24 +215,47 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
         }
         try {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            if (ContexaIdentity.signedIn(auth)) {
-                if (request.getAttribute(BridgeRequestAttributes.RESOLUTION_RESULT) != null
-                        && request.getAttribute(BridgeRequestAttributes.IDENTITY) == null) {
-                    return;
-                }
-                request.removeAttribute(BridgeRequestAttributes.IDENTITY);
-                ContexaIdentity identity = identityResolution.resolveAgainWithoutTheResolver(request, auth);
-                request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, identity);
+            boolean signedIn = ContexaIdentity.signedIn(auth);
+            ContexaIdentity known = ContexaIdentity.current(request);
+            boolean forContexaAlone = request.getAttribute(BridgeRequestAttributes.IDENTITY) instanceof Authentication;
+            boolean resolved = signedIn
+                    ? request.getAttribute(BridgeRequestAttributes.RESOLUTION_RESULT) != null && !forContexaAlone
+                    : forContexaAlone;
+            if (resolved && !identityResolution.isNamedSince(request, known)) {
+                return;
+            }
+            ContexaIdentity identity = identityResolution.resolveAtDecision(request, auth, known);
+            if (!identity.isResolved() && (!signedIn || (known != null && known.isResolved()))) {
+                // Nothing new is known of the request's user, and a user known already stays the request's.
+                return;
+            }
+            request.removeAttribute(BridgeRequestAttributes.IDENTITY);
+            request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, identity);
+            if (signedIn) {
                 resolveForTheRequest(request, null, auth, identity, false);
-            } else if (!(request.getAttribute(BridgeRequestAttributes.IDENTITY) instanceof Authentication)) {
-                ContexaIdentity identity = identityResolution.resolveAgainWithoutTheResolver(request, auth);
-                if (identity.isResolved()) {
-                    request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, identity);
-                    resolveForContexaAlone(request, identity);
-                }
+            } else {
+                resolveForContexaAlone(request, identity);
             }
         } catch (Exception | LinkageError | StackOverflowError e) {
             reportFailure(e);
+        }
+    }
+
+    /**
+     * Whom a protected call is decided for on a thread the application gave its user's security context to and no request
+     * ({@link IdentityResolution#resolveWithoutRequest}): the user of its requests, so the decisions of the one are those
+     * of the other. {@code null} when Spring Security's own name of the user stands. Nothing of it may fail the call.
+     */
+    @Nullable
+    public ContexaIdentity identityWithoutRequest(@Nullable Authentication authentication) {
+        if (!properties.isEnabled()) {
+            return null;
+        }
+        try {
+            return identityResolution.resolveWithoutRequest(authentication);
+        } catch (Exception | LinkageError | StackOverflowError e) {
+            reportFailure(e);
+            return null;
         }
     }
 
@@ -246,12 +271,9 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
      * request whose identity did not resolve is left exactly as it came.
      */
     private void resolveForContexaAlone(HttpServletRequest request, ContexaIdentity identity) {
-        if (!identity.isResolved()
-                || (identity.getSource() != ContexaIdentity.Source.RESOLVER
-                && identity.getSource() != ContexaIdentity.Source.REQUEST_ATTRIBUTE)) {
-            return;
+        if (identity.isNamedForContexa()) {
+            recordNamed(request, null, identity, false);
         }
-        recordNamed(request, identity, false);
     }
 
     /**
@@ -269,20 +291,31 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
         }
         request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, identity);
         if (identity.isResolved()) {
-            recordNamed(request, identity, true);
+            recordNamed(request, null, identity, true);
         }
         return identity;
     }
 
-    private void recordNamed(HttpServletRequest request, ContexaIdentity identity, boolean signIn) {
+    /**
+     * A request of a user the application named for Contexa: the facts of the sign-in, the authorities and the delegation
+     * are those the application stated of that user, and the copy is that user's. Where its Spring Security holds an
+     * authentication too ({@code auth}), such as a technical account the application runs under or a principal only the
+     * application knows, nothing of that one is the user's; only an agent named by a signed token is the request's still.
+     */
+    private void recordNamed(HttpServletRequest request, @Nullable Authentication auth, ContexaIdentity identity,
+                             boolean signIn) {
         RequestContextSnapshot requestContext = requestContextCollector.collect(request);
         AuthenticationStamp authenticationStamp = SubjectStamps.authenticationStamp(identity, requestContext);
         AuthorizationStamp authorizationStamp = bridgeRuntimeSupport.deriveAuthorizationStamp(
                 authenticationStamp, requestContext.requestUri(), requestContext.method()).orElse(null);
-        DelegationStamp delegationStamp = SubjectStamps.delegationStamp(identity).orElse(null);
-        Resolution resolution = record(request, null, null, requestContext, authenticationStamp, authorizationStamp,
+        DelegationStamp delegationStamp = (auth != null
+                ? resolveDelegationStamp(request, requestContext, identity)
+                : SubjectStamps.delegationStamp(identity)).orElse(null);
+        Resolution resolution = record(request, null, auth, requestContext, authenticationStamp, authorizationStamp,
                 delegationStamp, signIn);
-        bridgeRuntimeSupport.bindRequestIdentity(request, resolution.result(), resolution.userSync());
+        if (auth == null) {
+            bridgeRuntimeSupport.bindRequestIdentity(request, resolution.result(), resolution.userSync());
+        }
     }
 
     /**
@@ -319,9 +352,14 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
      * A request of the application's signed-in Spring Security user. What the application's mapper states about that user
      * and the sign-in comes before what the authentication says. The snapshot of the host's principal is of one the host
      * gives a name; for a principal object only the mapper can name there is none, and the request is resolved without it.
+     * A user the application named for Contexa is the user of the request, whoever its Spring Security holds.
      */
     private void resolveForTheRequest(HttpServletRequest request, @Nullable HttpServletResponse response, Authentication auth,
                                       ContexaIdentity identity, boolean signIn) {
+        if (identity.isNamedForContexa()) {
+            recordNamed(request, auth, identity, signIn);
+            return;
+        }
         if (!identity.isNamedByMapper() || ContexaIdentity.subjectId(auth) != null) {
             request.setAttribute(
                     BridgeRequestAttributes.HOST_PRINCIPAL_SNAPSHOT,
@@ -507,13 +545,16 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
     }
 
     /**
-     * The agent of the request: the one a signed access token names, else the one the application's mapper states, else
-     * the one its resolvers know, such as an approved agent signed in with its own account.
+     * The agent of the request: the one a signed access token names, else the one the application states of the user it
+     * named (its mapper, its resolver or the request attribute), else the one the delegation resolvers know, such as an
+     * approved agent signed in with its own account. The account the application's Spring Security holds is not the user
+     * the application named for Contexa, so that account is not asked for then.
      */
     private Optional<DelegationStamp> resolveDelegationStamp(HttpServletRequest request, RequestContextSnapshot requestContext,
                                                              ContexaIdentity identity) {
-        Optional<DelegationStamp> resolved = resolveDelegationStamp(request, requestContext);
-        if (!identity.isNamedByMapper() || resolved.filter(BridgeResolutionFilter::namedByASignedToken).isPresent()) {
+        Optional<DelegationStamp> resolved = resolveDelegationStamp(request, requestContext, !identity.isNamedForContexa());
+        if (!(identity.isNamedByMapper() || identity.isNamedForContexa())
+                || resolved.filter(BridgeResolutionFilter::namedByASignedToken).isPresent()) {
             return resolved;
         }
         return SubjectStamps.delegationStamp(identity).or(() -> resolved);
@@ -523,8 +564,12 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
         return BridgeSemanticBoundaryPolicy.SIGNED_TOKEN_CLAIM.equals(stamp.attributes().get("delegationEvidenceState"));
     }
 
-    private Optional<DelegationStamp> resolveDelegationStamp(HttpServletRequest request, RequestContextSnapshot requestContext) {
+    private Optional<DelegationStamp> resolveDelegationStamp(HttpServletRequest request, RequestContextSnapshot requestContext,
+                                                             boolean ofTheSignedInAccount) {
         for (DelegationStampResolver resolver : delegationStampResolvers) {
+            if (!ofTheSignedInAccount && resolver instanceof AgentAccountDelegationStampResolver) {
+                continue;
+            }
             Optional<DelegationStamp> resolved = resolver.resolve(request, requestContext, properties);
             if (resolved.isPresent()) {
                 return resolved;

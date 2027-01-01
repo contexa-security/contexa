@@ -144,7 +144,10 @@ public class IamInfrastructureAutoConfiguration {
                     ztProps.getProtectable().isFailClosedOnStoreFailureForSensitive());
             delegatorAuthorityProvider.ifAvailable(resolving::setDelegatorAuthority);
             coverageCounterProvider.ifAvailable(resolving::setCoverageCounter);
-            bridgeResolutionFilterProvider.ifAvailable(bridge -> resolving.setIdentityResolution(bridge::resolveAtDecision));
+            bridgeResolutionFilterProvider.ifAvailable(bridge -> {
+                resolving.setIdentityResolution(bridge::resolveAtDecision);
+                resolving.setIdentityWithoutRequest(bridge::identityWithoutRequest);
+            });
         });
         advisor.set(interceptor);
         return interceptor;

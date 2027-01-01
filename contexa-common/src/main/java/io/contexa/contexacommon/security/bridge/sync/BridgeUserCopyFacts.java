@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacommon.security.bridge.sync;
 
+import io.contexa.contexacommon.security.bridge.BridgeValues;
 import io.contexa.contexacommon.security.bridge.stamp.AuthenticationStamp;
 import org.springframework.lang.Nullable;
 
@@ -23,7 +24,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The values of an application's user that Contexa's copy of the user keeps, and nothing else. Whether the copy has to
@@ -41,6 +44,9 @@ public final class BridgeUserCopyFacts {
     static final String[] PROFILE_IMAGE = {"profileImageUrl", "profile_image_url", "avatarUrl"};
     static final String[] LOCALE = {"locale", "language", "lang"};
     static final String[] TIMEZONE = {"timezone", "timeZone"};
+
+    private static final Set<String> KEPT = Stream.of(EMAIL, ORGANIZATION, PHONE, DEPARTMENT, POSITION, PROFILE_IMAGE,
+            LOCALE, TIMEZONE).flatMap(Arrays::stream).collect(Collectors.toUnmodifiableSet());
 
     private BridgeUserCopyFacts() {
     }
@@ -86,6 +92,11 @@ public final class BridgeUserCopyFacts {
         return Collections.unmodifiableList(sorted);
     }
 
+    /** Whether the copy keeps what the attribute holds, which is one text, as one of its values. */
+    public static boolean isKept(String attribute) {
+        return KEPT.contains(attribute);
+    }
+
     /** The first of the named attributes that holds a value, trimmed; null for none. */
     @Nullable
     public static String attribute(@Nullable Map<String, Object> attributes, String... keys) {
@@ -93,7 +104,7 @@ public final class BridgeUserCopyFacts {
             return null;
         }
         for (String key : keys) {
-            String value = text(Objects.toString(attributes.get(key), null));
+            String value = BridgeValues.text(attributes.get(key));
             if (value != null) {
                 return value;
             }

@@ -216,11 +216,17 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
             return;
         }
 
-        // Read before the decision in force: a BLOCK the response did not pass is one received after it.
-        long responseStartNanos = System.nanoTime();
         // An agent acting for the user reads and keeps its own decisions under its own key; the
         // user's own requests keep the user ID.
-        String principal = extractUserId(request);
+        String principal = ContexaIdentity.userId(request);
+        if (principal == null) {
+            // A sign-in Contexa cannot name has no decision of its own, and those of two people are not one person's.
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        // Read before the decision in force: a BLOCK the response did not pass is one received after it.
+        long responseStartNanos = System.nanoTime();
         String tenantId = RequestInfoExtractor.extractTenantId(request);
         AuthenticationStamp authStamp = request.getAttribute(BridgeRequestAttributes.AUTHENTICATION_STAMP)
                 instanceof AuthenticationStamp s ? s : null;
@@ -811,15 +817,5 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
             }
         }
         return "/contexa/zero-trust/blocked";
-    }
-
-    /**
-     * The subject the decision is keyed by: the user Contexa names the request for
-     * ({@link ContexaIdentity#userId}), so a user the application's {@code ContexaSubjectMapper} or resolver named is the
-     * one keyed, never the text of the application's own principal object.
-     */
-    private String extractUserId(HttpServletRequest request) {
-        String subject = ContexaIdentity.userId(request);
-        return subject != null ? subject : "unknown";
     }
 }

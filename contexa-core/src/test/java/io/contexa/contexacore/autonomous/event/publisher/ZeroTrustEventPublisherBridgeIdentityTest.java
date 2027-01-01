@@ -33,6 +33,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -206,11 +207,31 @@ class ZeroTrustEventPublisherBridgeIdentityTest {
                 .containsEntry(ZeroTrustEventPublisher.BRIDGE_IDENTITY_OUTCOME, "RESOLVED");
     }
 
-    private ZeroTrustSpringEvent requestEventWith(ContexaIdentity identity) {
+    @Test
+    @DisplayName("The authorities of the technical account Spring Security holds are not told as those of the user the application named")
+    void theTechnicalAccountsAuthoritiesAreNotTheNamedUsers() {
+        Authentication technical = UsernamePasswordAuthenticationToken.authenticated("erp-service", null,
+                AuthorityUtils.createAuthorityList("ROLE_SYSTEM", "ledger:write"));
+
+        ZeroTrustSpringEvent named = requestEventOf(technical, resolved("kim01", ContexaIdentity.Source.RESOLVER, Set.of(), null));
+        ZeroTrustSpringEvent own = requestEventOf(technical,
+                resolved("erp-service", ContexaIdentity.Source.SPRING_SECURITY, Set.of(), technical));
+
+        assertThat(named.getUserId()).isEqualTo("kim01");
+        assertThat(named.getPayload()).doesNotContainKeys("effectiveRoles", "effectivePermissions");
+        assertThat(own.getPayload()).containsEntry("effectiveRoles", List.of("SYSTEM"))
+                .containsEntry("effectivePermissions", List.of("ledger:write"));
+    }
+
+    private ZeroTrustSpringEvent requestEventOf(Authentication authentication, ContexaIdentity identity) {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, identity);
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
-        return publisher.buildRequestAuthorizationEvent(alice, true, null);
+        return publisher.buildRequestAuthorizationEvent(authentication, true, null);
+    }
+
+    private ZeroTrustSpringEvent requestEventWith(ContexaIdentity identity) {
+        return requestEventOf(alice, identity);
     }
 
     private ZeroTrustSpringEvent published() {

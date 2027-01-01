@@ -17,6 +17,7 @@ package io.contexa.contexacommon.security.bridge.identity;
 
 import io.contexa.contexacommon.domain.TruthValues;
 import io.contexa.contexacommon.security.bridge.BridgeInstants;
+import io.contexa.contexacommon.security.bridge.BridgeValues;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -48,12 +49,7 @@ public final class BridgeObjectExtractor {
     }
 
     public static String extractString(Object source, List<String> keys) {
-        Object raw = extractRawValue(source, keys);
-        if (raw == null) {
-            return null;
-        }
-        String text = raw.toString().trim();
-        return text.isBlank() ? null : text;
+        return BridgeValues.text(extractRawValue(source, keys));
     }
 
     public static Set<String> extractStringSet(Object source, List<String> keys) {
@@ -105,12 +101,7 @@ public final class BridgeObjectExtractor {
     public static Map<String, Object> extractAttributes(Object source, List<String> preferredKeys) {
         LinkedHashMap<String, Object> attributes = new LinkedHashMap<>();
         if (source instanceof Map<?, ?> map) {
-            for (Map.Entry<?, ?> entry : map.entrySet()) {
-                if (entry.getKey() instanceof String key && entry.getValue() != null) {
-                    attributes.put(key, entry.getValue());
-                }
-            }
-            return Map.copyOf(attributes);
+            return readable(map);
         }
         Map<String, Object> mappedSource = extractMappedSource(source);
         if (!mappedSource.isEmpty()) {
@@ -123,7 +114,7 @@ public final class BridgeObjectExtractor {
             if (key == null || key.isBlank()) {
                 continue;
             }
-            Object value = extractMemberValue(source, key);
+            Object value = BridgeValues.readable(extractMemberValue(source, key));
             if (value != null) {
                 attributes.put(key, value);
             }
@@ -136,33 +127,50 @@ public final class BridgeObjectExtractor {
             return null;
         }
         if (source instanceof Map<?, ?> map) {
-            for (String key : keys) {
-                Object value = map.get(key);
-                if (value != null) {
-                    return value;
-                }
-            }
-            return null;
+            return firstValue(readable(map), keys);
         }
         Map<String, Object> mappedSource = extractMappedSource(source);
-        if (!mappedSource.isEmpty()) {
-            for (String key : keys) {
-                Object value = mappedSource.get(key);
-                if (value != null) {
-                    return value;
-                }
-            }
+        Object mapped = firstValue(mappedSource, keys);
+        if (mapped != null) {
+            return mapped;
         }
         for (String key : keys) {
             if (key == null || key.isBlank()) {
                 continue;
             }
-            Object value = extractMemberValue(source, key);
+            Object value = BridgeValues.readable(extractMemberValue(source, key));
             if (value != null) {
                 return value;
             }
         }
         return null;
+    }
+
+    private static Object firstValue(Map<String, Object> values, List<String> keys) {
+        for (String key : keys) {
+            Object value = key != null ? values.get(key) : null;
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    /** The values of a map the application's object holds, those under a text that the bridge can read. */
+    private static Map<String, Object> readable(Map<?, ?> map) {
+        LinkedHashMap<String, Object> values = new LinkedHashMap<>();
+        try {
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                Object value = entry.getKey() instanceof String ? BridgeValues.readable(entry.getValue()) : null;
+                if (value != null) {
+                    values.put((String) entry.getKey(), value);
+                }
+            }
+        }
+        catch (RuntimeException unreadable) {
+            // What was read before the map failed is kept: one value that cannot be read leaves only itself out.
+        }
+        return Map.copyOf(values);
     }
 
     private record Member(Method accessor, Field field) {
@@ -269,14 +277,9 @@ public final class BridgeObjectExtractor {
         for (String candidate : List.of("claims", "attributes", "tokenAttributes")) {
             Object mappedValue = extractMemberValue(source, candidate);
             if (mappedValue instanceof Map<?, ?> map) {
-                LinkedHashMap<String, Object> normalized = new LinkedHashMap<>();
-                for (Map.Entry<?, ?> entry : map.entrySet()) {
-                    if (entry.getKey() instanceof String key && entry.getValue() != null) {
-                        normalized.put(key, entry.getValue());
-                    }
-                }
-                if (!normalized.isEmpty()) {
-                    return Map.copyOf(normalized);
+                Map<String, Object> values = readable(map);
+                if (!values.isEmpty()) {
+                    return values;
                 }
             }
         }
@@ -304,8 +307,8 @@ public final class BridgeObjectExtractor {
         if (raw == null) {
             return;
         }
-        String value = raw.toString().trim();
-        if (!value.isBlank()) {
+        String value = BridgeValues.text(raw);
+        if (value != null) {
             values.add(value);
         }
     }

@@ -21,6 +21,7 @@ import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import io.contexa.contexacore.autonomous.utils.RequestInfoExtractor;
 import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
+import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.aopalliance.intercept.MethodInvocation;
@@ -45,7 +46,10 @@ public class ProtectableLlmSuppressionWriter {
 
     /** The reason of a row that says a protected method ran with no user, so nothing was decided. */
     public static final String RAN_WITHOUT_USER = "RAN_WITHOUT_USER";
-    /** A job can run every second: its calls share a row per interval and method. */
+    /**
+     * A job can run every second, and every request of an application whose users Contexa cannot name is such a call:
+     * they share a row per interval and method.
+     */
     private static final long WITHOUT_USER_ROW_INTERVAL_NANOS = Duration.ofMinutes(1).toNanos();
 
     private final Supplier<JdbcOperations> jdbcOperationsSupplier;
@@ -84,21 +88,36 @@ public class ProtectableLlmSuppressionWriter {
         if (invocation == null) {
             return;
         }
-        String resourceId = resourceIdOf(invocation);
-        CallsWithoutUser calls = callsWithoutUser.computeIfAbsent(resourceId, key -> new CallsWithoutUser());
+        if (recordWithoutUser(invocation, RAN_WITHOUT_USER, zeroTrustMode)) {
+            log.warn("[Contexa] @Protectable method {} ran with no user and no request, so it was not decided. Pass the "
+                    + "user's security context to its thread to have it decided.", resourceIdOf(invocation));
+        }
+    }
+
+    /**
+     * A protected method was called by a signed-in user Contexa cannot name, so nothing was decided: refused or run, as
+     * the operating mode says. The row counts the calls since the last one.
+     */
+    public void recordUnidentifiedUser(MethodInvocation invocation, String zeroTrustMode) {
+        if (invocation != null) {
+            recordWithoutUser(invocation, ZeroTrustCoverageCounter.UNIDENTIFIED_USER, zeroTrustMode);
+        }
+    }
+
+    /** @return whether this is the first record of the method for the reason */
+    private boolean recordWithoutUser(MethodInvocation invocation, String reason, String zeroTrustMode) {
+        CallsWithoutUser calls = callsWithoutUser.computeIfAbsent(reason + "|" + resourceIdOf(invocation),
+                key -> new CallsWithoutUser());
         long callsToRecord = calls.count(clock.getAsLong());
         if (callsToRecord == 0) {
-            return;
+            return false;
         }
-        if (calls.firstRecord()) {
-            log.warn("[Contexa] @Protectable method {} ran with no user and no request, so it was not decided. Pass the "
-                    + "user's security context to its thread to have it decided.", resourceId);
-        }
+        boolean first = calls.firstRecord();
         JdbcOperations jdbcOperations = jdbcOperationsSupplier.get();
         if (jdbcOperations != null) {
-            write(jdbcOperations, null, invocation, RAN_WITHOUT_USER, zeroTrustMode,
-                    Map.of("callsSinceLastRecord", callsToRecord));
+            write(jdbcOperations, null, invocation, reason, zeroTrustMode, Map.of("callsSinceLastRecord", callsToRecord));
         }
+        return first;
     }
 
     public void recordSuppressed(

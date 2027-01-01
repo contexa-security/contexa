@@ -136,6 +136,26 @@ class ContexaIdentityTest {
         assertThat(ContexaIdentity.userId(unseen, null)).isNull();
     }
 
+    @Test
+    @DisplayName("Without a request the user said for this thread answers for the authentication it was read from, and for no other")
+    void theUserSaidForAThreadWithoutARequest() {
+        Authentication given = signedIn("E-1001");
+        ContexaIdentity mapped = ContexaIdentity.mapped(ContexaSubject.of("kim01", "kim01@corp.example").build(), List.of(), given);
+
+        ContexaIdentity before = ContexaIdentity.bindWithoutRequest(mapped);
+        try {
+            assertThat(before).as("nothing was said before").isNull();
+            assertThat(ContexaIdentity.userId(null, given)).isEqualTo("kim01");
+            assertThat(ContexaIdentity.userId(null, signedIn("batch"))).as("another authentication").isEqualTo("batch");
+            assertThat(ContexaIdentity.userId(new MockHttpServletRequest(), given)).as("a request has its own").isEqualTo("E-1001");
+            assertThat(ContexaIdentity.bindWithoutRequest(null)).as("a call within the call").isSameAs(mapped);
+            assertThat(ContexaIdentity.userId(null, given)).isEqualTo("E-1001");
+        } finally {
+            ContexaIdentity.bindWithoutRequest(before);
+        }
+        assertThat(ContexaIdentity.userId(null, given)).as("after the call").isEqualTo("E-1001");
+    }
+
     private static Authentication signedIn(String name) {
         TestingAuthenticationToken authentication = new TestingAuthenticationToken(name, null, "ROLE_USER");
         authentication.setAuthenticated(true);

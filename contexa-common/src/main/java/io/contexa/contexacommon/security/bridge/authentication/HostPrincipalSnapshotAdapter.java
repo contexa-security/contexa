@@ -1,9 +1,9 @@
 package io.contexa.contexacommon.security.bridge.authentication;
 
+import io.contexa.contexacommon.security.bridge.BridgeValues;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.security.bridge.identity.BridgeObjectExtractor;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -32,13 +32,10 @@ public final class HostPrincipalSnapshotAdapter {
             throw new IllegalArgumentException("host authentication name is required");
         }
         Set<String> authorities = new LinkedHashSet<>();
-        if (authentication.getAuthorities() != null) {
-            authentication.getAuthorities().stream()
-                    .map(GrantedAuthority::getAuthority)
-                    .filter(value -> value != null && !value.isBlank())
-                    .map(String::trim)
-                    .forEach(authorities::add);
-        }
+        BridgeValues.authorities(authentication).stream()
+                .filter(value -> !value.isBlank())
+                .map(String::trim)
+                .forEach(authorities::add);
         Map<String, Object> trustedAttributes = new LinkedHashMap<>();
         trustedAttributes.put("authenticationType", authentication.getClass().getName());
         Object principal = authentication.getPrincipal();

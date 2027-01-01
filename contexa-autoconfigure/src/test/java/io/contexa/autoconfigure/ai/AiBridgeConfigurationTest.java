@@ -28,6 +28,7 @@ import io.contexa.contexacommon.security.bridge.sensor.RequestContextCollector;
 import io.contexa.contexacommon.security.bridge.sensor.RequestContextSnapshot;
 import io.contexa.contexacommon.security.bridge.stamp.AuthenticationStamp;
 import io.contexa.contexacommon.security.bridge.stamp.AuthorizationStamp;
+import io.contexa.contexacommon.security.bridge.sync.BridgeUserEmailProvider;
 import io.contexa.contexacommon.security.bridge.sync.BridgeUserMirrorSyncResult;
 import io.contexa.contexacommon.security.bridge.web.BridgeResolutionFilter;
 import io.contexa.contexaidentity.security.core.bootstrap.configurer.BridgeResolutionConfigurer;
@@ -125,6 +126,29 @@ class AiBridgeConfigurationTest {
                             .doesNotContain("LEGACY_LOGIN_VO_VALUE")
                             .doesNotContain("AUTHZ_VALUE_7");
                     assertThat(printed.split(REMOVED_SETTINGS_REPORT, -1)).hasSize(2);
+                });
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("Two mail address providers do not stop the start, and the log names them and says that neither is asked")
+    void twoMailAddressProvidersAreReported(CapturedOutput output) {
+        contextRunner.withBean("hrMail", BridgeUserEmailProvider.class, () -> userId -> userId + "@hr.example")
+                .withBean("directoryMail", BridgeUserEmailProvider.class, () -> userId -> userId + "@directory.example")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(output).contains("2 beans of BridgeUserEmailProvider", "hrMail", "directoryMail");
+                });
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("One mail address provider is not reported")
+    void oneMailAddressProviderIsNotReported(CapturedOutput output) {
+        contextRunner.withBean("hrMail", BridgeUserEmailProvider.class, () -> userId -> userId + "@hr.example")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(output).doesNotContain("beans of BridgeUserEmailProvider");
                 });
     }
 

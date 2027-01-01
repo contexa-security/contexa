@@ -6,6 +6,38 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ## [Unreleased]
 
+### Changed
+
+- **In `ENFORCE`, a `@Protectable` call of a signed-in user Contexa cannot name is refused.** An application whose principal
+  is an object of its own, and that declares no `ContexaSubjectMapper`, has a signed-in user nobody can be decided for. Such a
+  call ran without a decision (an asynchronous method) or ended in `500` (`sync = true`). It is now answered with `403`. In
+  `SHADOW` it runs, and the console counts it under "Signed-in user Contexa cannot identify". The error log names the
+  request and the bean to declare.
+  **Check:** an application with a principal of its own has to declare a `ContexaSubjectMapper`, a `ContexaSubjectResolver`
+  or the request attribute `ctxa.subject` before `ENFORCE`. A thread that is given the authentication alone, without a
+  request, can use the mapper only.
+- **Where the resolver is asked first, the facts of the sign-in are those of the user it names.** With
+  `contexa.bridge.identity-sources=resolver, spring-security` behind a technical account, the decision was made for the
+  real user, but the sign-in, the authorities and the user copy were those of the technical account.
+  **Check:** pass the real user's authorities in `authorities` of the `ContexaSubject`. Without them the decision is made
+  without authorities.
+
+### Fixed
+
+- **A user the resolver or the request attribute names stays known at the decision** when Spring Security holds a principal
+  only the application knows. The filters knew the user and the `@Protectable` call did not, so nothing was decided.
+- **A thread that is given the user without the request decides for the user the mapper names.** With `@Async` and a
+  delegated security context, the call was decided for the name in Spring Security, and a block of the mapper's user did not
+  reach it.
+- **A request of the administration console is its administrator's whatever the order of the sources.** With the resolver
+  first, it was taken for the application's user in the same browser.
+- **One value Contexa cannot read leaves only itself out.** An authority without a text, a value that fails while it is read
+  or an object without a text of its own took the facts of the sign-in and the user copy with it, or was stored as
+  `com.example.Department@1f2e3d`. An attribute list with one value, as SAML gives the mail address, is that value and no
+  longer `[user@example.com]`; a copy that holds the old form is corrected at the user's next sign-in.
+- **Users Contexa cannot name do not share a decision.** They read the decisions stored for a user named `unknown`.
+- **Two `BridgeUserEmailProvider` beans are reported when the application starts.** Neither was used, and nothing said so.
+
 ## [0.5.0] - 2026-12-31
 
 ### Changed

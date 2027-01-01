@@ -16,6 +16,7 @@
 package io.contexa.contexacommon.security.bridge.identity;
 
 import io.contexa.contexacommon.security.bridge.BridgeSemanticBoundaryPolicy;
+import io.contexa.contexacommon.security.bridge.BridgeValues;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.security.bridge.sensor.RequestContextSnapshot;
 import io.contexa.contexacommon.security.bridge.stamp.AuthenticationStamp;
@@ -27,14 +28,12 @@ import io.contexa.contexacommon.security.bridge.subject.ContexaSubjectMapper;
 import io.contexa.contexacommon.security.subject.SubjectKind;
 import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 
 import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -80,10 +79,7 @@ public final class SubjectStamps {
     public static AuthenticationStamp mappedAuthenticationStamp(ContexaIdentity identity, Authentication authentication,
                                                                 @Nullable AuthenticationStamp read,
                                                                 RequestContextSnapshot requestContext) {
-        Collection<String> authorities = read != null
-                ? read.authorities()
-                : authentication.getAuthorities().stream().map(GrantedAuthority::getAuthority)
-                        .filter(Objects::nonNull).toList();
+        Collection<String> authorities = read != null ? read.authorities() : BridgeValues.authorities(authentication);
         return stamp(identity, read, read != null ? read.authenticationSource() : SECURITY_CONTEXT_SOURCE,
                 authentication.getClass().getSimpleName(), authorities, requestContext);
     }

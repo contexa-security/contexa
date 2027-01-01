@@ -15,10 +15,12 @@
  */
 package io.contexa.contexacommon.security.bridge.resolver;
 
+import io.contexa.contexacommon.security.bridge.BridgeValues;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.security.bridge.authentication.BridgeAuthenticationToken;
 import io.contexa.contexacommon.security.bridge.authentication.BridgePrincipal;
 import io.contexa.contexacommon.security.bridge.identity.BridgeObjectExtractor;
+import io.contexa.contexacommon.security.bridge.sync.BridgeUserCopyFacts;
 import org.springframework.security.core.Authentication;
 
 import java.time.Instant;
@@ -26,8 +28,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 final class SecurityContextStampSupport {
+
+    private static final Set<String> TENANT_KEYS = Set.of("tenantId", "tenant_id", "tid", "tenant");
 
     private SecurityContextStampSupport() {
     }
@@ -85,8 +90,17 @@ final class SecurityContextStampSupport {
         return List.copyOf(values);
     }
 
+    /**
+     * The attributes of the source. A fact of the user that is one text, such as the mail address, the department or the
+     * tenant, is kept as that text when the source holds it as a list with one value, as a SAML assertion gives every
+     * attribute.
+     */
     static Map<String, Object> extractAttributes(Object source, List<String> keys) {
-        return BridgeObjectExtractor.extractAttributes(source, keys);
+        Map<String, Object> attributes = new LinkedHashMap<>(BridgeObjectExtractor.extractAttributes(source, keys));
+        attributes.replaceAll((key, value) -> TENANT_KEYS.contains(key) || BridgeUserCopyFacts.isKept(key)
+                ? BridgeValues.single(value)
+                : value);
+        return attributes;
     }
 
     static Map<String, Object> mergeAttributes(Object primary, Object secondary, List<String> keys) {

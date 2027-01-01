@@ -266,7 +266,12 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
             return;
         }
 
-        String userId = extractUserId(request);
+        String userId = ContexaIdentity.userId(request);
+        if (userId == null) {
+            // A sign-in Contexa cannot name has no decision of its own, and those of two people are not one person's.
+            filterChain.doFilter(request, response);
+            return;
+        }
         String contextBindingHash = SessionFingerprintUtil.generateContextBindingHash(request);
         // An agent acting for the user reads its own decision, not the user's.
         ZeroTrustSubject subject = ZeroTrustSubject.of(userId, delegationStamp(request),
@@ -375,13 +380,16 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
         if (agentConfirmationGate == null || auth == null || !auth.isAuthenticated() || !isAgentRequest(request)) {
             return false;
         }
-        ZeroTrustSubject subject = ZeroTrustSubject.of(extractUserId(request), delegationStamp(request),
+        ZeroTrustSubject subject = ZeroTrustSubject.of(ContexaIdentity.userId(request), delegationStamp(request),
                 RequestInfoExtractor.extractTenantId(request));
+        if (subject == null) {
+            return false;
+        }
         try {
             return agentConfirmationGate.answerDecidedChallenge(request, response, subject);
         } catch (IOException | RuntimeException e) {
             log.error("Could not ask for the confirmation of an agent's request: agentId={}",
-                    subject != null ? subject.agentId() : null, e);
+                    subject.agentId(), e);
             return false;
         }
     }
