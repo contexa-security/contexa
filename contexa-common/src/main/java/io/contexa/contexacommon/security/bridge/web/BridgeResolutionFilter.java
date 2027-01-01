@@ -362,7 +362,8 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
             recordNamed(request, auth, identity, signIn);
             return;
         }
-        if (!identity.isUnknownToTheMapper() && (!identity.isNamedByMapper() || ContexaIdentity.subjectId(auth) != null)) {
+        if (!identity.isUnknownToTheMapper() && (!identity.isNamedByMapper()
+                || ContexaIdentity.springSecurityName(auth) != null)) {
             request.setAttribute(
                     BridgeRequestAttributes.HOST_PRINCIPAL_SNAPSHOT,
                     HostPrincipalSnapshotAdapter.INSTANCE.snapshot(auth));

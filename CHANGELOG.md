@@ -58,6 +58,9 @@ The format is based on Keep a Changelog and the project follows semantic version
   the `sessionKey` of that `ContexaSubject` was left out: two logins of one user from one network and browser were one
   context, and the second used the decision of the first. Each login is now decided for itself.
   **Check:** such an application's users are decided anew once after the update.
+- **An application whose `ContexaSubjectMapper` names the user is no longer told to declare one.** For a principal of the
+  application's own, the error log said once for each class that Contexa does not know who the user is, although the mapper
+  had named the user and the request was decided for that user. The line is now written only where nobody names the user.
 - **What is kept under the name of the sign-in is found for a user the mapper gives another id.** The model was told of no
   failed sign-ins, a policy with `#ai.isAllowed()` found no decision, and an agent's request made as its delegator was
   refused because the delegator was not known.

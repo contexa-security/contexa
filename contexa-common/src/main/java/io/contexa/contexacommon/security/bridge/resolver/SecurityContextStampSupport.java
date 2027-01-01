@@ -42,7 +42,8 @@ final class SecurityContextStampSupport {
      * ({@link ContexaIdentity#subjectId}): a key of the principal or its details named some other user ID, and the
      * stamp and the copy of the user were then another subject than the decisions. An authentication
      * Contexa made from a bridge stamp is read back as the application's subject it was made from: its name is the
-     * account of the copy where Contexa signs the users in, and a stamp of that name made a copy of the copy.
+     * account of the copy where Contexa signs the users in, and a stamp of that name made a copy of the copy. None for a
+     * principal only the application's mapper can name: the stamp of that user is made from what the mapper says.
      */
     static String extractPrincipalId(Authentication authentication) {
         if (authentication instanceof BridgeAuthenticationToken bridged) {
@@ -56,7 +57,7 @@ final class SecurityContextStampSupport {
                 return madeFrom;
             }
         }
-        return ContexaIdentity.subjectId(authentication);
+        return ContexaIdentity.springSecurityName(authentication);
     }
 
     static String extractString(Authentication authentication, List<String> keys) {

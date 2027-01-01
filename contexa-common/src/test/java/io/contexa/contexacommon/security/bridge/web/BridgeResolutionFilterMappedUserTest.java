@@ -15,6 +15,9 @@
  */
 package io.contexa.contexacommon.security.bridge.web;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.contexa.contexacommon.operating.ContexaOperatingProfile;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
@@ -44,6 +47,7 @@ import io.contexa.contexacommon.security.subject.AgentClientDirectory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -189,6 +193,27 @@ class BridgeResolutionFilterMappedUserTest {
         DelegationStamp ownAccount = (DelegationStamp) request.getAttribute(BridgeRequestAttributes.DELEGATION_STAMP);
         assertThat(ownAccount.agentId()).as("nothing stated by the mapper").isEqualTo("report-bot");
         assertThat(ownAccount.delegated()).isFalse();
+    }
+
+    @Test
+    @DisplayName("An application whose mapper names the user is not told to declare a mapper; one whose principal nobody names is")
+    void anApplicationWithAMapperIsNotToldToDeclareOne() {
+        Logger logger = (Logger) LoggerFactory.getLogger(ContexaIdentity.class);
+        ListAppender<ILoggingEvent> told = new ListAppender<>();
+        told.start();
+        logger.addAppender(told);
+        try {
+            MockHttpServletRequest request = signIn(signedIn(new LegacyMember("kim01")));
+            assertThat(ContexaIdentity.userId(request)).isEqualTo("kim01");
+            assertThat(told.list).as("the user is known").isEmpty();
+
+            assertThat(ContexaIdentity.subjectId(signedIn(new LegacyMember("kim01")))).isNull();
+            assertThat(told.list).as("asked of the authentication alone, nobody names the user").singleElement()
+                    .extracting(ILoggingEvent::getFormattedMessage).asString()
+                    .contains(LegacyMember.class.getName(), "Add a ContexaSubjectMapper bean");
+        } finally {
+            logger.detachAppender(told);
+        }
     }
 
     private MockHttpServletRequest signIn(Authentication authentication) {

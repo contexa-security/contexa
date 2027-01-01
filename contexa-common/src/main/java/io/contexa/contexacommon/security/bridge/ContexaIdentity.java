@@ -410,6 +410,21 @@ public final class ContexaIdentity {
      */
     @Nullable
     public static String subjectId(@Nullable Authentication authentication) {
+        return nameOf(authentication, true);
+    }
+
+    /**
+     * The same name as {@link #subjectId}, for a reader of what Spring Security itself says about a user the application's
+     * {@code ContexaSubjectMapper} may have named: a principal of no kind Spring Security names a user by has none, and the
+     * application is not told to declare the mapper it has.
+     */
+    @Nullable
+    public static String springSecurityName(@Nullable Authentication authentication) {
+        return nameOf(authentication, false);
+    }
+
+    @Nullable
+    private static String nameOf(@Nullable Authentication authentication, boolean tellTheApplication) {
         if (authentication == null) {
             return null;
         }
@@ -420,7 +435,7 @@ public final class ContexaIdentity {
             return usable(webAuthnName);
         }
         if (namedByItsText(principal, name)) {
-            if (UNNAMED_PRINCIPALS_REPORTED.add(principal.getClass())) {
+            if (tellTheApplication && UNNAMED_PRINCIPALS_REPORTED.add(principal.getClass())) {
                 log.error("[Contexa] The signed-in principal of type {} is none of the kinds Spring Security names a user"
                                 + " by, so Contexa does not know who it is and reads none of its fields. Add a"
                                 + " ContexaSubjectMapper bean that names the user, or sign the user in with a UserDetails.",
