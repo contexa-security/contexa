@@ -102,6 +102,7 @@ import java.io.Serializable;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -201,6 +202,21 @@ class LegacySignInOfSpringSecurityIntegrationTest {
     void clientCertificate() throws Exception {
         connected("x509", user -> application.browser("X-Test-Certificate-Of", user), Source.SPRING_SECURITY, STAFF_TABLE,
                 SALES);
+    }
+
+    /** A certificate signs the user in again on every request: the copy is not written for that alone. */
+    @Test
+    void theCopyOfAClientCertificatesUserIsWrittenOnce() throws Exception {
+        String user = "watch.x509";
+        Browser browser = application.browser("X-Test-Certificate-Of", user);
+        List<String> versions = new ArrayList<>();
+        for (int request = 0; request < 4; request++) {
+            assertThat(browser.get("/x509/open/" + request).value("user")).isEqualTo(user);
+            versions.addAll(settled(() -> application.rows("select xmin::text from ctxa_users where external_subject_id = ?"
+                    + " and last_login_at is not null", user), found -> !found.isEmpty()));
+        }
+
+        assertThat(versions).hasSize(4).as("the version of the row after each request").containsOnly(versions.get(0));
     }
 
     @Test

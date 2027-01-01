@@ -450,7 +450,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("Without a request the mapper names the user as on a request; where it names nobody, fails or is not there, nobody is named")
+    @DisplayName("Without a request the mapper names the user as on a request; where it names nobody or is not there, nobody is named")
     void withoutARequestTheMapperNamesTheUser() {
         Authentication own = UsernamePasswordAuthenticationToken.authenticated(new LegacyUser("kim01"), null, List.of());
         ContexaSubjectMapper mapper = signIn -> Optional.of(KIM);
@@ -462,9 +462,6 @@ class IdentityResolutionTest {
         assertThat(named.getAuthentication()).isSameAs(own);
         assertThat(resolution(null, mapper, null).resolveWithoutRequest(null)).as("no user").isNull();
         assertThat(resolution(null, signIn -> Optional.empty(), null).resolveWithoutRequest(own)).as("nobody").isNull();
-        assertThat(resolution(null, signIn -> {
-            throw new IllegalStateException("directory down");
-        }, null).resolveWithoutRequest(own)).as("a failing mapper").isNull();
         assertThat(resolution(view -> Optional.of(KIM), null, null).resolveWithoutRequest(own)).as("no mapper").isNull();
         assertThat(new IdentityResolution(IdentityResolution.Settings.defaults(), null, mapper, null,
                 signIn -> "admin", new IdentityDiagnostics()).resolveWithoutRequest(own)).as("an account of Contexa").isNull();
@@ -604,6 +601,30 @@ class IdentityResolutionTest {
 
         assertThat(identity.getOutcome()).isEqualTo(outcome);
         assertThat(identity.getProblems()).containsExactlyInAnyOrderElementsOf(problems);
+        assertThat(identity.isUnknownToTheMapper()).isEqualTo(problems.contains(SubjectProblem.MAPPER_FAILED));
+    }
+
+    @Test
+    @DisplayName("After a failure of the mapper the next source may name the user; without one the user is unknown, on a thread without a request too")
+    void aUserTheMapperFailedOnIsUnknownUnlessAnotherSourceNamesIt() {
+        Authentication form = UsernamePasswordAuthenticationToken.authenticated("E-1001", null,
+                AuthorityUtils.createAuthorityList("ROLE_USER"));
+        ContexaSubjectMapper down = user -> {
+            throw new IllegalStateException("the directory is down");
+        };
+        ContexaSubjectResolver knows = view -> Optional.of(ContexaSubject.of("kim01", "kim01@corp.example").build());
+
+        ContexaIdentity named = resolution(knows, down, null).resolve(new MockHttpServletRequest(), form);
+        assertThat(named.getUserId()).isEqualTo("kim01");
+        assertThat(named.isUnknownToTheMapper()).isFalse();
+        assertThat(named.getProblems()).contains(SubjectProblem.MAPPER_FAILED);
+
+        ContexaIdentity onAThread = resolution(knows, down, null).resolveWithoutRequest(form);
+        assertThat(onAThread).isNotNull();
+        assertThat(onAThread.isUnknownToTheMapper()).isTrue();
+        assertThat(onAThread.getProblems()).containsExactly(SubjectProblem.MAPPER_FAILED);
+        assertThat(resolution(null, user -> Optional.empty(), null).resolveWithoutRequest(form))
+                .as("a mapper that names nobody leaves the name Spring Security gives").isNull();
     }
 
     private static IdentityResolution resolution(ContexaSubjectResolver resolver, ContexaSubjectMapper mapper,

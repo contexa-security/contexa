@@ -562,17 +562,20 @@ public class AuthorizationManagerMethodInterceptor
         HttpServletRequest request = currentRequest();
         ContexaIdentity identity = ContexaIdentity.current(request);
         Object principal = authentication.getPrincipal();
-        log.error("[Contexa] A @Protectable call ({}) {}: {}. The authentication is a {} with a principal of type {}, problems {}."
-                        + " Declare a ContexaSubjectMapper bean that names the user of this principal{}",
+        log.error("[Contexa] A @Protectable call ({}) {}: {}. The authentication is a {} with a principal of type {}, problems {}.{}",
                 request != null ? request.getRequestURI() : "no request",
                 isEnforcementDisabled() ? "ran without a decision" : "was refused", UNIDENTIFIED_USER,
                 authentication.getClass().getName(), principal != null ? principal.getClass().getName() : "null",
-                identity != null ? identity.getProblems() : "unknown",
-                request != null
-                        ? ", or name the user with a ContexaSubjectResolver bean or a ContexaSubject in the request attribute"
-                                + " ctxa.subject."
-                        : ": a ContexaSubjectResolver and the request attribute ctxa.subject need a request, which this thread"
-                                + " has not.");
+                identity != null ? identity.getProblems() : "unknown", howToNameTheUser(request, identity));
+    }
+
+    private static String howToNameTheUser(@Nullable HttpServletRequest request, @Nullable ContexaIdentity identity) {
+        if (identity != null && identity.isUnknownToTheMapper()) {
+            return " The application's ContexaSubjectMapper failed for this user; the failure is in this log.";
+        }
+        return " Declare a ContexaSubjectMapper bean that names the user of this principal" + (request != null
+                ? ", or name the user with a ContexaSubjectResolver bean or a ContexaSubject in the request attribute ctxa.subject."
+                : ": a ContexaSubjectResolver and the request attribute ctxa.subject need a request, which this thread has not.");
     }
 
     private static boolean dueInterval(AtomicLong lastReport) {

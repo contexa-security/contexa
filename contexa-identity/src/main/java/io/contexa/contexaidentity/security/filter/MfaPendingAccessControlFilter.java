@@ -112,8 +112,9 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
     private final MfaSessionRepository sessionRepository;
     private final AuthResponseWriter responseWriter;
     private final String errorPath;
-    private final SecurityContextHolderStrategy securityContextHolderStrategy =
-            SecurityContextHolder.getContextHolderStrategy();
+    /** Asked for at each use: this filter can exist before the application's own strategy is in place. */
+    private final Supplier<SecurityContextHolderStrategy> securityContextHolderStrategy =
+            SecurityContextHolder::getContextHolderStrategy;
     private final AuthenticationTrustResolver trustResolver = new AuthenticationTrustResolverImpl();
     private PasskeyRegistrationGate passkeyRegistrationGate;
     private Supplier<ZeroTrustChallengeFlowStarter> verificationStarter = () -> null;
@@ -190,7 +191,7 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
                         || ContexaSignInRealm.isAdminFlowType(pendingFlowTypeName)
                         || ConsoleSession.of(request)
                         || isMfaProgressRequest(request)
-                        || !isSignedIn(securityContextHolderStrategy.getContext().getAuthentication())) {
+                        || !isSignedIn(securityContextHolderStrategy.get().getContext().getAuthentication())) {
                     filterChain.doFilter(request, response);
                     return;
                 }
@@ -217,7 +218,7 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
 
         // A token state keeps no login in the session, so a pending MFA restricts the session whatever
         // authentication the request carries; the session state keeps its rule unchanged.
-        Authentication authentication = securityContextHolderStrategy.getContext().getAuthentication();
+        Authentication authentication = securityContextHolderStrategy.get().getContext().getAuthentication();
         if (!MfaPendingSessionMarker.isTokenStatePending(request) && !isSignedIn(authentication)) {
             filterChain.doFilter(request, response);
             return;
@@ -231,7 +232,7 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
         if (passkeyRegistrationGate == null || !isPasskeyManagementRequest(request)) {
             return false;
         }
-        Authentication authentication = securityContextHolderStrategy.getContext().getAuthentication();
+        Authentication authentication = securityContextHolderStrategy.get().getContext().getAuthentication();
         if (!isSignedIn(authentication)) {
             return false;
         }

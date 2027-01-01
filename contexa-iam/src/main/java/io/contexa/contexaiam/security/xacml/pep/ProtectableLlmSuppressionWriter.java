@@ -191,7 +191,7 @@ public class ProtectableLlmSuppressionWriter {
                     null,
                     requestId,
                     requestId,
-                    testRunId,
+                    truncate(testRunId, 160),
                     userId,
                     request == null || request.getSession(false) == null ? null
                             : RequestFactRedaction.sessionReference(request.getSession(false).getId()),
@@ -201,9 +201,9 @@ public class ProtectableLlmSuppressionWriter {
                     firstText(suppressionReason, "UNKNOWN"),
                     "PROTECTABLE",
                     "PROTECTABLE_SUPPRESSED",
-                    method,
-                    path,
-                    resourceId,
+                    truncate(method, 16),
+                    truncate(path, 2048),
+                    truncate(resourceId, 512),
                     writeJson(metadata));
             if (transactionTemplate != null) {
                 transactionTemplate.executeWithoutResult(status -> insert.run());
@@ -250,6 +250,11 @@ public class ProtectableLlmSuppressionWriter {
         } catch (JacksonException ex) {
             return null;
         }
+    }
+
+    /** A value the caller chose, such as its path, in the length of its column: a longer one would leave no row at all. */
+    private static String truncate(String value, int length) {
+        return value == null || value.length() <= length ? value : value.substring(0, length);
     }
 
     private String firstText(String... values) {

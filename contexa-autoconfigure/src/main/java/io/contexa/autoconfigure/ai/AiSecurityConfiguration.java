@@ -80,7 +80,7 @@ public class AiSecurityConfiguration {
      * Wherever Contexa's administrators sign in apart from the application's users, it carries their flow
      * ({@link ContexaAdminFlow}), as a configuration the application declares itself does.
      */
-    @Bean(name = "contexaPlatformDslConfig")
+    @Bean(name = AutoConfigurationDefinitionCheck.PLATFORM_CONFIG)
     @ConditionalOnMissingBean(PlatformConfig.class)
     public PlatformConfig platformDslConfig(ApplicationContext applicationContext,
                                                CustomDynamicAuthorizationManager contexaCustomDynamicAuthorizationManager) throws Exception {
@@ -150,6 +150,19 @@ public class AiSecurityConfiguration {
     public OwnershipStartupDiagnostics ownershipStartupDiagnostics(ConfigurableListableBeanFactory beanFactory) {
         return new OwnershipStartupDiagnostics(beanFactory, ContexaOperatingProfile.resolve(environment),
                 environment.getProperty("contexa.startup.class-path-report", Boolean.class, true));
+    }
+
+    /** The strategy the application declares as a bean only, for the holder Contexa reads the signed-in user from. */
+    @Bean(name = "contexaHostSecurityContextHolderStrategy")
+    public static HostSecurityContextHolderStrategy hostSecurityContextHolderStrategy(
+            ConfigurableListableBeanFactory beanFactory) {
+        return new HostSecurityContextHolderStrategy(beanFactory);
+    }
+
+    /** The reason an application without Spring Boot's auto-configuration cannot start, before a bean is created. */
+    @Bean(name = "contexaAutoConfigurationDefinitionCheck")
+    public static AutoConfigurationDefinitionCheck autoConfigurationDefinitionCheck() {
+        return new AutoConfigurationDefinitionCheck();
     }
 
     /** The refusal of WebFlux routes from their bean definitions, before Contexa touches its database. */

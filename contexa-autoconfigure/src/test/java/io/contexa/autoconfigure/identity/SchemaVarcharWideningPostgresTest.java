@@ -23,6 +23,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -70,6 +73,49 @@ class SchemaVarcharWideningPostgresTest {
             IamSeedDataAutoConfiguration.applyCanonicalSchemaMaintenance(database.dataSource(), null, false);
             assertThat(jdbc.queryForObject(LENGTH, Integer.class)).isEqualTo(100);
         }
+    }
+
+    /** The columns the decisions of a user are kept in, as an installation before had them; a start makes them long enough. */
+    @Test
+    void theColumnsOfADecisionTakeTheLongestUserAndTenant() throws Exception {
+        Map<String, Integer> before = new LinkedHashMap<>();
+        before.put("ctxa_sealed_evidence_package.tenant_id", 120);
+        before.put("ctxa_sealed_evidence_package.user_id", 160);
+        before.put("ctxa_ai_security_decision_observation.tenant_id", 160);
+        before.put("ctxa_ai_security_decision_observation.user_id", 160);
+        before.put("ctxa_ai_security_llm_trigger_suppression.user_id", 160);
+        before.put("ctxa_ai_security_llm_trigger_suppression.actor_session_key", 128);
+        before.put("ctxa_ai_security_llm_trigger_suppression.suppression_key", 256);
+        before.put("ctxa_zt_decision_outcome.user_id", 160);
+        before.put("ctxa_zt_decision_outcome.tenant_id", 160);
+        before.put("ctxa_zt_stats_hourly.tenant_id", 160);
+        before.put("ctxa_zt_coverage_hourly.tenant_id", 160);
+        before.put("ctxa_zt_item_hourly.tenant_id", 160);
+        before.put("ctxa_zt_latency_hourly.tenant_id", 160);
+        try (PostgresTestDatabase database = PostgresTestDatabase.empty()) {
+            install(database.dataSource());
+            JdbcTemplate jdbc = database.jdbcTemplate();
+            Map<String, Integer> installed = lengths(jdbc, before.keySet());
+            before.forEach((column, length) -> jdbc.execute("ALTER TABLE " + column.replace(".", " ALTER COLUMN ")
+                    + " TYPE varchar(" + length + ")"));
+            jdbc.update("INSERT INTO ctxa_ai_security_llm_trigger_suppression (suppression_id, suppression_reason, user_id)"
+                    + " VALUES ('kept-row', 'TEST', 'kim01')");
+
+            IamSeedDataAutoConfiguration.applyCanonicalSchemaMaintenance(database.dataSource(), null, false);
+
+            assertThat(lengths(jdbc, before.keySet())).as("as a new installation has them").isEqualTo(installed);
+            installed.forEach((column, length) -> assertThat(length).as(column).isGreaterThanOrEqualTo(255));
+            assertThat(jdbc.queryForObject("SELECT user_id FROM ctxa_ai_security_llm_trigger_suppression"
+                    + " WHERE suppression_id = 'kept-row'", String.class)).as("the rows stay").isEqualTo("kim01");
+        }
+    }
+
+    private static Map<String, Integer> lengths(JdbcTemplate jdbc, Set<String> columns) {
+        Map<String, Integer> lengths = new LinkedHashMap<>();
+        columns.forEach(column -> lengths.put(column, jdbc.queryForObject("SELECT character_maximum_length"
+                + " FROM information_schema.columns WHERE table_schema = current_schema() AND table_name || '.' || column_name = ?",
+                Integer.class, column)));
+        return lengths;
     }
 
     @Test

@@ -43,6 +43,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
 import org.springframework.security.web.context.SecurityContextRepository;
 
 import java.time.Duration;
@@ -205,7 +206,7 @@ public class BridgeRuntimeSupport implements DisposableBean {
             return null;
         }
         UserCopyMemory.Kept kept = userCopies.recall(facts);
-        if (kept != null && !waitForTheDatabase) {
+        if (kept != null && (!waitForTheDatabase || signsInOnEveryRequest(authentication))) {
             return kept.result();
         }
         if (!waitForTheDatabase) {
@@ -241,6 +242,15 @@ public class BridgeRuntimeSupport implements DisposableBean {
      * answer came (the database did not answer in time, or the synchronisation failed).
      */
     @Nullable
+    /**
+     * A user something in front of Spring Security authenticated, such as a client certificate, signs in again on every
+     * request where the application keeps no session for it. Such a sign-in with the facts already kept writes nothing
+     * and waits for nothing, as any other request of the user.
+     */
+    private static boolean signsInOnEveryRequest(@Nullable Authentication authentication) {
+        return authentication instanceof PreAuthenticatedAuthenticationToken;
+    }
+
     private Optional<BridgeUserMirrorSyncResult> synchronise(
             AuthenticationStamp authenticationStamp,
             AuthorizationStamp authorizationStamp,

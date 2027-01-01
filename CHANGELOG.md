@@ -21,9 +21,31 @@ The format is based on Keep a Changelog and the project follows semantic version
   real user, but the sign-in, the authorities and the user copy were those of the technical account.
   **Check:** pass the real user's authorities in `authorities` of the `ContexaSubject`. Without them the decision is made
   without authorities.
+- **While a `ContexaSubjectMapper` fails, the user is unknown.** The request was decided for the name Spring Security holds,
+  which may not be the id the mapper gives, so a stored block did not reach the user and a second user copy was made. Unless
+  another source names the user, a `@Protectable` call is now refused in `ENFORCE`, and runs and is recorded in `SHADOW`.
+  Other requests go on, and a stored decision applies to them again when the mapper answers.
+  **Check:** a mapper that throws for a user it does not know has to return `Optional.empty()` instead.
+- **A user id and a tenant of 255 characters can be decided for.** The contract allows 255, and the decision records took
+  160: the decision on a longer one was made and not enforced. Contexa widens the columns when it starts. A Spring Security
+  name of more than 255 characters names nobody, as an id of a mapper or a resolver does.
+  **Check:** with `contexa.iam.seed.enabled=false`, run `META-INF/contexa/db/schema.sql` before the update.
+- **A user a certificate or a header signs in on every request is not written on every request.** The user copy is written at
+  the first sign-in and when something of the user changes, and the time of the last sign-in at most once in
+  `contexa.bridge.sync.min-refresh-interval-seconds` (60 by default).
 
 ### Fixed
 
+- **A long address or a long header no longer keeps a decision from being enforced.** The record of a decision whose path had
+  more than 2,048 characters, or whose `X-Contexa-Test-Run-Id` header had more than 160, was not stored, and a block that is
+  not recorded is not enforced. Such a value is now cut to its column.
+- **A `SecurityContextHolderStrategy` the application declares as a bean only is used.** Spring Security kept the user there
+  and Contexa found nobody signed in. The bean is now the strategy of the `SecurityContextHolder` too.
+- **What is kept under the name of the sign-in is found for a user the mapper gives another id.** The model was told of no
+  failed sign-ins, a policy with `#ai.isAllowed()` found no decision, and an agent's request made as its delegator was
+  refused because the delegator was not known.
+- **An application without Spring Boot's auto-configuration is told why it cannot start.** The start ended on a missing bean
+  that named neither Contexa nor what to do.
 - **A user the resolver or the request attribute names stays known at the decision** when Spring Security holds a principal
   only the application knows. The filters knew the user and the `@Protectable` call did not, so nothing was decided.
 - **A thread that is given the user without the request decides for the user the mapper names.** With `@Async` and a

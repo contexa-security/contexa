@@ -1590,8 +1590,8 @@ CREATE TABLE IF NOT EXISTS ctxa_sealed_evidence_package (
     package_id VARCHAR(256) NOT NULL,
     correlation_id VARCHAR(160) NOT NULL,
     idempotency_key VARCHAR(128),
-    tenant_id VARCHAR(120),
-    user_id VARCHAR(160),
+    tenant_id VARCHAR(255),
+    user_id VARCHAR(255),
     captured_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
     request_facts_json TEXT,
     auth_state_json TEXT,
@@ -1739,14 +1739,14 @@ create index ctxa_idx_login_attempt_ip_window
 
 CREATE TABLE IF NOT EXISTS ctxa_ai_security_decision_observation (
     observation_id VARCHAR(64) PRIMARY KEY,
-    tenant_id VARCHAR(160),
+    tenant_id VARCHAR(255),
     idempotency_key VARCHAR(128),
     processing_generation VARCHAR(128),
     event_id VARCHAR(128),
     request_id VARCHAR(160),
     correlation_id VARCHAR(160),
     test_run_id VARCHAR(160),
-    user_id VARCHAR(160),
+    user_id VARCHAR(255),
     session_id VARCHAR(160),
     context_binding_hash VARCHAR(128),
     actor_session_key VARCHAR(128),
@@ -1794,7 +1794,7 @@ CREATE TABLE IF NOT EXISTS ctxa_ai_security_decision_observation (
 );
 
 ALTER TABLE ctxa_ai_security_decision_observation
-    ADD COLUMN IF NOT EXISTS tenant_id VARCHAR(160),
+    ADD COLUMN IF NOT EXISTS tenant_id VARCHAR(255),
     ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(128),
     ADD COLUMN IF NOT EXISTS processing_generation VARCHAR(128),
     ADD COLUMN IF NOT EXISTS test_run_id VARCHAR(160),
@@ -1830,11 +1830,11 @@ CREATE TABLE IF NOT EXISTS ctxa_ai_security_llm_trigger_suppression (
     request_id VARCHAR(160),
     correlation_id VARCHAR(160),
     test_run_id VARCHAR(160),
-    user_id VARCHAR(160),
+    user_id VARCHAR(255),
     session_id VARCHAR(160),
     context_binding_hash VARCHAR(128),
-    actor_session_key VARCHAR(128),
-    suppression_key VARCHAR(256),
+    actor_session_key VARCHAR(320),
+    suppression_key VARCHAR(840),
     suppression_reason VARCHAR(128) NOT NULL,
     trigger_source VARCHAR(64) NOT NULL DEFAULT 'PROTECTABLE',
     trigger_relation VARCHAR(64) NOT NULL DEFAULT 'PROTECTABLE_SUPPRESSED',
@@ -1850,11 +1850,11 @@ ALTER TABLE ctxa_ai_security_llm_trigger_suppression
     ADD COLUMN IF NOT EXISTS request_id VARCHAR(160),
     ADD COLUMN IF NOT EXISTS correlation_id VARCHAR(160),
     ADD COLUMN IF NOT EXISTS test_run_id VARCHAR(160),
-    ADD COLUMN IF NOT EXISTS user_id VARCHAR(160),
+    ADD COLUMN IF NOT EXISTS user_id VARCHAR(255),
     ADD COLUMN IF NOT EXISTS session_id VARCHAR(160),
     ADD COLUMN IF NOT EXISTS context_binding_hash VARCHAR(128),
-    ADD COLUMN IF NOT EXISTS actor_session_key VARCHAR(128),
-    ADD COLUMN IF NOT EXISTS suppression_key VARCHAR(256),
+    ADD COLUMN IF NOT EXISTS actor_session_key VARCHAR(320),
+    ADD COLUMN IF NOT EXISTS suppression_key VARCHAR(840),
     ADD COLUMN IF NOT EXISTS suppression_reason VARCHAR(128) NOT NULL DEFAULT 'UNKNOWN',
     ADD COLUMN IF NOT EXISTS trigger_source VARCHAR(64) NOT NULL DEFAULT 'PROTECTABLE',
     ADD COLUMN IF NOT EXISTS trigger_relation VARCHAR(64) NOT NULL DEFAULT 'PROTECTABLE_SUPPRESSED',
@@ -1966,8 +1966,8 @@ CREATE TABLE IF NOT EXISTS ctxa_zt_decision_outcome (
     outcome_id VARCHAR(64) PRIMARY KEY,
     observation_id VARCHAR(64),
     request_id VARCHAR(160),
-    user_id VARCHAR(160),
-    tenant_id VARCHAR(160),
+    user_id VARCHAR(255),
+    tenant_id VARCHAR(255),
     outcome_kind VARCHAR(48) NOT NULL,
     evaluation_reason VARCHAR(64),
     actor VARCHAR(255),
@@ -1990,7 +1990,7 @@ CREATE INDEX IF NOT EXISTS ctxa_idx_zt_outcome_user_occurred
 
 CREATE TABLE IF NOT EXISTS ctxa_zt_stats_hourly (
     bucket_start TIMESTAMP(6) NOT NULL,
-    tenant_id VARCHAR(160) NOT NULL DEFAULT '',
+    tenant_id VARCHAR(255) NOT NULL DEFAULT '',
     decision_boundary_mode VARCHAR(32) NOT NULL DEFAULT '',
     final_action VARCHAR(64) NOT NULL DEFAULT '',
     decision_source VARCHAR(32) NOT NULL DEFAULT '',
@@ -2071,7 +2071,7 @@ ALTER TABLE ctxa_zt_stats_hourly
 
 CREATE TABLE IF NOT EXISTS ctxa_zt_coverage_hourly (
     bucket_start TIMESTAMP(6) NOT NULL,
-    tenant_id VARCHAR(160) NOT NULL DEFAULT '',
+    tenant_id VARCHAR(255) NOT NULL DEFAULT '',
     node_id VARCHAR(160) NOT NULL DEFAULT '',
     counter_kind VARCHAR(32) NOT NULL,
     reason VARCHAR(64) NOT NULL DEFAULT '',
@@ -2105,7 +2105,7 @@ ALTER TABLE ctxa_zt_review_queue
 -- so they are kept as long as the decision rows.
 CREATE TABLE IF NOT EXISTS ctxa_zt_item_hourly (
     bucket_start TIMESTAMP(6) NOT NULL,
-    tenant_id VARCHAR(160) NOT NULL DEFAULT '',
+    tenant_id VARCHAR(255) NOT NULL DEFAULT '',
     decision_boundary_mode VARCHAR(32) NOT NULL DEFAULT '',
     dimension VARCHAR(32) NOT NULL,
     item VARCHAR(512) NOT NULL,
@@ -2121,7 +2121,7 @@ CREATE INDEX IF NOT EXISTS ctxa_idx_zt_item_hourly_dimension
 -- The time each stage of a decision took, by hour, in buckets that add up across hours.
 CREATE TABLE IF NOT EXISTS ctxa_zt_latency_hourly (
     bucket_start TIMESTAMP(6) NOT NULL,
-    tenant_id VARCHAR(160) NOT NULL DEFAULT '',
+    tenant_id VARCHAR(255) NOT NULL DEFAULT '',
     decision_boundary_mode VARCHAR(32) NOT NULL DEFAULT '',
     stage VARCHAR(16) NOT NULL,
     measured BIGINT NOT NULL DEFAULT 0,
@@ -2352,6 +2352,25 @@ CREATE TRIGGER trg_a_sync_sealed_evidence_jsonb
 BEFORE INSERT OR UPDATE ON ctxa_sealed_evidence_package
 FOR EACH ROW
 EXECUTE FUNCTION contexa_sync_sealed_evidence_jsonb();
+
+-- ------------------------------------------------------------
+-- The width of the user and the tenant of a decision
+-- ------------------------------------------------------------
+-- A user id and a tenant of the application have up to 255 characters, and a decision whose row did not take them was
+-- not enforced. The start's maintenance runs these only on a shorter column and never shortens one.
+alter table ctxa_sealed_evidence_package alter column tenant_id type varchar(255);
+alter table ctxa_sealed_evidence_package alter column user_id type varchar(255);
+alter table ctxa_ai_security_decision_observation alter column tenant_id type varchar(255);
+alter table ctxa_ai_security_decision_observation alter column user_id type varchar(255);
+alter table ctxa_ai_security_llm_trigger_suppression alter column user_id type varchar(255);
+alter table ctxa_ai_security_llm_trigger_suppression alter column actor_session_key type varchar(320);
+alter table ctxa_ai_security_llm_trigger_suppression alter column suppression_key type varchar(840);
+alter table ctxa_zt_decision_outcome alter column user_id type varchar(255);
+alter table ctxa_zt_decision_outcome alter column tenant_id type varchar(255);
+alter table ctxa_zt_stats_hourly alter column tenant_id type varchar(255);
+alter table ctxa_zt_coverage_hourly alter column tenant_id type varchar(255);
+alter table ctxa_zt_item_hourly alter column tenant_id type varchar(255);
+alter table ctxa_zt_latency_hourly alter column tenant_id type varchar(255);
 
 -- ------------------------------------------------------------
 -- The width of the sealed evidence package identifier

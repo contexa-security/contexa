@@ -72,6 +72,39 @@ class AiSecurityDecisionObservationWriterTest {
                 .contains("\"finalDecisionReasonCodes\":[{\"code\":\"DEVIATION_TIME\",\"fact\":\"F1\"}]");
     }
 
+    /**
+     * A decision whose row is not stored is not enforced. The caller chooses its path, and may send a header of any length:
+     * each is cut to its column. The user and the tenant are kept whole, as the cut name may be another's.
+     */
+    @Test
+    @DisplayName("Record decision cuts what the caller chose to its column, and never the user")
+    void recordDecision_cutsWhatTheCallerChose() {
+        JdbcOperations jdbcOperations = jdbcOperations();
+        AiSecurityDecisionObservationWriter writer = new AiSecurityDecisionObservationWriter(
+                () -> jdbcOperations, ContexaJsonMappers.mapper(), "p".repeat(200), "m".repeat(200));
+        String user = "k".repeat(255);
+        String tenant = "t".repeat(255);
+        SecurityEvent event = SecurityEvent.builder()
+                .eventId("event-long")
+                .userId(user)
+                .metadata(Map.of("protectableDeclared", true, "requestId", "r".repeat(300), "tenantId", tenant,
+                        "correlationId", "c".repeat(300), "testRunId", "x".repeat(4000), "httpMethod", "M".repeat(40),
+                        "requestPath", "/" + "a".repeat(3000), "resourceId", "s".repeat(900),
+                        "templateKey", "k".repeat(300)))
+                .build();
+        ProcessingResult result = ProcessingResult.builder().success(true).action(ZeroTrustAction.BLOCK.name())
+                .llmDecisionPresent(true).build();
+
+        writer.recordDecision(event, result, ZeroTrustAction.BLOCK);
+
+        Map<String, Object> args = firstInsertArgs(jdbcOperations);
+        assertThat(args.get("user_id")).isEqualTo(user);
+        assertThat(args.get("tenant_id")).isEqualTo(tenant);
+        Map.of("request_id", 160, "correlation_id", 160, "test_run_id", 160, "http_method", 16, "request_path", 2048,
+                "resource_id", 512, "model_provider", 128, "model_id", 160, "prompt_template_key", 160)
+                .forEach((column, length) -> assertThat(args.get(column)).as(column).asString().hasSize(length));
+    }
+
     /** An observation names the session by its reference, in its column and in its metadata. */
     @Test
     @DisplayName("Record decision keeps no live session ID")
