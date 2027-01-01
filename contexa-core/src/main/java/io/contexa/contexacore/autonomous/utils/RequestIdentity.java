@@ -25,7 +25,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.StringUtils;
 
-import java.util.Objects;
 
 /**
  * The user and the session a request belongs to, read from its authentication and the HTTP request without creating a
@@ -90,22 +89,15 @@ public final class RequestIdentity {
     }
 
     /**
-     * The session key of the request's identity when the identity is the one of the given authentication: read from that
-     * very authentication, or, when no user is signed in to it, named by the application itself (its resolver or the
-     * request attribute). An identity resolved earlier in the request for another authentication, such as the one met
-     * before a sign-in that has not been read again yet, names no session of this one.
+     * The session key of the request's identity when the identity is the one of the given authentication
+     * ({@link ContexaIdentity#isOf}): read from that very authentication, or named by the application itself (its resolver
+     * or the request attribute), whether nobody is signed in to its Spring Security or a technical account is. An identity
+     * resolved earlier in the request for another authentication, such as the one met before a sign-in that has not been
+     * read again yet, names no session of this one.
      */
     @Nullable
     private static String identitySessionKey(HttpServletRequest request, @Nullable Authentication authentication) {
-        String sessionKey = ContexaIdentity.sessionKey(request);
-        if (sessionKey == null) {
-            return null;
-        }
         ContexaIdentity identity = ContexaIdentity.current(request);
-        Authentication readFrom = identity != null ? identity.getAuthentication() : null;
-        boolean ofThisAuthentication = ContexaIdentity.signedIn(authentication)
-                ? Objects.equals(readFrom, authentication)
-                : readFrom == null;
-        return ofThisAuthentication ? sessionKey : null;
+        return identity != null && identity.isOf(authentication) ? ContexaIdentity.sessionKey(request) : null;
     }
 }

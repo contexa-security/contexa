@@ -124,6 +124,44 @@ class SessionFingerprintIdentitySessionKeyTest {
                 .isEqualTo(SessionFingerprintUtil.generateContextBindingHash("S-2", ADDRESS, BROWSER));
     }
 
+    @Test
+    @DisplayName("A hash asked for by the sign-in of a technical account is not the one of the user the resolver names after it")
+    void aBindingKeptForAnotherUserIsComputedAgain() {
+        Authentication technical = UsernamePasswordAuthenticationToken.authenticated("erp-service", null, List.of());
+        SecurityContextHolder.getContext().setAuthentication(technical);
+        MockHttpServletRequest request = request();
+        request.setRequestedSessionId("J-1");
+        request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, ContexaIdentity.resolved(
+                ContexaSubject.of("erp-service", null).build(), ContexaIdentity.Source.SPRING_SECURITY, Set.of(), technical));
+        String ofTheTechnicalAccount = SessionFingerprintUtil.generateContextBindingHash(request);
+
+        request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, ContexaIdentity.namedForContexa(
+                ContexaSubject.of("kim01", "kim01@corp.example").sessionKey("login-seq-7").build(),
+                ContexaIdentity.Source.RESOLVER, Set.of(), technical));
+
+        assertThat(ofTheTechnicalAccount)
+                .isEqualTo(SessionFingerprintUtil.generateContextBindingHash("J-1", ADDRESS, BROWSER));
+        assertThat(SessionFingerprintUtil.generateContextBindingHash(request))
+                .isEqualTo(SessionFingerprintUtil.generateContextBindingHash("login-seq-7", ADDRESS, BROWSER));
+    }
+
+    @Test
+    @DisplayName("A hash kept before the identity was known, or for the same user, stays the request's")
+    void aBindingKeptForTheUserStays() {
+        MockHttpServletRequest request = request();
+        request.setRequestedSessionId("J-1");
+        String first = SessionFingerprintUtil.generateContextBindingHash(request);
+        identify(request, ContexaIdentity.Source.RESOLVER, "login-seq-7", null);
+
+        assertThat(SessionFingerprintUtil.generateContextBindingHash(request)).isEqualTo(first);
+
+        MockHttpServletRequest again = request();
+        identify(again, ContexaIdentity.Source.RESOLVER, "login-seq-7", null);
+        String kept = SessionFingerprintUtil.generateContextBindingHash(again);
+        identify(again, ContexaIdentity.Source.RESOLVER, "login-seq-8", null);
+        assertThat(SessionFingerprintUtil.generateContextBindingHash(again)).isEqualTo(kept);
+    }
+
     private static MockHttpServletRequest request() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setRemoteAddr(ADDRESS);

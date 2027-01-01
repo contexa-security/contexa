@@ -418,6 +418,28 @@ class IdentityResolutionTest {
     }
 
     @Test
+    @DisplayName("A user named for Contexa belongs to the authentication Spring Security held meanwhile, and to no later one")
+    void aUserNamedForContexaBelongsToTheAuthenticationBesideIt() {
+        Authentication own = UsernamePasswordAuthenticationToken.authenticated(new LegacyUser("kim01"), null,
+                AuthorityUtils.createAuthorityList("ROLE_USER"));
+        Authentication later = UsernamePasswordAuthenticationToken.authenticated("admin", null, List.of());
+        IdentityResolution resolution = resolution(view -> Optional.of(KIM), null, null);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+
+        ContexaIdentity beside = resolution.resolve(request, own);
+        ContexaIdentity alone = resolution.resolve(request, null);
+
+        assertThat(beside.getAuthentication()).as("nothing of the user is read from it").isNull();
+        assertThat(beside.isOf(own)).isTrue();
+        assertThat(beside.isOf(later)).isFalse();
+        assertThat(beside.isOf(null)).isTrue();
+        assertThat(alone.isOf(null)).isTrue();
+        assertThat(alone.isOf(own)).isFalse();
+        assertThat(resolution.named(KIM, own).isOf(own)).as("ContexaBridge.signedIn").isTrue();
+        assertThat(resolution.resolveAtDecision(request, own, alone).isOf(own)).as("resolved again at the decision").isTrue();
+    }
+
+    @Test
     @DisplayName("One of Contexa's own accounts is named by the account name with the CONTEXA_ACCOUNT source")
     void oneOfContexasAccountsIsNamedByTheAccount() {
         Authentication admin = UsernamePasswordAuthenticationToken.authenticated("admin", null,
