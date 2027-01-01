@@ -1417,7 +1417,7 @@ public class ZeroTrustEventPublisher {
                 || !personKey.equals(ZeroTrustUserKey.person(identity.getUserId()))) {
             return personKey;
         }
-        return ZeroTrustUserKey.person(ContexaIdentity.subjectId(identity.getAuthentication()));
+        return ZeroTrustUserKey.person(ContexaIdentity.springSecurityName(identity.getAuthentication()));
     }
 
     /** The failures under the user's id and under the name of the sign-in; unknown when either could not be read. */

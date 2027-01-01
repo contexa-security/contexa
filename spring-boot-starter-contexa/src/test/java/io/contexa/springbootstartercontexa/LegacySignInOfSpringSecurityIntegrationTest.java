@@ -45,8 +45,11 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.servlet.ServletWebServerFactory;
 import org.springframework.context.annotation.Bean;
@@ -287,8 +290,11 @@ class LegacySignInOfSpringSecurityIntegrationTest {
     }
 
     @Test
-    void ownPrincipalWithAMapper() throws Exception {
+    @ExtendWith(OutputCaptureExtension.class)
+    void ownPrincipalWithAMapper(CapturedOutput output) throws Exception {
         connected("mapped", handed("/mapped"), Source.SPRING_SECURITY, TOKEN_OR_SUBJECT, SALES);
+        assertThat(output.getAll()).as("the user is connected, and the application is not told to declare its mapper")
+                .doesNotContain("The signed-in principal of type " + Employee.class.getName());
     }
 
     @Test
@@ -306,7 +312,8 @@ class LegacySignInOfSpringSecurityIntegrationTest {
      * the console counts it, ENFORCE refuses the protected method, and SHADOW runs it and records that it was not decided.
      */
     @Test
-    void ownPrincipalNobodyNames() throws Exception {
+    @ExtendWith(OutputCaptureExtension.class)
+    void ownPrincipalNobodyNames(CapturedOutput output) throws Exception {
         application.mode(EnforcementMode.ENFORCE);
         Browser browser = handed("/unnamed").as("kim.unnamed");
         IdentityDiagnostics.Snapshot before = application.counted();
@@ -342,6 +349,8 @@ class LegacySignInOfSpringSecurityIntegrationTest {
         assertThat(application.decidedFor(path)).isEmpty();
         assertThat(application.rows("select external_subject_id from ctxa_users where external_subject_id like ?",
                 "%unnamed%")).as("no copy of somebody Contexa does not know").isEmpty();
+        assertThat(output.getAll()).as("the application is told which principal to name")
+                .contains("The signed-in principal of type " + Member.class.getName());
     }
 
     /**
