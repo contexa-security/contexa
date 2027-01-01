@@ -57,7 +57,7 @@ public final class ContexaIdentity {
 
     private static final Set<Class<?>> UNNAMED_PRINCIPALS_REPORTED = ConcurrentHashMap.newKeySet();
     private static final ThreadLocal<ContexaIdentity> WITHOUT_REQUEST = new ThreadLocal<>();
-    private static final ContexaIdentity ABSENT = new ContexaIdentity(null, null, Outcome.ABSENT, Set.of(), null, false);
+    private static final ContexaIdentity ABSENT = new ContexaIdentity(null, null, Outcome.ABSENT, Set.of(), null, null, false);
 
     /** Where the identity of a request came from. */
     public enum Source {
@@ -91,16 +91,19 @@ public final class ContexaIdentity {
     private final Set<SubjectProblem> problems;
     @Nullable
     private final Authentication authentication;
+    @Nullable
+    private final Authentication beside;
     private final boolean namedByMapper;
 
     private ContexaIdentity(@Nullable ContexaSubject subject, @Nullable Source source, Outcome outcome,
                             Set<SubjectProblem> problems, @Nullable Authentication authentication,
-                            boolean namedByMapper) {
+                            @Nullable Authentication beside, boolean namedByMapper) {
         this.subject = subject;
         this.source = source;
         this.outcome = outcome;
         this.problems = problems;
         this.authentication = authentication;
+        this.beside = beside;
         this.namedByMapper = namedByMapper;
     }
 
@@ -112,7 +115,19 @@ public final class ContexaIdentity {
      */
     public static ContexaIdentity resolved(ContexaSubject subject, Source source, Collection<SubjectProblem> problems,
                                            @Nullable Authentication authentication) {
-        return resolved(subject, source, problems, authentication, false);
+        return resolved(subject, source, problems, authentication, null, false);
+    }
+
+    /**
+     * The resolved identity of a user the application named for Contexa, with its {@code ContexaSubjectResolver} or the
+     * request attribute.
+     *
+     * @param beside the authentication the application's Spring Security held meanwhile, such as a technical account the
+     *               whole application runs under: none of the user's, and the one the user was named with
+     */
+    public static ContexaIdentity namedForContexa(ContexaSubject subject, Source source,
+                                                  Collection<SubjectProblem> problems, @Nullable Authentication beside) {
+        return resolved(subject, source, problems, null, signedIn(beside) ? beside : null, false);
     }
 
     /**
@@ -122,17 +137,18 @@ public final class ContexaIdentity {
     public static ContexaIdentity mapped(ContexaSubject subject, Collection<SubjectProblem> problems,
                                          Authentication authentication) {
         Objects.requireNonNull(authentication, "authentication");
-        return resolved(subject, Source.SPRING_SECURITY, problems, authentication, true);
+        return resolved(subject, Source.SPRING_SECURITY, problems, authentication, null, true);
     }
 
     private static ContexaIdentity resolved(ContexaSubject subject, Source source, Collection<SubjectProblem> problems,
-                                            @Nullable Authentication authentication, boolean namedByMapper) {
+                                            @Nullable Authentication authentication, @Nullable Authentication beside,
+                                            boolean namedByMapper) {
         Objects.requireNonNull(subject, "subject");
         Objects.requireNonNull(source, "source");
         if (!subject.hasUserId()) {
             throw new IllegalArgumentException("A subject without a user id is no resolved identity");
         }
-        return new ContexaIdentity(subject, source, Outcome.RESOLVED, copy(problems), authentication, namedByMapper);
+        return new ContexaIdentity(subject, source, Outcome.RESOLVED, copy(problems), authentication, beside, namedByMapper);
     }
 
     /** An identity that did not resolve: nobody, a user that breaks the standard, or a failure. */
@@ -144,7 +160,7 @@ public final class ContexaIdentity {
         if (outcome == Outcome.ABSENT && problems.isEmpty()) {
             return ABSENT;
         }
-        return new ContexaIdentity(null, null, outcome, copy(problems), null, false);
+        return new ContexaIdentity(null, null, outcome, copy(problems), null, null, false);
     }
 
     /**
@@ -154,7 +170,7 @@ public final class ContexaIdentity {
      */
     public static ContexaIdentity unknownToTheMapper(Collection<SubjectProblem> problems, Authentication authentication) {
         Objects.requireNonNull(authentication, "authentication");
-        return new ContexaIdentity(null, null, Outcome.FAILED, copy(problems), authentication, false);
+        return new ContexaIdentity(null, null, Outcome.FAILED, copy(problems), authentication, null, false);
     }
 
     /** A request nobody signed in to. */
@@ -247,6 +263,18 @@ public final class ContexaIdentity {
     }
 
     /**
+     * Whether the identity is the one of a request whose security context holds the given authentication: it was read from
+     * that very one, or the application named the user for Contexa while its Spring Security held that one. When nobody is
+     * signed in there, it is the user the application named itself. An identity met before a sign-in of the same request,
+     * and not resolved again since, is not the one of the authentication that sign-in left.
+     */
+    public boolean isOf(@Nullable Authentication current) {
+        return signedIn(current)
+                ? Objects.equals(authentication != null ? authentication : beside, current)
+                : authentication == null;
+    }
+
+    /**
      * Whether the application named the user for Contexa, with its {@code ContexaSubjectResolver} or the request attribute:
      * what it stated is all that is known of the user. Its Spring Security may hold another authentication meanwhile, such
      * as a technical account the whole application runs under, whose authorities and facts are not the user's.
@@ -278,12 +306,13 @@ public final class ContexaIdentity {
                 && outcome == that.outcome
                 && problems.equals(that.problems)
                 && Objects.equals(authentication, that.authentication)
+                && Objects.equals(beside, that.beside)
                 && namedByMapper == that.namedByMapper;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(subject, source, outcome, problems, authentication, namedByMapper);
+        return Objects.hash(subject, source, outcome, problems, authentication, beside, namedByMapper);
     }
 
     @Override

@@ -285,7 +285,7 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
      * @return the identity the subject made; unresolved when its user id breaks the rules, and nothing else is done then
      */
     public ContexaIdentity signedIn(HttpServletRequest request, ContexaSubject subject) {
-        ContexaIdentity identity = identityResolution.named(subject);
+        ContexaIdentity identity = identityResolution.named(subject, SecurityContextHolder.getContext().getAuthentication());
         if (shouldNotFilter(request)) {
             return identity;
         }

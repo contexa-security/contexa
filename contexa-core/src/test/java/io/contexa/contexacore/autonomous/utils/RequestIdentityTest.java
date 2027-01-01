@@ -167,6 +167,27 @@ class RequestIdentityTest {
     }
 
     @Test
+    @DisplayName("the session key of a user the application named beside its technical account is the request's session")
+    void theSessionKeyOfAUserNamedBesideATechnicalAccountIsUsed() {
+        Authentication technical = UsernamePasswordAuthenticationToken.authenticated("erp-service", null, List.of());
+        SecurityContextHolder.getContext().setAuthentication(technical);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        String sessionId = request.getSession(true).getId();
+        request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, ContexaIdentity.namedForContexa(
+                ContexaSubject.of("kim01", "kim01@corp.example").sessionKey("legacy-login-7").build(),
+                ContexaIdentity.Source.RESOLVER, Set.of(), technical));
+
+        assertThat(RequestIdentity.sessionId(request)).isEqualTo("legacy-login-7");
+
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated("admin", null, List.of()));
+        assertThat(RequestIdentity.sessionId(request)).as("somebody else signed in meanwhile").isEqualTo(sessionId);
+
+        SecurityContextHolder.clearContext();
+        assertThat(RequestIdentity.sessionId(request)).as("the technical account is gone").isEqualTo("legacy-login-7");
+    }
+
+    @Test
     @DisplayName("an anonymous request without a Spring sign-in uses the session key of the identity the application named")
     void anAnonymousRequestUsesTheSessionKeyTheApplicationNamed() {
         SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken("key", "anonymousUser",

@@ -16,6 +16,7 @@
 package io.contexa.springbootstartercontexa;
 
 import io.contexa.contexacommon.annotation.EnableAISecurity;
+import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity.Outcome;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity.Source;
 import io.contexa.contexacommon.security.bridge.identity.IdentityDiagnostics;
@@ -45,6 +46,7 @@ import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -106,6 +108,8 @@ class LegacySignInOfTwoSourcesIntegrationTest {
             connected(application, "session", Source.RESOLVER);
             nothingOfTheTechnicalAccount(application, "session");
             twoSourcesNameDifferentUsers(application);
+            everyLoginIsAContextOfItsOwn(application, "session");
+            everyLoginIsAContextOfItsOwn(application, "certificate");
             theConsolesRequestsAreTheAdministrators(application, mail);
         }
     }
@@ -116,6 +120,7 @@ class LegacySignInOfTwoSourcesIntegrationTest {
                 SOURCES + "request-attribute,spring-security,resolver")) {
             connected(application, "attribute", Source.REQUEST_ATTRIBUTE);
             nothingOfTheTechnicalAccount(application, "attribute");
+            everyLoginIsAContextOfItsOwn(application, "attribute");
         }
     }
 
@@ -156,6 +161,52 @@ class LegacySignInOfTwoSourcesIntegrationTest {
         assertThat(application.copiesOf(TECHNICAL)).isEmpty();
         assertThat(application.rows("select user_id from ctxa_ai_security_decision_observation where user_id = ?", TECHNICAL))
                 .isEmpty();
+    }
+
+    /**
+     * The application keeps no session and names the login of the person in {@code sessionKey}: two logins of one person
+     * from one browser are two contexts, one login is one context, and what is decided in it is applied in it.
+     */
+    private static void everyLoginIsAContextOfItsOwn(LegacySignInApplication application, String way) throws Exception {
+        application.mode(EnforcementMode.ENFORCE);
+        String user = "kim.logins." + way;
+        Browser first = login(application, way, user, "login-1");
+        Browser second = login(application, way, user, "login-2");
+
+        String one = contextOf(application, first, way);
+        assertThat(contextOf(application, second, way)).as("%s: another login of the same person", way).isNotEqualTo(one);
+        assertThat(contextOf(application, first, way)).as("%s: the same login again", way).isEqualTo(one);
+
+        // An allowed context keeps its decision for the calls after it: the next login is decided anew.
+        Browser third = login(application, way, user, "login-3");
+        LegacySignInPages.action = "BLOCK";
+        try {
+            third.get("/" + way + "/secured/" + UUID.randomUUID());
+            assertThat(settled(() -> application.actions().getCurrentAction(user), action -> action == ZeroTrustAction.BLOCK))
+                    .isEqualTo(ZeroTrustAction.BLOCK);
+        } finally {
+            LegacySignInPages.action = "ALLOW";
+        }
+        assertThat(third.get("/" + way + "/open/blocked").status()).as("%s: after the BLOCK", way).isEqualTo(403);
+        application.released(user);
+        assertThat(third.get("/" + way + "/open/released").status()).as("%s: after the release", way).isEqualTo(200);
+    }
+
+    private static Browser login(LegacySignInApplication application, String way, String user, String login) {
+        return way.equals("certificate")
+                ? application.browser("X-Test-Certificate-Of", TECHNICAL, "X-Person", user, "X-Login", login)
+                : application.browser("Authorization", GATEWAY, "X-Person", user, "X-Login", login);
+    }
+
+    private static String contextOf(LegacySignInApplication application, Browser browser, String way) throws Exception {
+        String path = "/" + way + "/sync/" + UUID.randomUUID();
+        Answer answer = browser.get(path);
+        assertThat(answer.status()).as(answer.body()).isEqualTo(200);
+        List<String> contexts = settled(() -> application.rows(
+                "select context_binding_hash from ctxa_ai_security_decision_observation where request_path = ?", path),
+                found -> !found.isEmpty());
+        assertThat(contexts).hasSize(1);
+        return contexts.get(0);
     }
 
     private static void twoSourcesNameDifferentUsers(LegacySignInApplication application) throws Exception {
@@ -238,9 +289,20 @@ class LegacySignInOfTwoSourcesIntegrationTest {
                     .httpBasic(Customizer.withDefaults()).build();
         }
 
+        /** The technical account signs in again with its certificate on every request. */
+        @Bean
+        SecurityFilterChain certificateChain(HttpSecurity http) {
+            return http.securityMatcher("/certificate/**").csrf(AbstractHttpConfigurer::disable)
+                    .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+                    .addFilterBefore(new LegacySignInOfSpringSecurityIntegrationTest.CertificateOfTheConnection(),
+                            SecurityContextHolderFilter.class)
+                    .x509(Customizer.withDefaults()).build();
+        }
+
         @Bean
         ContexaSubjectResolver person() {
-            return request -> request.sessionAttribute("person", String.class).map(user -> subject(user));
+            return request -> request.sessionAttribute("person", String.class).or(() -> request.header("X-Person"))
+                    .map(user -> subject(user, request.header("X-Login").orElse(null)));
         }
 
         @Bean
@@ -257,19 +319,24 @@ class LegacySignInOfTwoSourcesIntegrationTest {
                         return;
                     }
                     Object named = request.getSession(false) != null ? request.getSession().getAttribute("named") : null;
+                    if (path.startsWith("/attribute/") && named == null) {
+                        named = request.getHeader("X-Person");
+                    }
                     if (path.startsWith("/both/")) {
                         named = "other.both";
                     }
                     if (named != null) {
-                        request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE, subject(named.toString()));
+                        request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE,
+                                subject(named.toString(), request.getHeader("X-Login")));
                     }
                     chain.doFilter(request, response);
                 }
             };
         }
 
-        private static ContexaSubject subject(String user) {
-            return ContexaSubject.of(user, user + "@corp.example").authorities(List.of("SALES_CLERK")).build();
+        private static ContexaSubject subject(String user, String login) {
+            return ContexaSubject.of(user, user + "@corp.example").authorities(List.of("SALES_CLERK")).sessionKey(login)
+                    .build();
         }
     }
 }

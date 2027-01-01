@@ -17,6 +17,7 @@ package io.contexa.contexacore.autonomous.utils;
 
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.security.ConsoleSession;
+import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.security.network.ClientIpResolver;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import jakarta.servlet.http.HttpServletRequest;
@@ -110,6 +111,8 @@ public class SessionFingerprintUtil {
 
     private static final String CONSOLE_CONTEXT = "console:";
     private static final String CONTEXT_BINDING_HASH_ATTR = "contexa.contextBindingHash";
+    /** The user the kept binding was computed for, when the request had a resolved identity then. */
+    private static final String CONTEXT_BINDING_USER_ATTR = "contexa.contextBindingHash.user";
     /** Set while the binding reads the request's security context (see {@link #currentAuthentication}). */
     private static final String READING_CONTEXT_ATTR = "contexa.contextBindingHash.readingContext";
 
@@ -118,7 +121,7 @@ public class SessionFingerprintUtil {
         if (request == null) {
             return null;
         }
-        String cached = (String) request.getAttribute(CONTEXT_BINDING_HASH_ATTR);
+        String cached = keptFor(request);
         if (cached != null) {
             return cached;
         }
@@ -139,7 +142,7 @@ public class SessionFingerprintUtil {
         if (request == null) {
             return null;
         }
-        String cached = (String) request.getAttribute(CONTEXT_BINDING_HASH_ATTR);
+        String cached = keptFor(request);
         if (cached != null) {
             return cached;
         }
@@ -150,8 +153,27 @@ public class SessionFingerprintUtil {
         );
         if (hash != null) {
             request.setAttribute(CONTEXT_BINDING_HASH_ATTR, hash);
+            ContexaIdentity identity = ContexaIdentity.current(request);
+            request.setAttribute(CONTEXT_BINDING_USER_ATTR, identity != null ? identity.getUserId() : null);
         }
         return hash;
+    }
+
+    /**
+     * The binding the request keeps, unless it was computed for another user than the one the request has now. A technical
+     * account a certificate signs in on every request is that other user: its sign-in asks for the binding before the
+     * application's resolver names the person, whose sign-in may be another session.
+     */
+    @Nullable
+    private static String keptFor(HttpServletRequest request) {
+        String kept = (String) request.getAttribute(CONTEXT_BINDING_HASH_ATTR);
+        if (kept == null) {
+            return null;
+        }
+        Object user = request.getAttribute(CONTEXT_BINDING_USER_ATTR);
+        ContexaIdentity identity = ContexaIdentity.current(request);
+        boolean another = user != null && identity != null && identity.isResolved() && !user.equals(identity.getUserId());
+        return another ? null : kept;
     }
 
     /**

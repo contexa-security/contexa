@@ -41,6 +41,11 @@ The format is based on Keep a Changelog and the project follows semantic version
   not recorded is not enforced. Such a value is now cut to its column.
 - **A `SecurityContextHolderStrategy` the application declares as a bean only is used.** Spring Security kept the user there
   and Contexa found nobody signed in. The bean is now the strategy of the `SecurityContextHolder` too.
+- **The `sessionKey` the application gives is used beside a technical account too.** Where its Spring Security holds a
+  technical account or a principal only the application knows, and its resolver or the request attribute names the user,
+  the `sessionKey` of that `ContexaSubject` was left out: two logins of one user from one network and browser were one
+  context, and the second used the decision of the first. Each login is now decided for itself.
+  **Check:** such an application's users are decided anew once after the update.
 - **What is kept under the name of the sign-in is found for a user the mapper gives another id.** The model was told of no
   failed sign-ins, a policy with `#ai.isAllowed()` found no decision, and an agent's request made as its delegator was
   refused because the delegator was not known.
