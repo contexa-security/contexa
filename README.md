@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"/></a>
-  <a href="https://central.sonatype.com/artifact/ai.ctxa/spring-boot-starter-contexa/0.5.0"><img src="https://img.shields.io/badge/maven--central-v0.5.0-orange.svg" alt="Maven Central 0.5.0"/></a>
+  <a href="https://central.sonatype.com/artifact/ai.ctxa/spring-boot-starter-contexa/0.6.0"><img src="https://img.shields.io/badge/maven--central-v0.6.0-orange.svg" alt="Maven Central 0.6.0"/></a>
   <a href="https://openjdk.org/"><img src="https://img.shields.io/badge/Java-17%2B-orange.svg" alt="Java 17 or later"/></a>
   <a href="https://spring.io/projects/spring-boot"><img src="https://img.shields.io/badge/Spring%20Boot-4.x-green.svg" alt="Spring Boot 4.x"/></a>
 </p>
@@ -101,7 +101,7 @@ If a condition is not met, the command names it and changes nothing. Use inside 
 
 ```gradle
 dependencies {
-    implementation 'ai.ctxa:spring-boot-starter-contexa:0.5.0'
+    implementation 'ai.ctxa:spring-boot-starter-contexa:0.6.0'
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation platform('org.springframework.ai:spring-ai-bom:2.1.0')
     implementation 'org.springframework.ai:spring-ai-starter-model-openai'    // the Contexa model: its server speaks the OpenAI API
@@ -129,7 +129,7 @@ dependencies {
     <dependency>
         <groupId>ai.ctxa</groupId>
         <artifactId>spring-boot-starter-contexa</artifactId>
-        <version>0.5.0</version>
+        <version>0.6.0</version>
     </dependency>
     <dependency>
         <groupId>org.springframework.boot</groupId>
@@ -232,7 +232,7 @@ public class OrderService {
 }
 ```
 
-Under `SHADOW` and `ENFORCE` a request that calls the method needs a signed-in user: a Spring Security `Authentication`, or, for an application that signs in without Spring Security, a `ContexaSubjectResolver` bean or a `ContexaSubject` in the request attribute `ctxa.subject`; without one the call is refused with an `AccessDeniedException`. A call on a thread that holds neither a user nor a request, such as a scheduled job, runs and is recorded. Run the application, call the method as a signed-in user, and look for `[IamSeedData] OSS schema provenance verified.` in the startup log. The starter brings Spring Boot Actuator: with `management.endpoints.web.exposure.include=health,contexacapabilities`, `GET /actuator/contexacapabilities` shows which parts are ready, to whom your access rules let through. Details: [Getting started](https://docs.ctxa.ai/en/get-started).
+Under `SHADOW` and `ENFORCE` a request that calls the method needs a signed-in user: a Spring Security `Authentication`, or, for an application that signs in without Spring Security, a `ContexaSubjectResolver` bean or a `ContexaSubject` in the request attribute `ctxa.subject`; without one the call is refused with an `AccessDeniedException`. An application whose Spring Security principal is an object only it knows (not a `UserDetails`, a `Principal`, a text or an OAuth2 user) declares a `ContexaSubjectMapper` bean that names the user; in `ENFORCE` a call of a user nobody names is answered with `403`. A call on a thread that holds neither a user nor a request, such as a scheduled job, runs and is recorded. Run the application, call the method as a signed-in user, and look for `[IamSeedData] OSS schema provenance verified.` in the startup log. The starter brings Spring Boot Actuator: with `management.endpoints.web.exposure.include=health,contexacapabilities`, `GET /actuator/contexacapabilities` shows which parts are ready, to whom your access rules let through. Details: [Getting started](https://docs.ctxa.ai/en/get-started).
 
 ### First sign-in and one-time codes (where Contexa provides the sign-in)
 
@@ -267,7 +267,7 @@ When Contexa runs inside stateless OIDC/JWT microservices behind an API Gateway 
   - In Spring Cloud Gateway 5.1.0, `XForwardedHeadersFilter.write()` filters every `X-Forwarded-For` entry through `trustedProxies::isTrusted`. Configure `spring.cloud.gateway.server.webflux.trusted-proxies` for your proxy network ranges and set `spring.cloud.gateway.server.webflux.forwarded.enabled=false` when standardizing on `X-Forwarded-*` (untrusted entries are stripped while trusted-proxy entries are forwarded and restored downstream by `ForwardedHeaderFilter`).
   - When a gateway strips a route prefix (for example `StripPrefix=2` on `/api/dsl/**`), Spring Boot 4.2.0 disables `X-Forwarded-Prefix` handling by default (`server.request.header.forwarded.use-prefix=false`; `server.forward-headers-strategy` is deprecated in favor of `server.request.header.forwarded.strategy=framework` for removal in 4.4.0). Without `server.request.header.forwarded.use-prefix=true` on the downstream service, `request.getContextPath()` remains empty and generated MFA pages request `/js/contexa-mfa-sdk.js` without the gateway prefix (`404` / `ContexaMFA is not defined`). Enable `server.request.header.forwarded.use-prefix=true` **only** behind a trusted gateway or reverse proxy, and keep `server.forward-headers-strategy=framework` configured as well.
 
-### Operational & Identity DSL Notes (`0.5.0`)
+### Operational & Identity DSL Notes (`0.6.0`)
 
 - **Virtual threads and Windows:** On Windows, every Java 21, 22 and 23 (including `21.0.13`) can end without a message (`0xC0000005`) when a virtual thread goes on after a wait ([JDK-8335362](https://bugs.openjdk.org/browse/JDK-8335362), fixed in Java 24). Contexa leaves `spring.threads.virtual.enabled` to the application: do not turn it on there. `0.3.0` turned it on by itself on Java 21 or later; with that release set it to `false`. Linux, and Java 24 or later on Windows, are not affected.
 - **Distributed `SESSION`, MFA, and WebAuthn without an external session store:** When `contexa.infrastructure.mode=distributed` is used with `StateType.SESSION` (or servlet `HttpSession`-backed MFA/WebAuthn handshakes) and no shared session store such as Spring Session Redis, enable sticky sessions (session affinity) on the load balancer or gateway.
@@ -279,7 +279,7 @@ When Contexa runs inside stateless OIDC/JWT microservices behind an API Gateway 
   - Multi-chain ordering (`SecurityFilterChainRegistrar`): flows matching any request (`AnyRequestMatcher`) are placed at `Ordered.LOWEST_PRECEDENCE`; all other flows are ordered at `Ordered.HIGHEST_PRECEDENCE + Math.max(0, flowConfig.getOrder())` (negative orders are clamped to `0` before the offset).
   - Handler precedence: step-level `successHandler` and `failureHandler` take precedence over MFA flow-level handlers.
   - MFA JSON body limit: MFA factor selection JSON payloads exceeding `16 KiB` are rejected with HTTP `400` (`MISSING_FACTOR_PARAMETER`).
-- **Reserved / unwired configuration in `0.5.0`:** The following entries exist for compatibility and have no runtime effect in `0.5.0`: `contexa.auth.enable-refresh-token`, `contexa.auth.refresh-rotate-threshold`, `contexa.auth.token-prefix`, `contexa.auth.roles-claim`, `contexa.auth.scopes-claim`, `contexa.auth.token-issuer`, `contexa.auth.factor-selection-type`, and `MfaSettings.validate()` (not invoked automatically).
+- **Reserved / unwired configuration in `0.6.0`:** The following entries exist for compatibility and have no runtime effect in `0.6.0`: `contexa.auth.enable-refresh-token`, `contexa.auth.refresh-rotate-threshold`, `contexa.auth.token-prefix`, `contexa.auth.roles-claim`, `contexa.auth.scopes-claim`, `contexa.auth.token-issuer`, `contexa.auth.factor-selection-type`, and `MfaSettings.validate()` (not invoked automatically).
 
 ## What Contexa adds to your JVM
 
@@ -335,7 +335,7 @@ These modules are the open-source runtime. Commercial and enterprise operational
 
 ## Project
 
-Contexa is at an early stage (`0.5.x`) and licensed under [Apache 2.0](LICENSE).
+Contexa is at an early stage (`0.6.x`) and licensed under [Apache 2.0](LICENSE).
 
 - **Contribute:** [Contributing guide](CONTRIBUTING.md) ([한국어](CONTRIBUTING.ko.md)), [issues](https://github.com/contexa-security/contexa/issues), [maintainers](MAINTAINERS.md), [governance](GOVERNANCE.md), [code of conduct](CODE_OF_CONDUCT.md).
 - **Report a vulnerability:** follow [SECURITY.md](SECURITY.md).

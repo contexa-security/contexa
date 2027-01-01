@@ -1,5 +1,30 @@
 # Release Notes
 
+## v0.6.0
+
+Release date: 2027-01-02
+Release stage: one user per request for every kind of sign-in, and a model of its own for the requests of agents
+
+- the requests of an agent acting for a person can be judged by a model of their own (`contexa.security.tiered.llm.layer1.agent-model`, `layer2.agent-model`); without the setting nothing changes
+- the bridge, the decision and its enforcement name the same user, for a technical account, a principal of the application's own, a resolver, a request attribute, a certificate or a header
+- each login of a user is decided for itself where the application gives the `sessionKey`
+- a user id and a tenant of up to 255 characters, a long address and a long header no longer keep a decision from being enforced
+- users Contexa cannot name no longer share a decision
+- a `SecurityContextHolderStrategy` declared as a bean only is used
+- one value Contexa cannot read leaves only itself out of the facts of a sign-in
+- a user signed in on every request is not written on every request
+
+Check before the update (each one is described in `CHANGELOG.md`):
+
+- in `ENFORCE`, a `@Protectable` call of a signed-in user Contexa cannot name is answered with `403`: an application with a principal of its own declares a `ContexaSubjectMapper`, a `ContexaSubjectResolver` or the request attribute `ctxa.subject` first. `SHADOW` counts such users in the console
+- a `ContexaSubjectMapper` that throws for a user it does not know has to return `Optional.empty()` instead
+- with the resolver asked first, pass the real user's authorities in `authorities` of the `ContexaSubject`
+- columns of Contexa's database are made longer at the start; with `contexa.iam.seed.enabled=false`, run `META-INF/contexa/db/schema.sql` first
+- an application that gives a `sessionKey` beside a technical account has its users decided anew once
+- one model server that serves both models needs `contexa.llm.gate.servers.<name>.one-model-at-a-time: false`
+
+Supported: as in v0.5.0 (Java 17 or later, Spring Boot 4.x, PostgreSQL with pgvector).
+
 ## v0.5.0
 
 Release date: 2026-12-31

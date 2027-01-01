@@ -6,6 +6,8 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-02
+
 ### Added
 
 - **A model of their own for the requests of agents.** `contexa.security.tiered.llm.layer1.agent-model` and

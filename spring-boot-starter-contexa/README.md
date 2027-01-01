@@ -10,7 +10,7 @@ It brings the OSS modules onto the classpath and activates the auto-configuratio
 Gradle:
 ```gradle
 dependencies {
-    implementation "ai.ctxa:spring-boot-starter-contexa:0.5.0"
+    implementation "ai.ctxa:spring-boot-starter-contexa:0.6.0"
 }
 ```
 
@@ -19,11 +19,11 @@ Maven:
 <dependency>
     <groupId>ai.ctxa</groupId>
     <artifactId>spring-boot-starter-contexa</artifactId>
-    <version>0.5.0</version>
+    <version>0.6.0</version>
 </dependency>
 ```
 
-Contexa 0.5.0 requires Java 17 or later and Spring Boot 4.x. Add `spring-boot-starter-security` and the Spring AI model
+Contexa 0.6.0 requires Java 17 or later and Spring Boot 4.x. Add `spring-boot-starter-security` and the Spring AI model
 and vector-store starters you use next to it; the [root README](../README.md#get-started) lists the rest.
 
 ## What it brings in
@@ -72,7 +72,7 @@ When using this starter in cloud microservices with OIDC/JWT behind an API Gatew
 - On Windows with Java 21 to 23, do not turn virtual threads on (they can end the JVM there, JDK-8335362). Contexa leaves `spring.threads.virtual.enabled` to the application; `0.3.0` turned it on by itself, so set it to `false` with that release.
 - Configure sticky sessions for `distributed` `SESSION`/MFA flows without an external session store, and under `FULL` handle `503` (`Retry-After`) during concurrent `CHALLENGE` initialization (`contexa.security.zerotrust.challenge.lock-wait-time=PT0S` by default).
 
-See [Deploying behind an API Gateway or BFF](../README.md#deploying-behind-an-api-gateway-or-bff-cloud--microservices) and [Operational & Identity DSL Notes (`0.5.0`)](../README.md#operational--identity-dsl-notes-050) in the root README for full details (including `requiredFactors`, `securityContextRepository` precedence, `MfaPasskeyRegistrationPathValidator` startup log, and unwired `0.5.0` properties).
+See [Deploying behind an API Gateway or BFF](../README.md#deploying-behind-an-api-gateway-or-bff-cloud--microservices) and [Operational & Identity DSL Notes (`0.6.0`)](../README.md#operational--identity-dsl-notes-060) in the root README for full details (including `requiredFactors`, `securityContextRepository` precedence, `MfaPasskeyRegistrationPathValidator` startup log, and unwired `0.6.0` properties).
 
 ## What this starter does not claim
 
