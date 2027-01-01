@@ -144,7 +144,7 @@ public final class IdentityResolution {
         Found problems = new Found();
         Attempt attempt = byTheMapper(application, problems);
         if (attempt != null && attempt.outcome() == ContexaIdentity.Outcome.RESOLVED) {
-            return attempt.identity(problems.all());
+            return attempt.identity(problems.all(), application);
         }
         return problems.all().contains(SubjectProblem.MAPPER_FAILED)
                 ? ContexaIdentity.unknownToTheMapper(problems.all(), application)
@@ -170,14 +170,16 @@ public final class IdentityResolution {
      * ContexaBridge.signedIn: the identity of a user the application named for the request itself, by the
      * same rules as a user it puts in the request attribute ({@link ContexaSubject#REQUEST_ATTRIBUTE}), its mail address
      * from the mail address provider included.
+     *
+     * @param application the authentication of the application's security context, when there is one
      */
-    public ContexaIdentity named(ContexaSubject subject) {
+    public ContexaIdentity named(ContexaSubject subject, @Nullable Authentication application) {
         Found problems = new Found();
         Attempt attempt = subject != null
                 ? validated(withProvidedEmail(subject, problems), ContexaIdentity.Source.REQUEST_ATTRIBUTE, null, problems)
                 : Attempt.ABSENT;
         ContexaIdentity identity = attempt.outcome() == ContexaIdentity.Outcome.RESOLVED
-                ? attempt.identity(problems.all())
+                ? attempt.identity(problems.all(), application)
                 : ContexaIdentity.unresolved(attempt.outcome(), problems.all());
         diagnostics.record(identity);
         return identity;
@@ -208,7 +210,9 @@ public final class IdentityResolution {
                 worst = worse(worst, attempt.outcome());
             }
         }
-        ContexaIdentity identity = first != null ? first.identity(problems.all()) : unresolved(worst, problems, application);
+        ContexaIdentity identity = first != null
+                ? first.identity(problems.all(), application)
+                : unresolved(worst, problems, application);
         diagnostics.record(identity);
         return identity;
     }
@@ -398,11 +402,14 @@ public final class IdentityResolution {
             return new Attempt(outcome, subject, source, authentication, true);
         }
 
-        /** The identity of a resolved attempt. */
-        ContexaIdentity identity(Set<SubjectProblem> problems) {
-            return mapped
-                    ? ContexaIdentity.mapped(subject, problems, authentication)
-                    : ContexaIdentity.resolved(subject, source, problems, authentication);
+        /** The identity of a resolved attempt, met with the given authentication in the application's security context. */
+        ContexaIdentity identity(Set<SubjectProblem> problems, @Nullable Authentication application) {
+            if (mapped) {
+                return ContexaIdentity.mapped(subject, problems, authentication);
+            }
+            return authentication != null
+                    ? ContexaIdentity.resolved(subject, source, problems, authentication)
+                    : ContexaIdentity.namedForContexa(subject, source, problems, application);
         }
     }
 
