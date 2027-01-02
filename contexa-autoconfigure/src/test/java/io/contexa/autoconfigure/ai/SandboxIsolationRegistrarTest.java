@@ -19,36 +19,31 @@ import io.contexa.autoconfigure.compat.BootDefaultUserPropertySource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionOutcome;
+import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
-import org.springframework.context.annotation.ConditionContext;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
-import org.springframework.core.type.AnnotatedTypeMetadata;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.web.SecurityFilterChain;
 
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 /**
- * An application with users of its own and no chain keeps Spring Boot's
- * default chain. Spring Boot's user named by the application's settings is such a user; the name Contexa gives Boot's user
- * so that Boot keeps it is not the application's.
+ * When the isolation chain is put in place: for an application without a chain, users or settings of its own, and for no
+ * other. Spring Boot's user counts as the application's when the application's settings name it, and not when only
+ * Contexa names it for Boot.
  */
-@DisplayName("The SANDBOX isolation chain counts the Boot user the application's settings name as an application user")
-class SandboxIsolationConditionTest {
+@DisplayName("The SANDBOX isolation chain is put in place only for an application without security of its own")
+class SandboxIsolationRegistrarTest {
 
-    private final SandboxIsolationAutoConfiguration.NoApplicationSecurityCondition condition =
-            new SandboxIsolationAutoConfiguration.NoApplicationSecurityCondition();
-
-    private ConditionOutcome outcome(StandardEnvironment environment) {
-        ConditionContext context = mock(ConditionContext.class);
-        when(context.getBeanFactory()).thenReturn(new DefaultListableBeanFactory());
-        when(context.getEnvironment()).thenReturn(environment);
-        return condition.getMatchOutcome(context, mock(AnnotatedTypeMetadata.class));
+    private static boolean isolated(DefaultListableBeanFactory beans, StandardEnvironment environment) {
+        SandboxIsolationRegistrar registrar = new SandboxIsolationRegistrar();
+        registrar.setEnvironment(environment);
+        registrar.postProcessBeanFactory(beans);
+        return beans.containsBeanDefinition(SandboxIsolationAutoConfiguration.ISOLATION_CHAIN);
     }
 
     private static StandardEnvironment environment(MapPropertySource... sources) {
@@ -61,13 +56,19 @@ class SandboxIsolationConditionTest {
         return environment;
     }
 
+    private static DefaultListableBeanFactory beans(String name, Class<?> type) {
+        DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
+        beans.registerBeanDefinition(name, new RootBeanDefinition(type));
+        return beans;
+    }
+
     @Test
     @DisplayName("An application whose settings name Boot's user gets no isolation chain")
     void anApplicationThatNamesBootsUserKeepsBootsChain() {
         StandardEnvironment environment = environment(
                 new MapPropertySource("application", Map.of("spring.security.user.name", "ops")));
 
-        assertThat(outcome(environment).isMatch()).isFalse();
+        assertThat(isolated(new DefaultListableBeanFactory(), environment)).isFalse();
     }
 
     @Test
@@ -77,7 +78,7 @@ class SandboxIsolationConditionTest {
         environment.getPropertySources().addLast(new SystemEnvironmentPropertySource("environment",
                 Map.of("SPRING_SECURITY_USER_PASSWORD", "secret")));
 
-        assertThat(outcome(environment).isMatch()).isFalse();
+        assertThat(isolated(new DefaultListableBeanFactory(), environment)).isFalse();
     }
 
     @Test
@@ -87,12 +88,21 @@ class SandboxIsolationConditionTest {
                 Map.of("spring.security.user.name", "user")));
         ConfigurationPropertySources.attach(environment);
 
-        assertThat(outcome(environment).isMatch()).isTrue();
+        assertThat(isolated(new DefaultListableBeanFactory(), environment)).isTrue();
     }
 
     @Test
     @DisplayName("Without a chain, users or settings of its own, the application gets the isolation chain")
     void anApplicationWithoutSecurityOfItsOwnIsKeptApart() {
-        assertThat(outcome(environment()).isMatch()).isTrue();
+        assertThat(isolated(new DefaultListableBeanFactory(), environment())).isTrue();
+    }
+
+    @Test
+    @DisplayName("A chain or a user store of the application's own keeps the isolation chain away, Contexa's beans do not")
+    void beansOfTheApplicationsOwnKeepItAway() {
+        assertThat(isolated(beans("companyChain", SecurityFilterChain.class), environment())).isFalse();
+        assertThat(isolated(beans("companyUsers", UserDetailsService.class), environment())).isFalse();
+        assertThat(isolated(beans("contexaAdminChain", SecurityFilterChain.class), environment())).isTrue();
+        assertThat(isolated(beans("contexaUsers", UserDetailsService.class), environment())).isTrue();
     }
 }

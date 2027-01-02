@@ -18,10 +18,7 @@ package io.contexa.autoconfigure.ai;
 import io.contexa.contexacommon.operating.ContexaOperatingProfileException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.SmartInitializingSingleton;
-import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
-import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
-import org.springframework.core.type.MethodMetadata;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -82,22 +79,10 @@ public class SandboxSecurityChainDiagnostics implements SmartInitializingSinglet
         String[] chainNames = Arrays.stream(beanFactory.getBeanNamesForType(SecurityFilterChain.class, true, false))
                 .filter(name -> !name.startsWith("contexa"))
                 .toArray(String[]::new);
-        return chainNames.length > 0 && Arrays.stream(chainNames).allMatch(this::isSpringBootDefaultChain);
+        return chainNames.length > 0 && Arrays.stream(chainNames).allMatch(name -> isSpringBootDefaultChain(beanFactory, name));
     }
 
-    private boolean isSpringBootDefaultChain(String beanName) {
-        if (!beanFactory.containsBeanDefinition(beanName)) {
-            return false;
-        }
-        BeanDefinition definition = beanFactory.getBeanDefinition(beanName);
-        if (!(definition instanceof AnnotatedBeanDefinition annotated)) {
-            return false;
-        }
-        MethodMetadata factoryMethod = annotated.getFactoryMethodMetadata();
-        if (factoryMethod == null) {
-            return false;
-        }
-        String declaringClass = factoryMethod.getDeclaringClassName();
-        return SPRING_BOOT_DEFAULT_CHAIN_SOURCES.stream().anyMatch(declaringClass::startsWith);
+    static boolean isSpringBootDefaultChain(ConfigurableListableBeanFactory beanFactory, String beanName) {
+        return SandboxIsolationRegistrar.isDeclaredIn(beanFactory, beanName, SPRING_BOOT_DEFAULT_CHAIN_SOURCES);
     }
 }

@@ -6,6 +6,22 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ## [Unreleased]
 
+### Security
+
+- **An application whose sign-in comes from its settings alone keeps it with `SANDBOX`.** With
+  `spring.security.oauth2.resourceserver.*`, `spring.security.oauth2.client.*` or `spring.security.saml2.*` and no
+  `SecurityFilterChain` of its own, Spring Boot builds the chain of the application. Contexa's isolation chain was put in
+  place before Spring Boot read those settings, so the application's chain was not built and every request passed without a
+  sign-in. The isolation chain is now decided once every bean definition is there, and stands only for an application
+  without any security of its own. **Check:** a request without a sign-in is answered as without Contexa (`401`, or the
+  redirect to the sign-in).
+
+### Fixed
+
+- **A chain or users of a library's auto-configuration no longer stop the start.** Auto-configurations are read in the order
+  of their names. A company's shared starter whose class name sorts after `io.contexa` (`kr.`, `net.`, `org.`) was read
+  after the isolation chain, and the start failed with `UnreachableFilterChainException`.
+
 ## [0.6.0] - 2027-01-02
 
 ### Added
