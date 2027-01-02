@@ -15,36 +15,13 @@
  */
 package io.contexa.autoconfigure.ai;
 
-import io.contexa.autoconfigure.compat.BootDefaultUserPropertySource;
 import io.contexa.contexacommon.operating.ConditionalOnMode;
 import io.contexa.contexacommon.security.bridge.SecurityMode;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionMessage;
-import org.springframework.boot.autoconfigure.condition.ConditionOutcome;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
-import org.springframework.boot.autoconfigure.condition.SpringBootCondition;
-import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Conditional;
-import org.springframework.context.annotation.ConditionContext;
-import org.springframework.context.annotation.ConfigurationCondition;
-import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
-import org.springframework.core.env.ConfigurableEnvironment;
-import org.springframework.core.env.Environment;
-import org.springframework.core.env.PropertySource;
-import org.springframework.core.type.AnnotatedTypeMetadata;
-import org.springframework.lang.Nullable;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.util.matcher.AnyRequestMatcher;
-
-import java.util.Arrays;
-import java.util.List;
 
 /**
  * The isolation of an existing application that has no Spring Security of its own. Contexa needs Spring Security on
@@ -61,12 +38,10 @@ import java.util.List;
  * {@code ProtectableRefusalFilter}, with 401). It stands last, so Contexa's own chains before it keep their paths; Contexa
  * enforces its decisions behind it, from servlet filters. Spring Security's firewall, which its filter chain proxy applies
  * to every request whatever the chains, stays Spring Security's standard. An application with users of its own but no
- * chain keeps Spring Boot's default chain, which is its security.
+ * chain keeps Spring Boot's default chain, which is its security, and so does one whose chain Spring Boot builds from its
+ * settings or a library brings ({@link SandboxIsolationRegistrar} decides once all of them are there).
  */
-@AutoConfiguration(beforeName = {
-        "org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration",
-        "org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration",
-        "org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration"})
+@AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnClass(SecurityFilterChain.class)
 @ConditionalOnMode(SecurityMode.SANDBOX)
@@ -74,67 +49,8 @@ public class SandboxIsolationAutoConfiguration {
 
     public static final String ISOLATION_CHAIN = "contexaSandboxIsolationChain";
 
-    @Bean(ISOLATION_CHAIN)
-    @Order(Ordered.LOWEST_PRECEDENCE)
-    @Conditional(NoApplicationSecurityCondition.class)
-    public SecurityFilterChain contexaSandboxIsolationChain() {
-        return new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE);
-    }
-
-    /**
-     * No security chain and no users of the application's own. The application's users are its beans (a user store, a
-     * provider, a manager; Contexa's bean names start with "contexa") or Spring Boot's user named by the application's own
-     * settings ({@code spring.security.user.name} or {@code .password}), past the source that names Boot's user for Contexa
-     * ({@link BootDefaultUserPropertySource#SOURCE_NAME}). Spring Boot's user with neither, whose password Boot makes anew at
-     * each start, is not taken for the application's way of signing in.
-     */
-    static final class NoApplicationSecurityCondition extends SpringBootCondition implements ConfigurationCondition {
-
-        private static final List<Class<?>> APPLICATION_SECURITY = List.of(SecurityFilterChain.class, UserDetailsService.class,
-                AuthenticationProvider.class, AuthenticationManager.class);
-        private static final List<String> BOOT_USER = List.of("spring.security.user.name", "spring.security.user.password");
-
-        @Override
-        public ConfigurationPhase getConfigurationPhase() {
-            return ConfigurationPhase.REGISTER_BEAN;
-        }
-
-        @Override
-        public ConditionOutcome getMatchOutcome(ConditionContext context, AnnotatedTypeMetadata metadata) {
-            ConditionMessage.Builder message = ConditionMessage.forCondition("Contexa SANDBOX isolation");
-            if (context.getBeanFactory() == null) {
-                return ConditionOutcome.noMatch(message.because("no bean factory"));
-            }
-            List<String> application = APPLICATION_SECURITY.stream()
-                    .flatMap(type -> Arrays.stream(context.getBeanFactory().getBeanNamesForType(type, true, false)))
-                    .filter(name -> !name.startsWith("contexa"))
-                    .toList();
-            if (!application.isEmpty()) {
-                return ConditionOutcome.noMatch(message.because("the application declares " + application));
-            }
-            String bootUser = bootUserNamedByTheApplication(context.getEnvironment());
-            return bootUser == null
-                    ? ConditionOutcome.match(message.because("the application declares no security chain and no users"))
-                    : ConditionOutcome.noMatch(message.because("the application sets " + bootUser));
-        }
-
-        @Nullable
-        static String bootUserNamedByTheApplication(@Nullable Environment environment) {
-            if (!(environment instanceof ConfigurableEnvironment configurable)) {
-                return null;
-            }
-            for (PropertySource<?> source : configurable.getPropertySources()) {
-                if (BootDefaultUserPropertySource.SOURCE_NAME.equals(source.getName())
-                        || ConfigurationPropertySources.isAttachedConfigurationPropertySource(source)) {
-                    continue;
-                }
-                for (String key : BOOT_USER) {
-                    if (source.containsProperty(key)) {
-                        return key;
-                    }
-                }
-            }
-            return null;
-        }
+    @Bean
+    static SandboxIsolationRegistrar contexaSandboxIsolationRegistrar() {
+        return new SandboxIsolationRegistrar();
     }
 }
